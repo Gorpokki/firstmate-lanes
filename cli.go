@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -256,6 +257,29 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(fleet)
+	})
+	// Older lines of one lane's history, a page at a time; the reading carries only the newest.
+	mux.HandleFunc("GET /lane-history", func(w http.ResponseWriter, r *http.Request) {
+		lanes, err := reader.LoadFleet(home)
+		if err != nil {
+			http.Error(w, fmt.Sprintf("cannot read fleet: %v", err), http.StatusServiceUnavailable)
+			return
+		}
+		q := r.URL.Query()
+		from, fromErr := strconv.Atoi(q.Get("from"))
+		to, toErr := strconv.Atoi(q.Get("to"))
+		if fromErr != nil || toErr != nil {
+			http.Error(w, "from and to must be line numbers", http.StatusBadRequest)
+			return
+		}
+		page, ok := stationHistoryPage(lanes, q.Get("lane"), from, to)
+		if !ok {
+			http.Error(w, "no such lane", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(page)
 	})
 	mux.HandleFunc("POST /last-look", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Fleet-Action") != "save" {

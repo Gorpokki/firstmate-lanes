@@ -1,11 +1,12 @@
 // Measures the /simulation page against the idle and hidden budgets in
-// web/perf/budget.json, in a real headless Chromium against the real server.
+// web/perf/budget.json, in a real headless Chromium against the real server,
+// then the board's Lane station on a home with a long history.
 //
 //   node web/perf/simulation-budget.mjs --binary ./fmlanes [--report out.json]
 //
 // Needs Playwright with a Chromium build on NODE_PATH.
 import {spawn} from 'node:child_process';
-import {cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
@@ -37,8 +38,20 @@ function fixtureHome(){
  return {dir,home};
 }
 
-async function startServer(){
- const port=await freePort(),state=mkdtempSync(join(tmpdir(),'fmlanes-budget-')),{dir,home}=fixtureHome();
+// A synthetic home with a long history: one lane of longLaneLines status lines and others to make fleetLines in all,
+// every line stamped in the last days so the long lane is still working.
+function longHistoryHome(){
+ const dir=mkdtempSync(join(tmpdir(),'fmlanes-long-')),state=join(dir,'home/state'),now=Math.floor(Date.now()/1000);
+ mkdirSync(state,{recursive:true});
+ const lane=(id,lines)=>writeFileSync(join(state,`${id}.status`),Array.from({length:lines},(_,i)=>`${i%7?'working':'paused'} [at=${now-(lines-i)*60}]: synthetic step ${i} of ${id} read the example module and ran its checks`).join('\n')+'\n');
+ const others=Math.ceil((limits.longHistory.fleetLines-limits.longHistory.longLaneLines)/limits.longHistory.otherLanes);
+ lane('long-history',limits.longHistory.longLaneLines);
+ for(let i=0;i<limits.longHistory.otherLanes;i++)lane(`lane-${String(i).padStart(3,'0')}`,others);
+ return {dir,home:join(dir,'home')};
+}
+
+async function startServer(makeHome=fixtureHome){
+ const port=await freePort(),state=mkdtempSync(join(tmpdir(),'fmlanes-budget-')),{dir,home}=makeHome();
  const child=spawn(binary,['--home',home,'--serve',`127.0.0.1:${port}`],{env:{...process.env,XDG_STATE_HOME:state,FM_LANES_CONFIG:''},stdio:['ignore','inherit','inherit']});
  const base=`http://127.0.0.1:${port}`,stop=()=>{child.kill();rmSync(state,{recursive:true,force:true});rmSync(dir,{recursive:true,force:true});};
  for(let i=0;i<100;i++){
@@ -191,6 +204,47 @@ try{
  const yardRequests=yardHidden.requests.filter(path=>path!=='/fleet.json');
  check('hidden shipyard makes no requests of its own',yardRequests.length<=limits.hiddenRequests,{requests:yardRequests});
  check('hidden shipyard stays within the script budget',yardHidden.scriptMs<=limits.hiddenScriptMs,{scriptMs:yardHidden.scriptMs,max:limits.hiddenScriptMs});
+
+ // The Lane station of a lane with a long history, on a home with a long history in all: the reading carries a bounded
+ // tail, the station draws one bounded page with a way to older lines and back, and the steady state has no long task.
+ server.stop();server=await startServer(longHistoryHome);
+ report.measurements.longHistory={};
+ for(const [name,viewport] of Object.entries(limits.longHistory.viewports)){
+  const lanePage=await browser.newPage({viewport});
+  await lanePage.addInitScript(()=>{window.__longTasks=[];new PerformanceObserver(list=>{for(const e of list.getEntries())window.__longTasks.push(Math.round(e.duration));}).observe({type:'longtask'});});
+  const laneRequests=[];lanePage.on('request',request=>laneRequests.push(new URL(request.url()).pathname));
+  const fleetRead=lanePage.waitForResponse(response=>new URL(response.url()).pathname==='/fleet.json');
+  await lanePage.goto(`${server.base}/`);
+  const reading=await (await fleetRead).body(),lanes=JSON.parse(reading).stationLanes;
+  const lines={fleet:lanes.reduce((n,l)=>n+l.historyCount,0),longLane:Math.max(...lanes.map(l=>l.historyCount)),carriedMax:Math.max(...lanes.map(l=>l.history.length)),readingBytes:reading.length};
+  check(`${name}: the home has a long history`,lines.fleet>=limits.longHistory.fleetLines&&lines.longLane>=limits.longHistory.longLaneLines,lines);
+  check(`${name}: the reading carries a bounded tail of each history`,lines.carriedMax<=limits.longHistory.maxLines&&lines.readingBytes<=limits.longHistory.maxReadingBytes,{...lines,maxLines:limits.longHistory.maxLines,maxReadingBytes:limits.longHistory.maxReadingBytes});
+  await lanePage.waitForFunction(()=>!document.querySelector('main[role="status"]'));
+  await lanePage.keyboard.press('/');
+  await lanePage.getByRole('textbox',{name:'Lane name'}).fill('long-history');
+  await lanePage.keyboard.press('Enter');
+  const log=lanePage.locator('.log');
+  await log.waitFor();
+  const drawn=()=>lanePage.evaluate(()=>({logLines:document.querySelectorAll('.log li').length,stripBars:document.querySelectorAll('.logstrip i').length,elements:document.querySelectorAll('*').length,label:document.querySelector('.log .nowlab')?.textContent}));
+  // The steady state of the reading and the log: each poll's read and redraw, with the ship's own frames, which the
+  // frame and script budgets above already measure, stopped.
+  await lanePage.getByRole('button',{name:'Stop ship spin'}).click();
+  await sleep(1000);
+  const steadyFrom=await lanePage.evaluate(()=>window.__longTasks.length);
+  await sleep(limits.longHistory.steadyMs);
+  const longTasks=(await lanePage.evaluate(()=>window.__longTasks)).slice(steadyFrom),newest=await drawn();
+  check(`${name}: the Lane station draws a bounded log and strip`,newest.logLines<=limits.longHistory.maxLines&&newest.stripBars<=limits.longHistory.maxLines,newest);
+  check(`${name}: the Lane station's steady state has no long task`,longTasks.length<=limits.longHistory.steadyLongTasks,{longTasks,windowMs:limits.longHistory.steadyMs});
+  await log.getByRole('button',{name:'‹ older lines'}).click();
+  await lanePage.waitForFunction(label=>document.querySelector('.log .nowlab')?.textContent!==label,newest.label);
+  const older=await drawn();
+  await log.getByRole('button',{name:'newest »'}).click();
+  await lanePage.waitForFunction(label=>document.querySelector('.log .nowlab')?.textContent===label,newest.label);
+  const back=await drawn();
+  check(`${name}: older lines are a bounded page away, and the newest come back`,older.logLines<=limits.longHistory.maxLines&&older.stripBars<=limits.longHistory.maxLines&&older.label!==newest.label&&laneRequests.includes('/lane-history')&&back.label===newest.label,{newest:newest.label,older:older.label,back:back.label,olderLogLines:older.logLines});
+  report.measurements.longHistory[name]={...lines,newest,older,back,longTasks};
+  await lanePage.close();
+ }
 }finally{
  await browser?.close();server?.stop();
 }

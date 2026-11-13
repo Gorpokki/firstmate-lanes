@@ -1,9 +1,14 @@
 package main
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
+
+// stationHistoryTail bounds the history each reading carries: the newest lines.
+// Older lines are read a page of this many at a time.
+const stationHistoryTail = 30
 
 // StationLane is the lane contract shared by all four stations.
 type StationLane struct {
@@ -16,11 +21,13 @@ type StationLane struct {
 	Now         string          `json:"now"`
 	UpdatedAt   time.Time       `json:"updatedAt"`
 	History     []StationChange `json:"history"`
-	Asks        []StationAsk    `json:"asks"`
-	Start       time.Time       `json:"start"`
-	Ticket      *LaneRecordLink `json:"ticket,omitempty"`
-	InvalidAsks int             `json:"invalidAsks"`
-	Progress    float64         `json:"progress"`
+	// HistoryCount is the length of the lane's whole history; History is its newest lines.
+	HistoryCount int             `json:"historyCount"`
+	Asks         []StationAsk    `json:"asks"`
+	Start        time.Time       `json:"start"`
+	Ticket       *LaneRecordLink `json:"ticket,omitempty"`
+	InvalidAsks  int             `json:"invalidAsks"`
+	Progress     float64         `json:"progress"`
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -64,13 +71,41 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 			out.Asks = append(out.Asks, ask)
 		}
 	}
-	for _, e := range l.Events {
-		out.History = append(out.History, StationChange{At: e.At, State: e.Verb, Text: e.Text})
-	}
-	sort.SliceStable(out.History, func(i, j int) bool { return out.History[i].At.Before(out.History[j].At) })
+	all := stationHistory(l)
+	out.History, out.HistoryCount = slices.Clone(tail(all, stationHistoryTail)), len(all)
 	out.State = stationLaneState(l, len(out.Asks), at)
 	out.Progress = stationLaneProgress(out)
 	return out, hidden
+}
+
+// stationHistory is the lane's whole history, oldest first.
+func stationHistory(l Lane) []StationChange {
+	out := make([]StationChange, 0, len(l.Events))
+	for _, e := range l.Events {
+		out = append(out, StationChange{At: e.At, State: e.Verb, Text: e.Text})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
+	return out
+}
+
+// StationHistoryPage is lines From up to From+len(History) of a lane's Total history lines, oldest first.
+type StationHistoryPage struct {
+	From    int             `json:"from"`
+	Total   int             `json:"total"`
+	History []StationChange `json:"history"`
+}
+
+// stationHistoryPage reads lines [from, to) of a lane's history: at most one page and the line after it,
+// which tells how long the page's last line lasted.
+func stationHistoryPage(lanes []Lane, id string, from, to int) (StationHistoryPage, bool) {
+	i := slices.IndexFunc(lanes, func(l Lane) bool { return l.ID == id })
+	if i < 0 {
+		return StationHistoryPage{}, false
+	}
+	all := stationHistory(lanes[i])
+	from = min(max(from, 0), len(all))
+	to = min(max(to, from), len(all), from+stationHistoryTail+1)
+	return StationHistoryPage{From: from, Total: len(all), History: all[from:to]}, true
 }
 
 func stationLaneState(l Lane, asks int, at time.Time) string {

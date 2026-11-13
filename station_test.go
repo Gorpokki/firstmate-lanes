@@ -1,6 +1,10 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -203,5 +207,68 @@ func TestAutonomyIncludesStructuredAskHistory(t *testing.T) {
 	}
 	if got := BuildFleet(lanes, now).AutonomyShare; got != 0.25 {
 		t.Fatalf("autonomy=%v, want one untouched lane out of four", got)
+	}
+}
+
+// longHistoryBoard serves a home with one lane of 75 status lines, "line 0" to "line 74".
+func longHistoryBoard(t *testing.T) func(path string) (int, []byte) {
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "state"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var log strings.Builder
+	for i := range 75 {
+		fmt.Fprintf(&log, "working [at=%d]: line %d\n", 1768212000+i*60, i)
+	}
+	if err := os.WriteFile(filepath.Join(home, "state", "long.status"), []byte(log.String()), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reader := NewReader()
+	handler, err := boardHandler(home, runtimeConfig{}, reader, newLastLook(filepath.Join(t.TempDir(), "last-look.json")), &AnswerService{Reader: reader, Home: home}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func(path string) (int, []byte) {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil))
+		return response.Code, response.Body.Bytes()
+	}
+}
+
+// The polled reading carries a lane's newest history lines and its line count, not the whole history.
+func TestReadingCarriesHistoryTail(t *testing.T) {
+	var fleet Fleet
+	_, body := longHistoryBoard(t)("/fleet.json")
+	if err := json.Unmarshal(body, &fleet); err != nil || len(fleet.Stations) != 1 {
+		t.Fatalf("fleet: %v %s", err, body)
+	}
+	if lane := fleet.Stations[0]; lane.HistoryCount != 75 || len(lane.History) != stationHistoryTail || lane.History[0].Text != "line 45" || lane.History[stationHistoryTail-1].Text != "line 74" {
+		t.Fatalf("reading history: count %d, %+v", lane.HistoryCount, lane.History)
+	}
+}
+
+// Older lines come a page at a time: at most a page and the line after it.
+func TestLaneHistoryPages(t *testing.T) {
+	get := longHistoryBoard(t)
+	for _, c := range []struct {
+		path        string
+		code        int
+		from, lines int
+		first       string
+	}{
+		{"/lane-history?lane=long&from=-5&to=500", http.StatusOK, 0, stationHistoryTail + 1, "line 0"},
+		{"/lane-history?lane=long&from=40&to=50", http.StatusOK, 40, 10, "line 40"},
+		{"/lane-history?lane=long&from=70&to=500", http.StatusOK, 70, 5, "line 70"},
+		{"/lane-history?lane=missing&from=0&to=1", http.StatusNotFound, 0, 0, ""},
+		{"/lane-history?lane=long&from=a&to=1", http.StatusBadRequest, 0, 0, ""},
+	} {
+		code, body := get(c.path)
+		page := StationHistoryPage{History: []StationChange{{}}}
+		if code == http.StatusOK {
+			json.Unmarshal(body, &page)
+		}
+		if code != c.code || page.From != c.from || len(page.History) != max(c.lines, 1) || page.History[0].Text != c.first {
+			t.Errorf("%s: status %d, %+v", c.path, code, page)
+		}
 	}
 }

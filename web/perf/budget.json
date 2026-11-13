@@ -11,5 +11,15 @@
  "idleRequests": 0,
  "idleScriptMs": 20,
  "settledFrames": 0,
- "simulationFleetRequests": 0
+ "simulationFleetRequests": 0,
+ "longHistory": {
+  "longLaneLines": 5000,
+  "fleetLines": 30000,
+  "otherLanes": 99,
+  "maxLines": 30,
+  "maxReadingBytes": 1000000,
+  "steadyMs": 9000,
+  "steadyLongTasks": 0,
+  "viewports": {"desktop": {"width": 1440, "height": 900}, "phone": {"width": 390, "height": 844}}
+ }
 }

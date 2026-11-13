@@ -86,6 +86,7 @@ func TestSourceFailureIdentifiesFileAndCauseOverHTTP(t *testing.T) {
 	}
 	for _, route := range []struct{ method, path string }{
 		{http.MethodGet, "/fleet.json"},
+		{http.MethodGet, "/lane-history?lane=broken&from=0&to=1"},
 		{http.MethodPost, "/last-look"},
 	} {
 		t.Run(route.path, func(t *testing.T) {

@@ -17,13 +17,39 @@ const answerWords=(ask:Ask,answer:SittingAnswer)=>answer.kind==='choice'?ask.cho
 // a status line's verb in its state colour; a plain note stays neutral
 const VERB_STATE:Record<string,string>={'needs-decision':'needs you',blocked:'needs you',failed:'needs you','captain-held':'needs you',working:'working',paused:'holding',done:'done',resolved:'done',published:'done',ready:'waiting'};
 const logColor=(verb:string)=>stateColors[verb]??stateColors[VERB_STATE[verb]??'']??'#8F8477';
-// The lane's status log under its ship: one bar per line in a strip (oldest at the left), then the lines, newest first.
+type Line=Lane['history'][number];
+type LogPage={from:number;lines:Line[];next?:string};
+// One page of the lane's history, read when he asks for older lines: the page and the line after it, which ends the page's last line.
+async function readPage(lane:Lane,from:number,size:number):Promise<LogPage>{
+ const response=await fetch(`/lane-history?lane=${encodeURIComponent(lane.id)}&from=${from}&to=${from+size+1}`,{cache:'no-store'});
+ if(!response.ok)throw Error(await response.text());
+ const page:{from:number;history:Line[]}=await response.json();
+ return {from:page.from,lines:page.history.slice(0,size),next:page.history[size]?.at};
+}
+// The lane's status log under its ship, one page at a time: the reading carries the newest lines, older pages are read
+// on demand and as long as the newest. A strip of one bar per line (oldest at the left), then the lines, newest first.
 function LaneLog({lane}:{lane:Lane}){
- const now=Date.now();
- const rows=lane.history.map((item,index)=>{const start=Date.parse(item.at),end=index+1<lane.history.length?Date.parse(lane.history[index+1]!.at):now;return {...item,lasted:start>0&&Number.isFinite(end)?Math.max(0,end-start):0};});
+ const [page,setPage]=useState<LogPage|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const total=lane.historyCount??lane.history.length,size=Math.max(1,lane.history.length),newest=total-lane.history.length;
+ const view=page??{from:newest,lines:lane.history};
+ const show=async(from:number)=>{
+  if(busy)return; // a press while a page loads waits; disabling the button instead would drop the keyboard's focus
+  setError('');
+  if(from>=newest){setPage(null);return;}
+  setBusy(true);
+  try{setPage(await readPage(lane,from,size));}catch(e){setError(e instanceof Error?e.message:'Could not read older lines.');}finally{setBusy(false);}
+ };
+ const now=Date.now(),lines=view.lines;
+ const rows=lines.map((item,index)=>{const start=Date.parse(item.at),end=index+1<lines.length?Date.parse(lines[index+1]!.at):page?Date.parse(page.next??''):now;return {...item,lasted:start>0&&Number.isFinite(end)?Math.max(0,end-start):0};});
  if(!rows.length)return <p className="now">No status line yet.</p>;
  return <div className="log">
-  <span className="nowlab">Status log · {rows.length} {rows.length===1?'line':'lines'}, newest first</span>
+  <span className="nowlab">Status log · {total===rows.length?`${total} ${total===1?'line':'lines'}`:`lines ${view.from+1}–${view.from+rows.length} of ${total}`}, newest first</span>
+  {total>rows.length&&<div className="hint" aria-label="Status log pages">
+   <button type="button" className="link" disabled={view.from===0} onClick={()=>show(Math.max(0,view.from-size))}>‹ older lines</button>
+   {page&&<button type="button" className="link" onClick={()=>show(view.from+size)}>newer lines ›</button>}
+   {page&&<button type="button" className="link" onClick={()=>show(newest)}>newest »</button>}
+  </div>}
+  {error&&<p role="alert">{error}</p>}
   <div className="logstrip" title="the same lines as a strip, oldest at the left">{rows.map((item,i)=><i key={i} style={{background:logColor(item.state)}} title={`${when(item.at)} · ${item.state}`}/>)}</div>
   <ol>{rows.toReversed().map((item,i)=><li key={i} tabIndex={0}><span className="at" title={item.at}>{when(item.at)}</span><b style={{color:logColor(item.state)}}>{item.state}</b><span className="tx">{item.text} <small>· {duration(item.lasted)}</small></span></li>)}</ol>
  </div>;
