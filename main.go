@@ -490,9 +490,9 @@ func (m model) laneView(w, h int) []string {
 
 func returnedWords(n int) string {
 	if n == 1 {
-		return "1 ask not in the ask form went back to the crew."
+		return "1 open status-line decision went back to the crew."
 	}
-	return fmt.Sprintf("%d asks not in the ask form went back to the crew.", n)
+	return fmt.Sprintf("%d open status-line decisions went back to the crew.", n)
 }
 func (m model) askView(w, h int) []string {
 	if w < 90 {

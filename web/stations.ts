@@ -15,17 +15,19 @@ const oldestFirst=(a:Ask,b:Ask)=>(knownTime(a.asked)||Infinity)-(knownTime(b.ask
 const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
 const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(Number.isFinite));
 // Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
-export const returnedWords=(n:number)=>`${plural(n,'ask')} not in the ask form went back to the crew.`;
+export const returnedWords=(n:number)=>`${plural(n,'open status-line decision')} went back to the crew.`;
 export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&lane.returnedSince!==undefined;
 // Why a row's wait is unknown: what it waits from has no time. Empty when the wait is known.
 export const unknownWhy=({age}:ListRow)=>Number.isFinite(age)?'':'no ask time';
-export const listQuestion=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?`${plural(lane.invalidAsks??0,'malformed ask')} returned`:/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
+export const listQuestion=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){
   const ask=lane.asks.toSorted(oldestFirst)[0],since=knownWait(lane),rows=byMate.get(mateOf(lane))??[];
   rows.push({lane,ask,age:Number.isFinite(since)?Math.max(0,(now-since)/60000):NaN});byMate.set(mateOf(lane),rows);
  }
+ // A lane with a real ask sorts before one that only has returned status-line decisions; each keeps its oldest-first order.
+ for(const rows of byMate.values())rows.sort((a,b)=>+returnedOnly(a.lane)-+returnedOnly(b.lane));
  const groups=[...byMate].toSorted((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
  return {groups:groups.filter(([m])=>!hidden.has(m)),mates:groups.map(([m,rows]):[string,number]=>[m,rows.length])};
 }

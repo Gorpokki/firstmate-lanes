@@ -58,7 +58,7 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 		question = listQuestion(p.row),
 		name = shortName(lane),
 		quick = ask?.effort === "quick",
-		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? `${lane.invalidAsks} malformed asks omitted` : "",
+		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? plural(lane.invalidAsks, "open status-line decision") : "",
 		full = [omitted, question].filter(Boolean).join(" · ");
 	// Space ticks the lane from the row as from its box; Enter and a click open the lane.
 	const key = (e: React.KeyboardEvent) => {
@@ -126,7 +126,7 @@ export function ListStation(p: ListProps) {
 				<h2 className="lab">Every lane that needs you</h2>
 				<span className="sp" />
 				<span className="key">Squares: one per day waited · orange: overdue</span>
-				{!!unlisted && <span>{unlisted} malformed asks omitted in other lanes</span>}
+				{!!unlisted && <span>{plural(unlisted, "open status-line decision")} in other lanes</span>}
 			</div>
 			<div className="lfilter" role="group" aria-label="Second mate">
 				<span className="lab">Second mate</span>

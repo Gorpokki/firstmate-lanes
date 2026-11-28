@@ -325,7 +325,7 @@ func TestTerminalDeliveryReportSurvivesRefreshAndRefusedAnswersCanBeResent(t *te
 func TestReturnedAsksShowTheirCountInTheTerminalWithoutCards(t *testing.T) {
 	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
 	row, _ := stationLane(Lane{ID: "example", Title: "Example", OwnerDir: "/home", State: "needs-decision", Decisions: []Decision{{Key: "route", Verb: "needs-decision", At: now.Add(-time.Hour), Text: "Pick north or south?"}}}, now)
-	const count = "1 ask not in the ask form went back to the crew."
+	const count = "1 open status-line decision went back to the crew."
 	m := model{fleet: Fleet{Stations: []StationLane{row}}, view: 1, w: 120, h: 30, selected: map[string]bool{}}
 	list := m.View()
 	m.view = 3
