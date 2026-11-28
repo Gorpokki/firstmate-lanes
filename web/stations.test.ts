@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listQuestion,listRows,overdue,returnedOnly,stateChanges,unknownWhy,type Lane} from './stations';
+import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listQuestion,listRows,overdue,returnedOnly,returnedWords,stateChanges,unknownWhy,type Lane} from './stations';
 import {buildSitting} from './sitting';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -102,7 +102,7 @@ test('a record block keeps its reason beside its malformed-ask count; a status-l
  const asked={...lane('asked','needs you','build','2026-01-10T11:00:00Z'),invalidAsks:1} as unknown as Lane;
  expect(listQuestion({lane:block,age:NaN})).toBe('Blocked: Waiting on the owner to pick the route');
  expect(returnedOnly(block)).toBe(false);
- expect(listQuestion({lane:returned,age:NaN})).toBe('1 malformed ask returned');
+ expect(listQuestion({lane:returned,age:NaN})).toBe('1 open status-line decision');
  expect(returnedOnly(returned)).toBe(true);
  expect(listQuestion({lane:asked,ask:asked.asks[0],age:NaN})).toBe('Example?');
 });
@@ -114,6 +114,19 @@ test('a returned ask without a time stays unknown, says why and sorts after lane
  expect(rows.map(r=>r.lane.id)).toEqual(['week','recent','undated']);
  expect(Number.isNaN(ageOf(board,'undated'))).toBe(true);
  expect(rows.map(unknownWhy)).toEqual(['','','no ask time']);
+});
+
+test('a lane with a real ask sorts before a lane with only returned status-line decisions, each group oldest first',()=>{
+ const board=boardOf(returnedLane('old-returned','2026-01-01T12:00:00Z','2026-01-10T11:00:00Z'),lane('new-ask','needs you','build','2026-01-09T12:00:00Z'),lane('old-ask','needs you','build','2026-01-05T12:00:00Z'),returnedLane('new-returned','2026-01-08T12:00:00Z','2026-01-10T11:00:00Z'));
+ const rows=listRows(board,new Set(),Date.parse(board.updatedAt)).groups[0][1];
+ expect(rows.map(r=>r.lane.id)).toEqual(['old-ask','new-ask','old-returned','new-returned']);
+});
+
+test('returned status-line decisions are counted in plain words, singular and plural',()=>{
+ const two={...returnedLane('two','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),invalidAsks:2} as unknown as Lane;
+ expect(listQuestion({lane:two,age:NaN})).toBe('2 open status-line decisions');
+ expect(returnedWords(1)).toBe('1 open status-line decision went back to the crew.');
+ expect(returnedWords(60)).toBe('60 open status-line decisions went back to the crew.');
 });
 
 test('a blocked lane with a real update time sorts before a returned ask with no time, and shows that wait',()=>{
@@ -144,7 +157,7 @@ test('the List labels each column over its own values, groups by second mate and
  expect(all).toContain('Squares: one per day waited · orange: overdue');
  expect(all).toContain('Quick ask: Example?');
  const omitted=renderToStaticMarkup(createElement(ListStation,{fleet:{...fleet,stationLanes:[{...lane('mixed','needs you','build','2026-01-10T11:00:00Z'),invalidAsks:2}]},hidden:new Set<string>(),setHidden:noop,ticked:new Set<string>(),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
- expect(omitted).toContain('title="2 malformed asks omitted · Example?"');
+ expect(omitted).toContain('title="2 open status-line decisions · Example?"');
  const off=html(new Set(['build']));
  expect(sections(off)).toEqual(['design']);
  expect(off).toContain('aria-pressed="false"');
