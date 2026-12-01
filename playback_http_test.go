@@ -47,6 +47,9 @@ func TestPlaybackRecordingsFlagReplacesSamples(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "mine.json"), []byte(`{"lane":{"name":"mine"},"runs":[]}`), 0o644)
 	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("not a recording"), 0o644)
+	os.WriteFile(filepath.Join(dir, ".hidden.json"), []byte(`{"secret":true}`), 0o644)
+	os.Mkdir(filepath.Join(dir, "graphs"), 0o755)
+	os.WriteFile(filepath.Join(dir, "graphs", "g.json"), []byte(`{"root":{}}`), 0o644)
 	h := playbackHandler(t, dir)
 	var index struct{ Recordings []string }
 	json.Unmarshal(get(h, "/recordings/index.json").Body.Bytes(), &index)
@@ -58,5 +61,13 @@ func TestPlaybackRecordingsFlagReplacesSamples(t *testing.T) {
 	}
 	if rec := get(h, "/recordings/clean-lane.json"); rec.Code != 404 {
 		t.Fatalf("a built-in sample leaked through --recordings: %d", rec.Code)
+	}
+	if rec := get(h, "/recordings/graphs/g.json"); rec.Code != 200 {
+		t.Fatalf("a graph in DIR/graphs: %d", rec.Code)
+	}
+	for _, p := range []string{"/recordings/", "/recordings/notes.txt", "/recordings/.hidden.json", "/recordings/graphs/", "/recordings/graphs/notes.txt"} {
+		if rec := get(h, p); rec.Code != 404 {
+			t.Errorf("%s served through --recordings: %d", p, rec.Code)
+		}
 	}
 }

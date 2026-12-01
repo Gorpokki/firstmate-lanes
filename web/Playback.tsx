@@ -22,7 +22,9 @@ const COLOR={blue:'#6FA3FF',green:'#3DBE5A',red:'#E5484D'};
 
 // ---- the settings panel: every field of Config ----
 function Num({label,value,min,step:st,onChange}:{label:string;value:number;min:number;step:number;onChange:(n:number)=>void}){
- return <label className="pb-f">{label}<input type="number" min={min} step={st} value={value} onChange={e=>{const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=min)onChange(n);}}/></label>;
+ const [text,setText]=useState(String(value));
+ useEffect(()=>{if(Number(text)!==value)setText(String(value));},[value]);
+ return <label className="pb-f">{label}<input type="number" min={min} step={st} value={text} onBlur={()=>setText(String(value))} onChange={e=>{setText(e.currentTarget.value);const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=min)onChange(n);}}/></label>;
 }
 function Check({label,on,onChange}:{label:string;on:boolean;onChange:(b:boolean)=>void}){
  return <label className="pb-f"><input type="checkbox" checked={on} onChange={e=>onChange(e.currentTarget.checked)}/>{label}</label>;
@@ -31,11 +33,11 @@ function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
  const W=cfg.waitSpeedUp;
  return <details className="pb-settings"><summary className="lab">Settings</summary>
   <div className="pb-grid">
-   <Num label="Normal speed (x)" value={cfg.normalSpeed} min={.1} step={.5} onChange={n=>set({...cfg,normalSpeed:n})}/>
+   <Num label="Normal speed (x)" value={cfg.normalSpeed} min={.1} step={.1} onChange={n=>set({...cfg,normalSpeed:n})}/>
    <Check label="Fast-forward long waits" on={W.on} onChange={on=>set({...cfg,waitSpeedUp:{...W,on}})}/>
-   <Num label="Fast-forward speed (x)" value={W.speed} min={.1} step={.5} onChange={speed=>set({...cfg,waitSpeedUp:{...W,speed}})}/>
+   <Num label="Fast-forward speed (x)" value={W.speed} min={.1} step={.1} onChange={speed=>set({...cfg,waitSpeedUp:{...W,speed}})}/>
    <Num label="Wait counts from (real s)" value={W.minSeconds} min={0} step={1} onChange={minSeconds=>set({...cfg,waitSpeedUp:{...W,minSeconds}})}/>
-   <label className="pb-f">Waits before steps<input type="text" aria-label="Steps that count as waits" value={W.steps.join(', ')} onChange={e=>set({...cfg,waitSpeedUp:{...W,steps:e.currentTarget.value.split(',').map(s=>s.trim()).filter(Boolean)}})}/></label>
+   <label className="pb-f">Waits before steps<input type="text" aria-label="Steps that count as waits" value={W.steps.join(', ')} onChange={e=>set({...cfg,waitSpeedUp:{...W,steps:e.currentTarget.value.split(',').map(s=>s.trim())}})}/></label>
    <Check label="Show the FAST FORWARD pill" on={cfg.fastForwardMark.on} onChange={on=>set({...cfg,fastForwardMark:{on}})}/>
    <Check label="Repair mark at a kick-back" on={cfg.repairMark.on} onChange={on=>set({...cfg,repairMark:{...cfg.repairMark,on}})}/>
    <label className="pb-f">Repair mark style<select value={cfg.repairMark.style} onChange={e=>set({...cfg,repairMark:{...cfg.repairMark,style:e.currentTarget.value as 'band'|'patch'}})}><option value="band">collar</option><option value="patch">plate</option></select></label>
@@ -46,15 +48,16 @@ function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
 }
 
 // ---- the page ----
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function Playback(){
  const [data,setData]=useState<{loaded:Loaded[];errors:string[]}|null>(null),[failed,setFailed]=useState(''),[pick,setPick]=useState(0);
- const [cfg,setCfg]=useState(startConfig),[v,setV]=useState(0),[playing,setPlaying]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [cfg,setCfg]=useState(startConfig),[v,setV]=useState(0),[playing,setPlaying]=useState(()=>!reducedMotion());
  const vRef=useRef(0),hidden=usePageHidden(),cv=useRef<HTMLCanvasElement>(null),ship=useRef<Ship|null>(null),blasts=useRef(new Map<string,Blast>());
  useEffect(()=>{loadRecordings().then(setData,e=>setFailed(String(e)));},[]);
  const cur=data?.loaded[pick],tl:Timeline|null=useMemo(()=>cur?buildTimeline(cur.rec,cfg):null,[cur,cfg]);
  const total=tl?.total??0;
  const seek=(n:number)=>{vRef.current=Math.max(0,Math.min(total,n));setV(vRef.current);};
- useEffect(()=>{seek(0);setPlaying(true);},[pick,data]); // a new lane starts from its beginning
+ useEffect(()=>{seek(0);setPlaying(!reducedMotion());},[pick,data]); // a new lane starts from its beginning
  useEffect(()=>{
   if(!playing||hidden||!total)return;
   let last=0,raf=0;

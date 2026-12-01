@@ -2,6 +2,8 @@ package main
 
 import (
 	"net/http"
+	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,11 +17,26 @@ func mountPlaybackRoutes(mux *http.ServeMux, config runtimeConfig) {
 	if config.Recordings == "" {
 		return
 	}
-	files := http.FileServer(http.Dir(config.Recordings))
 	mux.HandleFunc("GET /recordings/{file...}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if r.PathValue("file") != "index.json" {
-			http.StripPrefix("/recordings", files).ServeHTTP(w, r)
+		name := r.PathValue("file")
+		if name != "index.json" {
+			if !isRecordingFile(name) {
+				http.NotFound(w, r)
+				return
+			}
+			f, err := os.Open(filepath.Join(config.Recordings, filepath.FromSlash(name)))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer f.Close()
+			info, err := f.Stat()
+			if err != nil || !info.Mode().IsRegular() {
+				http.NotFound(w, r)
+				return
+			}
+			http.ServeContent(w, r, name, info.ModTime(), f)
 			return
 		}
 		names, err := filepath.Glob(filepath.Join(config.Recordings, "*.json"))
@@ -36,6 +53,12 @@ func mountPlaybackRoutes(mux *http.ServeMux, config runtimeConfig) {
 		sort.Strings(list)
 		writeJSON(w, map[string][]string{"recordings": list})
 	})
+}
+
+// isRecordingFile: a recording is <name>.json, or graphs/<name>.json for its graph; no dot-prefixed names.
+func isRecordingFile(name string) bool {
+	dir, base := path.Split(name)
+	return (dir == "" || dir == "graphs/") && strings.HasSuffix(base, ".json") && !strings.HasPrefix(base, ".")
 }
 
 func indexPage(w http.ResponseWriter, r *http.Request) {
