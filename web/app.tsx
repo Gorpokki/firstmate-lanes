@@ -25,6 +25,7 @@ import {
 	type SittingAnswer,
 } from "./AskStation";
 import { ListStation } from "./ListStation";
+import { Playback, onPlaybackPage } from "./Playback";
 import { Simulation } from "./Simulation";
 import { assignedShip, loadCatalog, type ShipMesh } from "./mesh-catalog";
 import { usePageHidden } from "./page-visibility";
@@ -186,6 +187,9 @@ function Rail(p: {
 					<StationButtons station={p.station} go={p.go} />
 					<a className="sm" href="/simulation" title={SIM_TITLE}>
 						Lane sim
+					</a>
+					<a className="sm" href="/playback" title="Replay recorded lanes">
+						Playback
 					</a>
 				</>
 			)}
@@ -424,6 +428,13 @@ function KeysBox(p: {
 			/>
 			<a className="btn motionbtn" href="/simulation" title={SIM_TITLE}>
 				Lane sim
+			</a>
+			<a
+				className="btn motionbtn"
+				href="/playback"
+				title="Replay recorded lanes"
+			>
+				Playback
 			</a>
 			<div className="keys">
 				{KEYS.map(([k, words]) => (
@@ -852,4 +863,6 @@ function App() {
 		</Frame>
 	);
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+	onPlaybackPage() ? <Playback /> : <App />,
+);

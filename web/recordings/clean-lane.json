@@ -1,0 +1,206 @@
+{
+ "format": "firstmate-lanes.recording/v1",
+ "lane": {
+  "id": "example-clean",
+  "name": "Example lane: clean runs",
+  "graph": "example-graph.json"
+ },
+ "runs": [
+  {
+   "run_id": "example-run-a1",
+   "label": "Greeting helper",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-01 09:00 UTC",
+   "elapsed_s": 52,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 1,
+   "t_first": 3,
+   "events": [
+    {
+     "t": 17,
+     "t_start": 3,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 21000,
+     "receipt": null
+    },
+    {
+     "t": 18,
+     "t_start": 17,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 24,
+     "t_start": 18,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 26,
+     "t_start": 24,
+     "step": "style",
+     "round": 1,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 40,
+     "t_start": 26,
+     "step": "review",
+     "round": 1,
+     "execution": 5,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 30000,
+     "receipt": null
+    },
+    {
+     "t": 50,
+     "t_start": 40,
+     "step": "critic",
+     "round": 1,
+     "execution": 6,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 22000,
+     "receipt": null
+    },
+    {
+     "t": 52,
+     "t_start": 50,
+     "step": "acceptance_gate",
+     "round": 1,
+     "execution": 7,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  },
+  {
+   "run_id": "example-run-a2",
+   "label": "Word counter",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-01 09:20 UTC",
+   "elapsed_s": 60,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 1,
+   "t_first": 3,
+   "events": [
+    {
+     "t": 25,
+     "t_start": 3,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 21000,
+     "receipt": null
+    },
+    {
+     "t": 26,
+     "t_start": 25,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 32,
+     "t_start": 26,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 34,
+     "t_start": 32,
+     "step": "style",
+     "round": 1,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 48,
+     "t_start": 34,
+     "step": "review",
+     "round": 1,
+     "execution": 5,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 30000,
+     "receipt": null
+    },
+    {
+     "t": 58,
+     "t_start": 48,
+     "step": "critic",
+     "round": 1,
+     "execution": 6,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 22000,
+     "receipt": null
+    },
+    {
+     "t": 60,
+     "t_start": 58,
+     "step": "acceptance_gate",
+     "round": 1,
+     "execution": 7,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  }
+ ]
+}

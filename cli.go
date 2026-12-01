@@ -193,6 +193,7 @@ func main() {
 	ships := flag.String("ships", "", "additional certified converted model directory")
 	convert := flag.String("convert-ships", "", "convert GLB models from this source root")
 	output := flag.String("output", "", "conversion output directory (default <source>/converted)")
+	recordings := flag.String("recordings", "", "directory of lane recordings for /playback (default: the built-in samples)")
 	var allow []string
 	flag.Func("allow-host", "additional accepted Host name (repeatable)", func(value string) error { allow = append(allow, value); return nil })
 	flag.Parse()
@@ -206,6 +207,7 @@ func main() {
 		cliFail(err)
 	}
 	config, err := loadRuntimeConfig(*dropIn, *ships)
+	config.Recordings = *recordings
 	if err == nil {
 		err = cliPrepareDirs(config, *home)
 	}
@@ -238,7 +240,7 @@ func main() {
 	}
 }
 
-//go:embed web/index.html web/app.js web/manifest.webmanifest web/fonts
+//go:embed web/index.html web/app.js web/manifest.webmanifest web/fonts web/recordings
 var webFiles embed.FS
 
 func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastLook, answers *AnswerService, allow []string) (http.Handler, error) {
@@ -291,15 +293,8 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mountModelRoutes(mux, config)
-	mux.HandleFunc("GET /simulation", func(w http.ResponseWriter, r *http.Request) {
-		data, err := webFiles.ReadFile("web/index.html")
-		if err != nil {
-			http.Error(w, "page unavailable", http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(data)
-	})
+	mux.HandleFunc("GET /simulation", indexPage)
+	mountPlaybackRoutes(mux, config)
 	mux.Handle("GET /", http.FileServerFS(site))
 	return hostGuard(mux, allow), nil
 }

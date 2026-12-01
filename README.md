@@ -45,6 +45,11 @@ Other Host values receive 403, including on answer and asset routes.
 It runs one admitted model through every lane state and ends in its failure: stress eruptions on the hull, the rupture with its blast, then nine rigid pieces that drift out of the field, each with its own velocity and spin. The drawing stops once every piece has left the field. Pause, Restart, Step, a state button for each state and Blow it up (`x`) drive it; the ship picker lists every admitted model in the loaded pool.
 It uses synthetic lane data and never answers a real ask.
 
+`/playback` is a web-only surface, opened from Playback in the station rail.
+It replays recorded lanes as ships: play, pause, scrub and restart, a repair mark on a run that was kicked back and then passed, and a fast-forward over long reviewer and critic waits. All its settings are adjustable.
+Four synthetic recordings ship with the app; `--recordings DIR` plays your own. `bun run demo` in `web/` builds a static page of the samples at `web/dist/playback-demo/`.
+The recording format and the settings are in `docs/playback-recordings.md`.
+
 The simulation keeps idle and hidden performance budgets, recorded in `web/perf/budget.json`:
 
 - **Hidden:** while the page is hidden, it draws no ship frames, steps no states and makes no requests. Spin and steps resume where they stopped once the page is visible again.

@@ -1,0 +1,290 @@
+{
+ "format": "firstmate-lanes.recording/v1",
+ "lane": {
+  "id": "example-repaired",
+  "name": "Example lane: kicked back, then repaired",
+  "graph": "example-graph.json"
+ },
+ "runs": [
+  {
+   "run_id": "example-run-b1",
+   "label": "Word counter, failing check",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-02 10:00 UTC",
+   "elapsed_s": 64,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 2,
+   "t_first": 2,
+   "events": [
+    {
+     "t": 14,
+     "t_start": 2,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 18000,
+     "receipt": null
+    },
+    {
+     "t": 15,
+     "t_start": 14,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 24,
+     "t_start": 15,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "fail",
+     "kickback": true,
+     "reason": "the unit test for the word counter fails on an empty string",
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 36,
+     "t_start": 24,
+     "step": "author",
+     "round": 2,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 11000,
+     "receipt": null
+    },
+    {
+     "t": 41,
+     "t_start": 36,
+     "step": "checks",
+     "round": 2,
+     "execution": 5,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 43,
+     "t_start": 41,
+     "step": "style",
+     "round": 2,
+     "execution": 6,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 52,
+     "t_start": 43,
+     "step": "review",
+     "round": 2,
+     "execution": 7,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 24000,
+     "receipt": null
+    },
+    {
+     "t": 62,
+     "t_start": 52,
+     "step": "critic",
+     "round": 2,
+     "execution": 8,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 16000,
+     "receipt": null
+    },
+    {
+     "t": 64,
+     "t_start": 62,
+     "step": "acceptance_gate",
+     "round": 2,
+     "execution": 9,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  },
+  {
+   "run_id": "example-run-b2",
+   "label": "Greeting helper, long reviewer wait",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-02 10:30 UTC",
+   "elapsed_s": 92,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 2,
+   "t_first": 2,
+   "events": [
+    {
+     "t": 15,
+     "t_start": 2,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 19000,
+     "receipt": null
+    },
+    {
+     "t": 16,
+     "t_start": 15,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 21,
+     "t_start": 16,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 23,
+     "t_start": 21,
+     "step": "style",
+     "round": 1,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 45,
+     "t_start": 23,
+     "step": "review",
+     "round": 1,
+     "execution": 5,
+     "result": "findings",
+     "kickback": false,
+     "reason": "the greeting helper drops the trailing punctuation when the name is empty",
+     "tokens": 41000,
+     "receipt": null
+    },
+    {
+     "t": 53,
+     "t_start": 45,
+     "step": "critic",
+     "round": 1,
+     "execution": 6,
+     "result": "repair",
+     "kickback": true,
+     "reason": "the greeting helper drops the trailing punctuation when the name is empty",
+     "tokens": 15000,
+     "receipt": null
+    },
+    {
+     "t": 65,
+     "t_start": 53,
+     "step": "author",
+     "round": 2,
+     "execution": 7,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 12000,
+     "receipt": null
+    },
+    {
+     "t": 70,
+     "t_start": 65,
+     "step": "checks",
+     "round": 2,
+     "execution": 8,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 72,
+     "t_start": 70,
+     "step": "style",
+     "round": 2,
+     "execution": 9,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 82,
+     "t_start": 72,
+     "step": "review",
+     "round": 2,
+     "execution": 10,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 26000,
+     "receipt": null
+    },
+    {
+     "t": 90,
+     "t_start": 82,
+     "step": "critic",
+     "round": 2,
+     "execution": 11,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 14000,
+     "receipt": null
+    },
+    {
+     "t": 92,
+     "t_start": 90,
+     "step": "acceptance_gate",
+     "round": 2,
+     "execution": 12,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  }
+ ]
+}

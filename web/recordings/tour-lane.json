@@ -1,0 +1,340 @@
+{
+ "format": "firstmate-lanes.recording/v1",
+ "lane": {
+  "id": "example-tour",
+  "name": "Example lane: every shape in turn",
+  "graph": "example-graph.json"
+ },
+ "runs": [
+  {
+   "run_id": "example-run-d1",
+   "label": "Repaired after a long wait",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-04 12:00 UTC",
+   "elapsed_s": 84,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 2,
+   "t_first": 2,
+   "events": [
+    {
+     "t": 15,
+     "t_start": 2,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 19000,
+     "receipt": null
+    },
+    {
+     "t": 16,
+     "t_start": 15,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 21,
+     "t_start": 16,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 23,
+     "t_start": 21,
+     "step": "style",
+     "round": 1,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 37,
+     "t_start": 23,
+     "step": "review",
+     "round": 1,
+     "execution": 5,
+     "result": "findings",
+     "kickback": false,
+     "reason": "the greeting helper drops the trailing punctuation when the name is empty",
+     "tokens": 41000,
+     "receipt": null
+    },
+    {
+     "t": 45,
+     "t_start": 37,
+     "step": "critic",
+     "round": 1,
+     "execution": 6,
+     "result": "repair",
+     "kickback": true,
+     "reason": "the greeting helper drops the trailing punctuation when the name is empty",
+     "tokens": 15000,
+     "receipt": null
+    },
+    {
+     "t": 57,
+     "t_start": 45,
+     "step": "author",
+     "round": 2,
+     "execution": 7,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 12000,
+     "receipt": null
+    },
+    {
+     "t": 62,
+     "t_start": 57,
+     "step": "checks",
+     "round": 2,
+     "execution": 8,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 64,
+     "t_start": 62,
+     "step": "style",
+     "round": 2,
+     "execution": 9,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 74,
+     "t_start": 64,
+     "step": "review",
+     "round": 2,
+     "execution": 10,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 26000,
+     "receipt": null
+    },
+    {
+     "t": 82,
+     "t_start": 74,
+     "step": "critic",
+     "round": 2,
+     "execution": 11,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 14000,
+     "receipt": null
+    },
+    {
+     "t": 84,
+     "t_start": 82,
+     "step": "acceptance_gate",
+     "round": 2,
+     "execution": 12,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  },
+  {
+   "run_id": "example-run-d2",
+   "label": "Clean run",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-04 12:20 UTC",
+   "elapsed_s": 52,
+   "outcome": "succeeded",
+   "reason": null,
+   "rounds": 1,
+   "t_first": 3,
+   "events": [
+    {
+     "t": 17,
+     "t_start": 3,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 21000,
+     "receipt": null
+    },
+    {
+     "t": 18,
+     "t_start": 17,
+     "step": "scope_check",
+     "round": 1,
+     "execution": 2,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 24,
+     "t_start": 18,
+     "step": "checks",
+     "round": 1,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 26,
+     "t_start": 24,
+     "step": "style",
+     "round": 1,
+     "execution": 4,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 40,
+     "t_start": 26,
+     "step": "review",
+     "round": 1,
+     "execution": 5,
+     "result": "clean",
+     "kickback": false,
+     "reason": null,
+     "tokens": 30000,
+     "receipt": null
+    },
+    {
+     "t": 50,
+     "t_start": 40,
+     "step": "critic",
+     "round": 1,
+     "execution": 6,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 22000,
+     "receipt": null
+    },
+    {
+     "t": 52,
+     "t_start": 50,
+     "step": "acceptance_gate",
+     "round": 1,
+     "execution": 7,
+     "result": "accept",
+     "kickback": false,
+     "reason": null,
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  },
+  {
+   "run_id": "example-run-d3",
+   "label": "Failed run",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-04 12:40 UTC",
+   "elapsed_s": 38,
+   "outcome": "failed",
+   "reason": "coder out of turns",
+   "rounds": 3,
+   "t_first": 2,
+   "events": [
+    {
+     "t": 12,
+     "t_start": 2,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 17000,
+     "receipt": null
+    },
+    {
+     "t": 17,
+     "t_start": 12,
+     "step": "checks",
+     "round": 1,
+     "execution": 2,
+     "result": "fail",
+     "kickback": true,
+     "reason": "the date formatter returns the wrong month at a year boundary",
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 27,
+     "t_start": 17,
+     "step": "author",
+     "round": 2,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 12000,
+     "receipt": null
+    },
+    {
+     "t": 33,
+     "t_start": 27,
+     "step": "checks",
+     "round": 2,
+     "execution": 4,
+     "result": "fail",
+     "kickback": true,
+     "reason": "the date formatter still returns the wrong month at a year boundary",
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 38,
+     "t_start": 33,
+     "step": "author",
+     "round": 3,
+     "execution": 5,
+     "result": "fail",
+     "kickback": false,
+     "reason": "coder out of turns",
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  }
+ ]
+}
