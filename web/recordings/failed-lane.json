@@ -1,0 +1,84 @@
+{
+ "format": "firstmate-lanes.recording/v1",
+ "lane": {
+  "id": "example-failed",
+  "name": "Example lane: a failed run",
+  "graph": "example-graph.json"
+ },
+ "runs": [
+  {
+   "run_id": "example-run-c1",
+   "label": "Date formatter, out of turns",
+   "scripted": false,
+   "note": null,
+   "started": "2000-01-03 11:00 UTC",
+   "elapsed_s": 38,
+   "outcome": "failed",
+   "reason": "coder out of turns",
+   "rounds": 3,
+   "t_first": 2,
+   "events": [
+    {
+     "t": 12,
+     "t_start": 2,
+     "step": "author",
+     "round": 1,
+     "execution": 1,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 17000,
+     "receipt": null
+    },
+    {
+     "t": 17,
+     "t_start": 12,
+     "step": "checks",
+     "round": 1,
+     "execution": 2,
+     "result": "fail",
+     "kickback": true,
+     "reason": "the date formatter returns the wrong month at a year boundary",
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 27,
+     "t_start": 17,
+     "step": "author",
+     "round": 2,
+     "execution": 3,
+     "result": "pass",
+     "kickback": false,
+     "reason": null,
+     "tokens": 12000,
+     "receipt": null
+    },
+    {
+     "t": 33,
+     "t_start": 27,
+     "step": "checks",
+     "round": 2,
+     "execution": 4,
+     "result": "fail",
+     "kickback": true,
+     "reason": "the date formatter still returns the wrong month at a year boundary",
+     "tokens": 0,
+     "receipt": null
+    },
+    {
+     "t": 38,
+     "t_start": 33,
+     "step": "author",
+     "round": 3,
+     "execution": 5,
+     "result": "fail",
+     "kickback": false,
+     "reason": "coder out of turns",
+     "tokens": 0,
+     "receipt": null
+    }
+   ]
+  }
+ ]
+}

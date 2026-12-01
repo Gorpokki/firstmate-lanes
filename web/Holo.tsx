@@ -21,7 +21,7 @@ const spaceToggles=(event:KeyboardEvent)=>event.code==='Space'&&!event.repeat&&!
 // the ship's colours: a light tone of its state colour; the unbuilt hull's wire and fill in darker tones of it
 export const shipHex=(hex:string)=>'#'+[1,3,5].map((i,k)=>Math.round(parseInt(hex.slice(i,i+2),16)*.6+[255,230,204][k]*.4).toString(16).padStart(2,'0')).join('');
 const shade=(hex:string,k:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(shipHex(hex).slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
-const inHue=(scene:Scene,hex:string):Scene=>({...scene,objs:scene.objs.map(o=>({...o,wire:shade(hex,.55),dim:shade(hex,.26)}))});
+export const inHue=(scene:Scene,hex:string):Scene=>({...scene,objs:scene.objs.map(o=>({...o,wire:shade(hex,.55),dim:shade(hex,.26)}))});
 
 // ---- the view settings every holo shares: the view mode and the unbuilt hull's fill ----
 type ShipView={mode:Mode;inner:Inner};
