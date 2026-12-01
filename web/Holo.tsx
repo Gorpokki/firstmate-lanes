@@ -16,12 +16,12 @@ const isFailed=(state:string,sourceState:string|undefined,options:HoloProps['opt
 const isBlocked=(sourceState:string|undefined,options:HoloProps['options'])=>options?.blocks??/block/i.test(sourceState??'');
 // How far a lane's hull is built, by its state: blocked and failed builds stop at half.
 export const buildOf=(state:string,blocked:boolean,failed:boolean,progress?:number)=>blocked||failed?.5:progress??(state==='done'?1:state==='needs you'||state==='working'?.72:state==='waiting'?.48:.35);
-const fieldKey=(event:KeyboardEvent)=>event.metaKey||event.ctrlKey||event.altKey||(event.target instanceof HTMLElement&&!!event.target.closest('input,textarea,select,[contenteditable=true]'));
-const spaceToggles=(event:KeyboardEvent)=>event.code==='Space'&&!event.repeat&&!fieldKey(event)&&!(event.target instanceof HTMLElement&&event.target.closest('button,summary'));
+export const fieldKey=(event:KeyboardEvent)=>event.metaKey||event.ctrlKey||event.altKey||(event.target instanceof HTMLElement&&!!event.target.closest('input,textarea,select,[contenteditable=true]'));
+export const spaceToggles=(event:KeyboardEvent)=>event.code==='Space'&&!event.repeat&&!fieldKey(event)&&!(event.target instanceof HTMLElement&&event.target.closest('button,summary'));
 // the ship's colours: a light tone of its state colour; the unbuilt hull's wire and fill in darker tones of it
 export const shipHex=(hex:string)=>'#'+[1,3,5].map((i,k)=>Math.round(parseInt(hex.slice(i,i+2),16)*.6+[255,230,204][k]*.4).toString(16).padStart(2,'0')).join('');
 const shade=(hex:string,k:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(shipHex(hex).slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
-const inHue=(scene:Scene,hex:string):Scene=>({...scene,objs:scene.objs.map(o=>({...o,wire:shade(hex,.55),dim:shade(hex,.26)}))});
+export const inHue=(scene:Scene,hex:string):Scene=>({...scene,objs:scene.objs.map(o=>({...o,wire:shade(hex,.55),dim:shade(hex,.26)}))});
 
 // ---- the view settings every holo shares: the view mode and the unbuilt hull's fill ----
 type ShipView={mode:Mode;inner:Inner};

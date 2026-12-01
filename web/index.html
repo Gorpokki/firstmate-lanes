@@ -180,6 +180,21 @@ canvas.yard { display:block; flex:1; width:100%; min-height:300px; background:#0
   .fleet-station .panel { border:0; padding:0; flex:none; } .panel canvas.ship { height:180px; } canvas.yard { min-height:420px; height:420px; } .fleet-station .vtitle .sp { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { .fleet-station .tile.flash, .fleet-station .tile.work::before, .fleet-station .tile.work::after { animation:none; } }
+/* lane playback (/playback) */
+.pb { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:14px; } .pb h2, .pb h3 { font:600 24px/1.1 var(--lab); letter-spacing:.06em; text-transform:uppercase; margin:0; } .pb h3 { font-size:30px; color:var(--peach); }
+.pb-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; } .pb-f { display:flex; align-items:center; gap:8px; color:var(--dim); } .pb-f select, .pb-f input[type=number], .pb-f input[type=text] { color:var(--text); background:#17131B; border:1px solid #4A4252; border-radius:8px; padding:8px; min-height:38px; } .pb-f input[type=number] { width:84px; } .pb-f input[type=text] { width:150px; } .pb-f input[type=checkbox] { width:20px; height:20px; accent-color:var(--peach); }
+.pb-stage { min-height:420px; display:flex; gap:26px; align-items:flex-start; } .pb-ship { position:relative; flex:1 1 56%; min-width:0; background:#050407; border:1px solid var(--line); border-radius:10px; } .pb-ship canvas { width:100%; height:auto; display:block; }
+.pb-side { flex:1 1 44%; min-width:0; display:flex; flex-direction:column; gap:8px; } .pb-side p { margin:0; } .pb-dim { color:var(--dim); font-size:15.5px; margin:0; }
+.pb-status { font:600 24px/1.1 var(--lab); letter-spacing:.06em; text-transform:uppercase; } .pb-status.ok, .ok { color:#3DBE5A; } .pb-status.bad, .bad { color:var(--red); }
+.pb-pill { position:absolute; top:12px; left:12px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; background:#F5C842; color:#000; border-radius:18px; padding:7px 16px; font-size:16px; } .pb-pill b { font:600 18px/1 var(--lab); letter-spacing:.06em; }
+.pb-banner { position:absolute; left:12px; right:12px; bottom:12px; display:flex; flex-direction:column; gap:2px; background:#2a0b0dee; border:2px solid var(--red); border-radius:8px; padding:8px 14px; } .pb-banner b { color:var(--red); font:600 19px/1.1 var(--lab); letter-spacing:.06em; } .pb-banner span { font-size:15.5px; }
+.pb-repaired { color:#FFB000; font:600 16px/1.2 var(--lab); letter-spacing:.06em; text-transform:uppercase; }
+.pb-events { list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; } .pb-events li { display:grid; grid-template-columns:48px 1fr 30px auto; gap:8px; align-items:baseline; } .pb-t, .pb-r { color:var(--dim); font:500 14px/1 Menlo,'SF Mono',Consolas,monospace; }
+.pb-chip { font:600 13px/1 var(--lab); letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border-radius:5px; color:#000; background:#F5C842; font-style:normal; } .pb-chip.ok { background:#3DBE5A; color:#000; } .pb-chip.bad { background:var(--red); color:#000; }
+.pb-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; } .pb-bar input[type=range] { flex:1 1 240px; min-width:0; accent-color:var(--peach); height:28px; }
+.pb-tiles { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; } .sim-page .pb-tile { display:flex; flex-direction:column; gap:3px; width:100%; min-height:44px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:#050407; } .sim-page .pb-tile.on { border:2px solid var(--peach); }
+.pb-settings { border-top:1px solid var(--line); padding-top:10px; } .pb-settings summary { cursor:pointer; padding:8px 0; } .pb-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:10px 22px; margin:10px 0 14px; } .pb-err { color:var(--red); margin:0; }
+@media (max-width:760px) { .pb-stage { flex-direction:column; } .pb-ship, .pb-side { flex:none; width:100%; } }
 </style>
 </head>
 <body><div id="root"></div><script src="app.js"></script></body>

@@ -1,0 +1,47 @@
+{
+ "format": "firstmate-lanes.graph/v1",
+ "name": "Example graph",
+ "root": {
+  "type": "seq",
+  "children": [
+   {
+    "type": "step",
+    "name": "author"
+   },
+   {
+    "type": "step",
+    "name": "scope_check"
+   },
+   {
+    "type": "par",
+    "children": [
+     {
+      "type": "step",
+      "name": "checks"
+     },
+     {
+      "type": "step",
+      "name": "style"
+     }
+    ]
+   },
+   {
+    "type": "par",
+    "children": [
+     {
+      "type": "step",
+      "name": "review"
+     },
+     {
+      "type": "step",
+      "name": "critic"
+     }
+    ]
+   },
+   {
+    "type": "step",
+    "name": "acceptance_gate"
+   }
+  ]
+ }
+}

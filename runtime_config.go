@@ -14,6 +14,8 @@ type runtimeConfig struct {
 	Ships    string `json:"ships"`
 	Models   string `json:"models"`
 	StateDir string `json:"-"`
+	// Recordings is the directory --recordings names; empty serves the built-in samples.
+	Recordings string `json:"-"`
 }
 
 func loadRuntimeConfig(dropIn, ships string) (runtimeConfig, error) {
