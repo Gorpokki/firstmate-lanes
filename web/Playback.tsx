@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {loadRecordings} from './playback-load';
 import type {Loaded} from './playback-load';
-import {DEFAULTS,GOOD,buildTimeline,configFromSearch,fastAt,fastOn,marksOf,mergeConfig,progAt,roundAt,segAt,tauOf,vOf} from './playback-model';
+import {DEFAULTS,GOOD,buildTimeline,fastAt,fastOn,marksOf,placeAfterChange,progAt,roundAt,segAt,tauOf,vOf} from './playback-model';
 import type {Config,Event,Timeline} from './playback-model';
 import {CAR0,SPIN,drawShip,makeBlast,makeShip,mixHex} from './playback-ship';
 import type {Ship} from './playback-ship';
@@ -10,8 +10,8 @@ import type {Blast} from './scenes';
 import {fieldKey,spaceToggles} from './Holo';
 
 // the board serves /playback; the static demo page says so with a meta tag
-export const onPlaybackPage=()=>location.pathname==='/playback'||!!document.querySelector('meta[name="fmlanes-page"][content="playback"]');
-const startConfig=()=>configFromSearch(location.search);
+const staticDemo=()=>!!document.querySelector('meta[name="fmlanes-page"][content="playback"]');
+export const onPlaybackPage=()=>location.pathname==='/playback'||staticDemo();
 
 // ---- words ----
 const fmt=(t:number)=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -58,12 +58,16 @@ function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function Playback(){
  const [data,setData]=useState<{loaded:Loaded[];errors:string[]}|null>(null),[failed,setFailed]=useState(''),[pick,setPick]=useState(0);
- const [cfg,setCfg]=useState(startConfig),[v,setV]=useState(0),[playing,setPlaying]=useState(()=>!reducedMotion());
+ const [cfg,setCfg]=useState(DEFAULTS),[v,setV]=useState(0),[playing,setPlaying]=useState(()=>!reducedMotion());
  const vRef=useRef(0),hidden=usePageHidden(),cv=useRef<HTMLCanvasElement>(null),ship=useRef<Ship|null>(null),blasts=useRef(new Map<string,Blast>());
  useEffect(()=>{loadRecordings().then(setData,e=>setFailed(String(e)));},[]);
  const cur=data?.loaded[pick],tl:Timeline|null=useMemo(()=>cur?buildTimeline(cur.rec,cfg):null,[cur,cfg]);
  const total=tl?.total??0;
  const seek=(n:number)=>{vRef.current=Math.max(0,Math.min(total,n));setV(vRef.current);};
+ const changeCfg=(next:Config)=>{
+  if(tl&&cur){const at=placeAfterChange(tl,buildTimeline(cur.rec,next),vRef.current);vRef.current=at;setV(at);}
+  setCfg(next);
+ };
  useEffect(()=>{seek(0);setPlaying(!reducedMotion());},[pick,data]); // a new lane starts from its beginning
  useEffect(()=>{
   if(!playing||hidden||!total)return;
@@ -108,7 +112,7 @@ export function Playback(){
  const marks=marksOf(s,v,cfg);
  return <main className="pb sim-page">
   <header className="pb-top">
-   <a className="link" href="./">‹ back to the board</a>
+   {!staticDemo()&&<a className="link" href="./">‹ back to the board</a>}
    <h2>Lane playback</h2>
    <label className="pb-f">Recorded lane<select aria-label="Recorded lane" value={pick} onChange={e=>setPick(+e.currentTarget.value)}>{data.loaded.map((l,i)=><option key={l.file} value={i}>{l.rec.lane.name}</option>)}</select></label>
   </header>
@@ -145,6 +149,6 @@ export function Playback(){
     {played&&<span className="pb-dim">{t.run.rounds} round{t.run.rounds===1?'':'s'} · {t.run.kickbacks} kick-back{t.run.kickbacks===1?'':'s'}{!t.failed&&t.run.kickbacks?' · repaired':''}</span>}
     {m>0&&<span className="pb-repaired">✚ repair mark</span>}
    </button></li>;})}</ul>
-  <Settings cfg={cfg} set={setCfg}/>
+  <Settings cfg={cfg} set={changeCfg}/>
  </main>;
 }

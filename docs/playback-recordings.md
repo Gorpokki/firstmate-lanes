@@ -25,7 +25,6 @@ A reviewer or critic wait of 5 real seconds or more plays faster, and a yellow *
 ## Settings
 
 All settings are in the **Settings** fold. The defaults are the picks the board's owner made.
-To start with other values, add `?cfg=` and a JSON object to the page address. Fields you leave out keep their defaults.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -39,7 +38,6 @@ To start with other values, add `?cfg=` and a JSON object to the page address. F
 | `repairMark.style` | `"band"` | `"band"` (a collar) or `"patch"` (a plate on top) |
 | `repairedEndMark.on` | `true` | A repaired run keeps its mark when it ends green |
 
-Example: `/playback?cfg={"normalSpeed":4,"waitSpeedUp":{"on":false}}`.
 The red kick-back tint and the mark positions are not settings.
 
 ## File format

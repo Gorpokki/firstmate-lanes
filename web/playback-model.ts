@@ -23,7 +23,7 @@ export const DEFAULTS:Config={
  fastForwardMark:{on:true},
 };
 const isObj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
-// Merge an override (the page's ?cfg= JSON, or a saved choice) onto the defaults. A field of the wrong type keeps its default.
+// Merge an override onto the defaults. A field of the wrong type keeps its default.
 export function mergeConfig(over:unknown,base:Config=DEFAULTS):Config{
  const o=isObj(over)?over:{},pick=(k:string)=>isObj(o[k])?o[k] as Record<string,unknown>:{};
  const num=(v:unknown,d:number,min:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min?v:d;
@@ -34,7 +34,7 @@ export function mergeConfig(over:unknown,base:Config=DEFAULTS):Config{
   repairedEndMark:{on:bool(re.on,base.repairedEndMark.on)},
   normalSpeed:num(o.normalSpeed,base.normalSpeed,.1),
   waitSpeedUp:{on:bool(w.on,base.waitSpeedUp.on),speed:num(w.speed,base.waitSpeedUp.speed,.1),minSeconds:num(w.minSeconds,base.waitSpeedUp.minSeconds,0),
-   steps:Array.isArray(w.steps)&&w.steps.every(s=>typeof s==='string')?(w.steps as string[]).filter(Boolean):base.waitSpeedUp.steps},
+   steps:Array.isArray(w.steps)&&w.steps.every(s=>typeof s==='string')?w.steps as string[]:base.waitSpeedUp.steps},
   fastForwardMark:{on:bool(ff.on,base.fastForwardMark.on)},
  };
 }
@@ -138,10 +138,10 @@ export function marksOf(s:Seg,v:number,cfg:Config,tile=false){
 // the round a run is in at run time tau
 export const roundAt=(run:Run,tau:number)=>run.events.reduce((r,e)=>e.t<=tau&&e.kickback?e.round+1:r,1);
 
-// The settings from a page address's ?cfg= JSON. Text that is not JSON gives the defaults.
-export function configFromSearch(search:string):Config{
- const raw=new URLSearchParams(search).get('cfg');
- let over:unknown={};
- if(raw){try{over=JSON.parse(raw);}catch(e){over={};}}
- return mergeConfig(over);
+// The same place in a lane after a settings change: the same run and run time, or the same offset into the intro or outro.
+export function placeAfterChange(from:Timeline,to:Timeline,v:number):number{
+ const s=segAt(from,v),n=to.segs[s.i]!;
+ if(v<s.vb0)return n.v0+v-s.v0;
+ if(v>=s.vb1)return n.vb1+v-s.vb1;
+ return vOf(n,tauOf(s,v));
 }

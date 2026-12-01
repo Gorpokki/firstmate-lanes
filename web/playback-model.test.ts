@@ -4,13 +4,9 @@ import failed from './recordings/failed-lane.json';
 import repaired from './recordings/repaired-lane.json';
 import tour from './recordings/tour-lane.json';
 import index from './recordings/index.json';
-import {DEFAULTS,buildTimeline,configFromSearch,fastAt,marksOf,mergeConfig,parseRecording,piecesOf,progAt,vOf} from './playback-model';
+import {DEFAULTS,buildTimeline,fastAt,marksOf,mergeConfig,parseRecording,piecesOf,placeAfterChange,progAt,segAt,tauOf,vOf} from './playback-model';
 
 const rec=(j:unknown)=>parseRecording(j),C=DEFAULTS;
-
-test('an empty wait-step name is dropped, so the step list only holds names',()=>{
- expect(mergeConfig({waitSpeedUp:{steps:['review','','critic']}}).waitSpeedUp.steps).toEqual(['review','critic']);
-});
 
 test('the defaults are the three picks: repair mark, 2.5x normal speed, 6x only over reviewer and critic waits of 5 s or more, with the pill',()=>{
  expect(C.repairMark).toEqual({on:true,style:'band'});expect(C.repairedEndMark.on).toBe(true);
@@ -100,8 +96,9 @@ test('the timeline plays runs in turn; the hull ends whole on a pass and at half
  expect(progAt(tl,tl.segs[2]!,tl.segs[2]!.v1-1)).toBeLessThanOrEqual(.5); // never past half, as the viewer's failed ships
 });
 
-test('?cfg= overrides the defaults; broken JSON keeps them',()=>{
- expect(configFromSearch('?cfg='+encodeURIComponent('{"normalSpeed":4,"waitSpeedUp":{"on":false}}'))).toMatchObject({normalSpeed:4,waitSpeedUp:{on:false,speed:6}});
- expect(configFromSearch('?cfg={nope')).toEqual(DEFAULTS);
- expect(configFromSearch('')).toEqual(DEFAULTS);
+test('a settings change keeps the run and the run time under the playhead',()=>{
+ const from=buildTimeline(rec(tour),mergeConfig({normalSpeed:2.5})),to=buildTimeline(rec(tour),mergeConfig({normalSpeed:5}));
+ const s=from.segs[1]!,v=(s.vb0+s.vb1)/2,at=placeAfterChange(from,to,v);
+ expect(segAt(to,at).i).toBe(1);
+ expect(tauOf(to.segs[1]!,at)).toBeCloseTo(tauOf(s,v),6);
 });
