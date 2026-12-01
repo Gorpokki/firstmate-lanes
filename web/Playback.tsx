@@ -7,6 +7,7 @@ import {CAR0,SPIN,drawShip,makeBlast,makeShip,mixHex} from './playback-ship';
 import type {Ship} from './playback-ship';
 import {usePageHidden} from './page-visibility';
 import type {Blast} from './scenes';
+import {fieldKey,spaceToggles} from './Holo';
 
 // the board serves /playback; the static demo page says so with a meta tag
 export const onPlaybackPage=()=>location.pathname==='/playback'||!!document.querySelector('meta[name="fmlanes-page"][content="playback"]');
@@ -26,6 +27,12 @@ function Num({label,value,min,step:st,onChange}:{label:string;value:number;min:n
  useEffect(()=>{if(Number(text)!==value)setText(String(value));},[value]);
  return <label className="pb-f">{label}<input type="number" min={min} step={st} value={text} onBlur={()=>setText(String(value))} onChange={e=>{setText(e.currentTarget.value);const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=min)onChange(n);}}/></label>;
 }
+function Names({label,value,onChange}:{label:string;value:string[];onChange:(names:string[])=>void}){
+ const parse=(t:string)=>t.split(',').map(s=>s.trim()).filter(Boolean);
+ const [text,setText]=useState(value.join(', '));
+ useEffect(()=>{if(parse(text).join()!==value.join())setText(value.join(', '));},[value]);
+ return <label className="pb-f">{label}<input type="text" aria-label="Steps that count as waits" value={text} onChange={e=>{setText(e.currentTarget.value);onChange(parse(e.currentTarget.value));}}/></label>;
+}
 function Check({label,on,onChange}:{label:string;on:boolean;onChange:(b:boolean)=>void}){
  return <label className="pb-f"><input type="checkbox" checked={on} onChange={e=>onChange(e.currentTarget.checked)}/>{label}</label>;
 }
@@ -37,7 +44,7 @@ function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
    <Check label="Fast-forward long waits" on={W.on} onChange={on=>set({...cfg,waitSpeedUp:{...W,on}})}/>
    <Num label="Fast-forward speed (x)" value={W.speed} min={.1} step={.1} onChange={speed=>set({...cfg,waitSpeedUp:{...W,speed}})}/>
    <Num label="Wait counts from (real s)" value={W.minSeconds} min={0} step={1} onChange={minSeconds=>set({...cfg,waitSpeedUp:{...W,minSeconds}})}/>
-   <label className="pb-f">Waits before steps<input type="text" aria-label="Steps that count as waits" value={W.steps.join(', ')} onChange={e=>set({...cfg,waitSpeedUp:{...W,steps:e.currentTarget.value.split(',').map(s=>s.trim())}})}/></label>
+   <Names label="Waits before steps" value={W.steps} onChange={steps=>set({...cfg,waitSpeedUp:{...W,steps}})}/>
    <Check label="Show the FAST FORWARD pill" on={cfg.fastForwardMark.on} onChange={on=>set({...cfg,fastForwardMark:{on}})}/>
    <Check label="Repair mark at a kick-back" on={cfg.repairMark.on} onChange={on=>set({...cfg,repairMark:{...cfg.repairMark,on}})}/>
    <label className="pb-f">Repair mark style<select value={cfg.repairMark.style} onChange={e=>set({...cfg,repairMark:{...cfg.repairMark,style:e.currentTarget.value as 'band'|'patch'}})}><option value="band">collar</option><option value="patch">plate</option></select></label>
@@ -71,8 +78,8 @@ export function Playback(){
  },[playing,hidden,total]);
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
-   if(e.metaKey||e.ctrlKey||e.altKey||(e.target as HTMLElement).closest('input,select,textarea,summary'))return;
-   if(e.code==='Space'){e.preventDefault();toggle();}
+   if(spaceToggles(e)){e.preventDefault();toggle();}
+   else if(fieldKey(e))return;
    else if(e.key==='ArrowRight')seek(vRef.current+5);else if(e.key==='ArrowLeft')seek(vRef.current-5);else if(e.key==='r')restart();
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);

@@ -34,7 +34,7 @@ export function mergeConfig(over:unknown,base:Config=DEFAULTS):Config{
   repairedEndMark:{on:bool(re.on,base.repairedEndMark.on)},
   normalSpeed:num(o.normalSpeed,base.normalSpeed,.1),
   waitSpeedUp:{on:bool(w.on,base.waitSpeedUp.on),speed:num(w.speed,base.waitSpeedUp.speed,.1),minSeconds:num(w.minSeconds,base.waitSpeedUp.minSeconds,0),
-   steps:Array.isArray(w.steps)&&w.steps.every(s=>typeof s==='string')?w.steps as string[]:base.waitSpeedUp.steps},
+   steps:Array.isArray(w.steps)&&w.steps.every(s=>typeof s==='string')?(w.steps as string[]).filter(Boolean):base.waitSpeedUp.steps},
   fastForwardMark:{on:bool(ff.on,base.fastForwardMark.on)},
  };
 }

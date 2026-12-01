@@ -8,6 +8,10 @@ import {DEFAULTS,buildTimeline,configFromSearch,fastAt,marksOf,mergeConfig,parse
 
 const rec=(j:unknown)=>parseRecording(j),C=DEFAULTS;
 
+test('an empty wait-step name is dropped, so the step list only holds names',()=>{
+ expect(mergeConfig({waitSpeedUp:{steps:['review','','critic']}}).waitSpeedUp.steps).toEqual(['review','critic']);
+});
+
 test('the defaults are the three picks: repair mark, 2.5x normal speed, 6x only over reviewer and critic waits of 5 s or more, with the pill',()=>{
  expect(C.repairMark).toEqual({on:true,style:'band'});expect(C.repairedEndMark.on).toBe(true);
  expect(C.normalSpeed).toBe(2.5);
