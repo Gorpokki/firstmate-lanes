@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listQuestion,listRows,overdue,returnedOnly,returnedWords,stateChanges,unknownWhy,type Lane} from './stations';
+import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
 import {buildSitting} from './sitting';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -90,7 +90,7 @@ const returnedLane=(id:string,returnedSince:string,updatedAt:string,asked='')=>(
 const boardOf=(...stationLanes:Lane[])=>({updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,autonomyShare:0,changedLanes:[],stationLanes}) as unknown as Fleet;
 const ageOf=(board:Fleet,id:string)=>listRows(board,new Set(),Date.parse(board.updatedAt)).groups.flatMap(([,rows])=>rows).find(r=>r.lane.id===id)?.age;
 
-test('a lane whose open asks are all returned waits from its oldest decision, not its latest note',()=>{
+test('a returned status-line decision takes its age from the decision, not the latest note',()=>{
  const board=boardOf(returnedLane('ann','2026-01-10T11:00:00Z','2026-01-10T08:00:00Z'),returnedLane('zed','2026-01-05T12:00:00Z','2026-01-10T11:59:00Z'));
  expect(fleetOrder(board).map(l=>l.id)).toEqual(['zed','ann']);
  expect(ageOf(board,'zed')).toBe(5*1440);
@@ -100,20 +100,20 @@ test('a record block keeps its reason beside its malformed-ask count; a status-l
  const block={...lane('blocked','needs you','build',''),invalidAsks:2,now:'Waiting on the owner to pick the route'} as unknown as Lane;
  const returned={...lane('returned','needs you','build',''),invalidAsks:1,returnedSince:'2026-01-10T11:00:00Z'} as unknown as Lane;
  const asked={...lane('asked','needs you','build','2026-01-10T11:00:00Z'),invalidAsks:1} as unknown as Lane;
- expect(listQuestion({lane:block,age:NaN})).toBe('Blocked: Waiting on the owner to pick the route');
+ expect(listPreview({lane:block,age:NaN})).toBe('Blocked: Waiting on the owner to pick the route');
  expect(returnedOnly(block)).toBe(false);
- expect(listQuestion({lane:returned,age:NaN})).toBe('1 open status-line decision');
+ expect(listPreview({lane:returned,age:NaN})).toBe('1 open status-line decision');
  expect(returnedOnly(returned)).toBe(true);
- expect(listQuestion({lane:asked,ask:asked.asks[0],age:NaN})).toBe('Example?');
+ expect(listPreview({lane:asked,ask:asked.asks[0],age:NaN})).toBe('Example?');
 });
 
-test('a returned ask without a time stays unknown, says why and sorts after lanes with a known wait',()=>{
+test('an undated status-line decision stays unknown despite a later update',()=>{
  const board=boardOf(returnedLane('undated','0001-01-01T00:00:00Z','2026-01-10T11:59:00Z'),returnedLane('recent','2026-01-10T11:00:00Z','2026-01-10T08:00:00Z'),returnedLane('week','','2026-01-10T11:00:00Z','2026-01-03T12:00:00Z'));
  expect(fleetOrder(board).map(l=>l.id)).toEqual(['week','recent','undated']);
  const rows=listRows(board,new Set(),Date.parse(board.updatedAt)).groups[0][1];
  expect(rows.map(r=>r.lane.id)).toEqual(['week','recent','undated']);
  expect(Number.isNaN(ageOf(board,'undated'))).toBe(true);
- expect(rows.map(unknownWhy)).toEqual(['','','no ask time']);
+ expect(rows.map(listTimeWords)).toEqual(['Ask age: 7 days','Decision age: 1 h','Decision time unknown']);
 });
 
 test('a lane with a real ask sorts before a lane with only returned status-line decisions, each group oldest first',()=>{
@@ -124,22 +124,24 @@ test('a lane with a real ask sorts before a lane with only returned status-line 
 
 test('returned status-line decisions are counted in plain words, singular and plural',()=>{
  const two={...returnedLane('two','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),invalidAsks:2} as unknown as Lane;
- expect(listQuestion({lane:two,age:NaN})).toBe('2 open status-line decisions');
+ expect(listPreview({lane:two,age:NaN})).toBe('2 open status-line decisions');
  expect(returnedWords(1)).toBe('1 open status-line decision went back to the crew.');
  expect(returnedWords(60)).toBe('60 open status-line decisions went back to the crew.');
 });
 
-test('a blocked lane with a real update time sorts before a returned ask with no time, and shows that wait',()=>{
- const blocked={...lane('zeta','needs you','build',''),updatedAt:'2026-01-08T12:00:00Z'};
- const board=boardOf(returnedLane('alpha','0001-01-01T00:00:00Z','2026-01-10T11:59:00Z'),blocked);
- expect(fleetOrder(board).map(l=>l.id)).toEqual(['zeta','alpha']);
- expect(ageOf(board,'zeta')).toBe(2*1440);
- expect(ageOf(board,'alpha')).toBeNaN();
+test('a block shows the latest lane update, and an undated block does not invent an age',()=>{
+ const blocked=lane('zeta','needs you','build','');
+ const board=boardOf(returnedLane('alpha','0001-01-01T00:00:00Z','2026-01-10T11:59:00Z'),
+  {...blocked,updatedAt:'2026-01-08T12:00:00Z'},{...blocked,id:'quiet',name:'quiet',updatedAt:'0001-01-01T00:00:00Z'});
+ expect(fleetOrder(board).map(l=>l.id)).toEqual(['zeta','alpha','quiet']);
+ const rows=listRows(board,new Set(),Date.parse(board.updatedAt)).groups[0][1];
+ expect(rows.map(listTimeWords)).toEqual(['Updated 2 days ago','Update time unknown','Decision time unknown']);
 });
 
-test('the List and Ask age bars share one name: Age before 5.5 days, Overdue from 5.5 days with tall sixth and seventh segments',()=>{
+test('only real asks show age bars; List and Ask both mark the sixth day overdue at 5.5 days',()=>{
  const ago=(days:number)=>new Date(Date.now()-days*86400000).toISOString(),noop=()=>{};
- const board={...fleet,stationLanes:[lane('week','needs you','',ago(6.6)),lane('edge','needs you','',ago(5.5)),lane('under','needs you','',ago(5.5-1/1440))]};
+ const board=boardOf(lane('week','needs you','',ago(6.6)),lane('edge','needs you','',ago(5.5)),lane('under','needs you','',ago(5.5-1/1440)),
+  {...lane('block','needs you','',''),updatedAt:ago(6.8)},returnedLane('decision',ago(6.1),ago(1)));
  const bars=(html:string)=>[...html.matchAll(/<span class="agebar"([^>]*)>(.*?)<\/span>/g)].map(([,attrs,segs])=>[attrs.trim(),(segs.match(/class="od"/g)||[]).length]);
  const list=renderToStaticMarkup(createElement(ListStation,{fleet:board,hidden:new Set<string>(),setHidden:noop,ticked:new Set<string>(),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
  const want=[['role="img" aria-label="Overdue"',2],['role="img" aria-label="Overdue"',1],['role="img" aria-label="Age"',0]];
@@ -152,9 +154,9 @@ test('the List labels each column over its own values, groups by second mate and
  const sections=(markup:string)=>[...markup.matchAll(/<section aria-label="([^"]+)"/g)].map(m=>m[1]);
  const all=html(new Set());
  expect(sections(all)).toEqual(['build','design']);
- for(const label of ['Waiting on you','Lane','Asks','Oldest ask'])expect(all).toContain(`>${label}</span>`);
+ for(const label of ['Time','Lane','Asks','Ask or status'])expect(all).toContain(`>${label}</span>`);
  expect(all).not.toContain('Showing');
- expect(all).toContain('Squares: one per day waited · orange: overdue');
+ expect(all).toContain('Ask squares: one per day · orange: overdue');
  expect(all).toContain('Quick ask: Example?');
  const omitted=renderToStaticMarkup(createElement(ListStation,{fleet:{...fleet,stationLanes:[{...lane('mixed','needs you','build','2026-01-10T11:00:00Z'),invalidAsks:2}]},hidden:new Set<string>(),setHidden:noop,ticked:new Set<string>(),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
  expect(omitted).toContain('title="2 open status-line decisions · Example?"');

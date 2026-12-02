@@ -3,13 +3,12 @@ import {
 	AGE_DAYS,
 	ageDays,
 	ageTone,
-	ageWords,
 	hiddenTicked,
-	listQuestion,
+	listPreview,
 	listRows,
+	listTimeWords,
 	overdue,
 	returnedOnly,
-	unknownWhy,
 	type Fleet,
 	type ListRow,
 } from "./stations";
@@ -25,9 +24,8 @@ type ListProps = {
 	openLane: (id: string) => void;
 	decide: () => void;
 };
-// The List's columns, each over its own values; the squares' key shows beside the title and in the age header's tooltip.
-const AGE_KEY = "How long the lane's oldest ask has waited for you. One square per day; orange and tall from 5.5 days: overdue.";
-const COLS: [string, string?][] = [["Waiting on you", AGE_KEY], ["Lane"], ["Asks", "Open asks on the lane"], ["Oldest ask"]];
+const AGE_KEY = "Age of the oldest ask or open status-line decision, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
+const COLS: [string, string?][] = [["Time", AGE_KEY], ["Lane"], ["Asks", "Open asks on the lane"], ["Ask or status"]];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // One segment per day; an overdue day is bright and tall. The List and the Ask card both draw it.
 export function AgeBar({ minutes }: { minutes: number }) {
@@ -50,16 +48,15 @@ export function AgeBar({ minutes }: { minutes: number }) {
 const shortName = ({ name, secondMate }: ListRow["lane"]) =>
 	secondMate && name.startsWith(`${secondMate}/`) ? name.slice(secondMate.length + 1) : name;
 function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidden" | "decide">) {
-	const { lane, ask } = p.row,
+	const { lane, ask, age } = p.row,
 		on = p.ticked.has(lane.id),
-		why = unknownWhy(p.row),
-		words = ageWords(p.row.age),
-		late = overdue(p.row.age),
-		question = listQuestion(p.row),
+		words = listTimeWords(p.row),
+		late = !!ask && overdue(age),
+		preview = listPreview(p.row),
 		name = shortName(lane),
 		quick = ask?.effort === "quick",
 		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? plural(lane.invalidAsks, "open status-line decision") : "",
-		full = [omitted, question].filter(Boolean).join(" · ");
+		full = omitted ? `${omitted} · ${preview}` : preview;
 	// Space ticks the lane from the row as from its box; Enter and a click open the lane.
 	const key = (e: React.KeyboardEvent) => {
 		if (e.key !== " ") return;
@@ -84,14 +81,13 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 				onFocus={() => p.select(lane.id)}
 				onKeyDown={key}
 				onKeyUp={key}
-				aria-label={`${lane.name}${on ? ", ticked" : ""}: ${plural(lane.asks.length, "ask")}, waiting ${words}${why && `: ${why}`}${late ? ", overdue" : ""}. ${quick ? "Quick ask: " : ""}${full}`}
+				aria-label={`${lane.name}${on ? ", ticked" : ""}: ${plural(lane.asks.length, "ask")}, ${words}${late ? ", overdue" : ""}. ${quick ? "Quick ask: " : ""}${full}`}
 			>
 				<span className="a">
-					<AgeBar minutes={p.row.age} />
+					{ask && Number.isFinite(age) && <AgeBar minutes={age} />}
 					<span>
 						{words}
 						{late && <b className="od"> overdue</b>}
-						{why && <small>{why}</small>}
 					</span>
 				</span>
 				<span className="n" title={lane.name}>
@@ -101,7 +97,7 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 				<span className="q2" title={full}>
 					{quick && <span className="qk">quick</span>}
 					{omitted && <em>{omitted} · </em>}
-					{question}
+					{preview}
 				</span>
 			</button>
 		</div>
@@ -125,7 +121,7 @@ export function ListStation(p: ListProps) {
 			<div className="vtitle">
 				<h2 className="lab">Every lane that needs you</h2>
 				<span className="sp" />
-				<span className="key">Squares: one per day waited · orange: overdue</span>
+				<span className="key">Ask squares: one per day · orange: overdue</span>
 				{!!unlisted && <span>{plural(unlisted, "open status-line decision")} in other lanes</span>}
 			</div>
 			<div className="lfilter" role="group" aria-label="Second mate">
@@ -187,11 +183,11 @@ const LIST_CSS = `
 .lst .go{margin-left:auto;display:flex;align-items:center;gap:12px}.lst .go .hid{color:var(--dim)}
 .lst .link.act{color:#CDBFAE;background:none;border:1.5px solid #5E5560;border-radius:999px;padding:7px 16px}
 .lst .lrow{display:grid;grid-template-columns:15px 1fr;gap:0 14px;align-items:center;width:100%;padding:1px 10px;min-height:21px;border-radius:4px;box-shadow:inset 0 -1px 0 #17141B;font-size:16.5px;line-height:1.24}
-.lst .cols{display:grid;grid-template-columns:176px 260px 44px 1fr;gap:0 14px;align-items:center;width:100%;padding:0;border:0;border-radius:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.lst .cols{display:grid;grid-template-columns:224px 260px 44px 1fr;gap:0 14px;align-items:center;width:100%;padding:0;border:0;border-radius:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .lst .cols>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lst .lrow.sel .n,.lst .lrow.sel .q2{white-space:normal;overflow-wrap:anywhere}
 .lst .lrow .a{display:flex;align-items:center;gap:8px;color:var(--dim)}.lst .lrow .m{color:var(--dim)}.lst .lrow .n{font-weight:400}.lst .lrow.sel .n{font-weight:600}
 .lst .lrow .od{font-weight:600;color:#FF9900}.lst .lrow .qk{color:#B8AB9B;border:1px solid #4A434E;border-radius:4px;padding:0 4px;margin-right:6px;font-size:13px}
-.lst .lrow .q2{color:var(--dim);line-height:1.22}.lst .lrow .a small{display:block;font-size:12.5px;line-height:1.1}.lst .q2 em{font-style:normal;color:#E9A35A}.lst .lrow.sel .q2{color:#FFF4DC}
+.lst .lrow .q2{color:var(--dim);line-height:1.22}.lst .q2 em{font-style:normal;color:#E9A35A}.lst .lrow.sel .q2{color:#FFF4DC}
 .lst section .lrow:nth-of-type(even){background:#0E0C11}.lst .lrow:hover,.lst .lrow.sel{background:#1D1921}
 .lst .lhead{min-height:18px;box-shadow:inset 0 -1px 0 #3A3440;color:#B8AB9B;font:600 13px/1 var(--lab);letter-spacing:.1em;text-transform:uppercase}.lst .lhead .cols{cursor:default}.lst .lhead [title]{cursor:help}
 .lst .tk{display:flex;align-items:center;align-self:stretch;cursor:pointer}
