@@ -17,9 +17,13 @@ const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(N
 // Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
 export const returnedWords=(n:number)=>`${plural(n,'open status-line decision')} went back to the crew.`;
 export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&lane.returnedSince!==undefined;
-// Why a row's wait is unknown: what it waits from has no time. Empty when the wait is known.
-export const unknownWhy=({age}:ListRow)=>Number.isFinite(age)?'':'no ask time';
-export const listQuestion=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
+export function listTimeWords({lane,ask,age}:ListRow) {
+ const subject=ask?'Ask':returnedOnly(lane)?'Decision':undefined;
+ if(!Number.isFinite(age))return `${subject??'Update'} time unknown`;
+ const words=ageWords(age);
+ return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
+}
+export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){
