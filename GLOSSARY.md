@@ -112,6 +112,10 @@ _Avoid_: heatmap
 The second display of the Fleet station: each lane's ship in its own place, under a camera that the user moves.
 _Avoid_: berths, berth view, dock view
 
+**Shipping now**:
+The third display of the Fleet station: one ship at a time, for the lanes that have a known ship task still working, which the user steps through.
+_Avoid_: ship carousel
+
 **Holo view**:
 The ASCII ship of one lane (lit, flat or as bars), which the user can turn and zoom.
 _Avoid_: hologram, viewscreen, carousel
