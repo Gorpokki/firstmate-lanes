@@ -35,6 +35,8 @@ func readFleet(reader *Reader, home string, look *lastLook) (Fleet, error) {
 		return Fleet{}, err
 	}
 	fleet := BuildFleet(lanes, time.Now())
+	homes, beadsErr := readBeads(reader.Beads)
+	admitShips(&fleet, homes, beadsErr)
 	if look != nil {
 		err = look.apply(&fleet)
 	}
@@ -215,6 +217,7 @@ func main() {
 		cliFail(err)
 	}
 	reader := NewReader()
+	reader.Beads = os.Getenv("FM_LANES_BEADS_COMMAND")
 	reader.DropIn = config.DropIn
 	reader.receiptPath = filepath.Join(config.StateDir, "accepted-asks.json")
 	look := newLastLook(filepath.Join(config.StateDir, "last-look.json"))

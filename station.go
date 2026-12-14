@@ -1,7 +1,9 @@
 package main
 
 import (
+	"regexp"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -14,7 +16,9 @@ type StationLane struct {
 	SecondMate    string          `json:"secondMate"`
 	State         string          `json:"state"`
 	SourceState   string          `json:"sourceState"`
-	Shipping      bool            `json:"shipping,omitempty"` // a known ship task still in work after normalization
+	Shipping      bool            `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
+	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready or unknown
+	Bead          string          `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
 	Now           string          `json:"now"`
 	UpdatedAt     time.Time       `json:"updatedAt"`
 	History       []StationChange `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
@@ -24,6 +28,7 @@ type StationLane struct {
 	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
+	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -66,7 +71,7 @@ func readOnlyReason(lane StationLane) string {
 func stationLane(l Lane, at time.Time) (StationLane, int) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
-	out.Home, out.SecondMate = l.Home, l.SecondMate
+	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
@@ -94,8 +99,61 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	sort.SliceStable(out.History, func(i, j int) bool { return out.History[i].At.Before(out.History[j].At) })
 	out.HistoryLines = len(out.History)
 	out.State = stationLaneState(l, len(out.Asks)+returned, at)
-	out.Shipping = l.Kind == "ship" && out.State == "working"
+	if l.Kind != "secondmate" {
+		out.Bead = l.Bead
+		out.ShipState = shipState(l, out.State)
+		out.Shipping = out.ShipState != "unknown"
+	}
 	return out, hidden
+}
+
+var (
+	beadRe  = regexp.MustCompile(`^[a-z][a-z0-9]*-[a-z0-9]+(\.[0-9]+)*$`)
+	prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
+)
+
+// shipState joins a task to its Beads item by the bead= in its own task meta, never by
+// title, prose or a PR link in the log. Missing, stale or conflicting evidence is unknown.
+// PR ready needs the pr= that Firstmate's PR-ready record wrote and a done line, or a paused
+// line that names that PR, as the record's own scan reads past.
+func shipState(l Lane, state string) string {
+	if !beadRe.MatchString(l.Bead) || l.Record != nil && (l.Record.State == "done") != (l.State == "done") {
+		return "unknown"
+	}
+	ready := prURLRe.MatchString(l.PR)
+	switch l.State {
+	case "working":
+		if state == "working" { // a working line older than two hours is not live
+			return "working"
+		}
+	case "paused":
+		if e, _ := l.Latest(); ready && strings.Contains(e.Text, l.PR) {
+			return "pr ready"
+		}
+		return "paused"
+	case "blocked":
+		return "blocked"
+	case "done":
+		if ready {
+			return "pr ready"
+		}
+	}
+	return "unknown"
+}
+
+// shipBeadConflicts marks every ship whose bead= another lane in any home also names unknown.
+func shipBeadConflicts(lanes []StationLane) {
+	count := map[string]int{}
+	for _, l := range lanes {
+		if l.ShipState != "" && l.Bead != "" {
+			count[l.Bead]++
+		}
+	}
+	for i := range lanes {
+		if count[lanes[i].Bead] > 1 {
+			lanes[i].ShipState, lanes[i].Shipping = "unknown", false
+		}
+	}
 }
 
 // returnDecisions folds open status-line decisions. Each is free text, not a fixed-form ask
@@ -170,6 +228,7 @@ func stationFleet(lanes []Lane, at time.Time) ([]StationLane, int, float64) {
 		}
 		out = append(out, row)
 	}
+	shipBeadConflicts(out)
 	rank := map[string]int{"needs you": 0, "waiting": 1, "working": 2, "done": 3, "holding": 4}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]

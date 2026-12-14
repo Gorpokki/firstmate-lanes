@@ -35,7 +35,13 @@ Other Host values receive 403, including on answer and asset routes.
 
 - **List (web and phone):** every lane with an open ask, an open status-line decision, or a block. Lanes are grouped by second mate, with all groups shown; lanes without one are under **no second mate**. Each row has a tick, then **Time**, **Lane** (without its second mate's prefix), **Asks** (the count of open asks, – for none), and **Ask or status**. **Time** gives the age of the oldest ask or status-line decision, or the time since the latest update on a block-only lane. It says if that time is unknown. Rows with only status-line decisions follow other rows in their group. Within each set, older known times come first. Only asks have an age bar on desktop, with one square per day and **overdue** in orange from 5.5 days. A screen reader names the bar **Overdue** from 5.5 days and **Age** before. On a phone the bar is hidden and the words carry the age. **Ask or status** shows the oldest ask (tagged **quick** when it is quick), the decision count, or the block summary. Each cell holds one line; the selected row shows its whole name and preview. The preview's tooltip also shows the full text. Each second-mate pill counts that second mate's lanes that need you and hides or shows only its group; **show all** restores every group. Space or the tick box ticks a lane. **Decide N ticked lanes in the Ask station** starts a sitting for the ticked lanes, including those the filter hides. Without ticks, Ask covers every lane. List and Ask both show how many ticked lanes the filter hides.
 - **Fleet:** a heat grid of every lane, grouped by state, or a shipyard (`b`). The holding lanes sit in one collapsed row (`h`) that counts the parked and gone-quiet lanes and, while collapsed, names the gone-quiet ones. A tile for a gone-quiet lane is marked "gone quiet". The shipyard has a yardbar that shows or hides each state's ships, an Angle or Top view (`t`), zoom −, + and fit all, and the ship view modes (`v`). Mouse drag pans; Shift-drag turns; the wheel zooms; double-click resets. Touch drag pans, two fingers turn/pinch, and double-tap resets. Lane names in the Shipyard wrap between words; only a word longer than a row is hyphenated. The selected lane's ship turns in the side panel. Motion (`m`) turns the flashes and the drones on or off.
-  On the web or in the terminal, **Shipping now** (`r`) shows one ship at a time for lanes with a known ship task that is still working.
+  On the web or in the terminal, **Shipping now** (`r`) shows one ship at a time: one for each second mate with live work, and one for each main-home task with a known ship state.
+  A second mate's ship is **working**, **pr ready** or **blocked**, the first that one of these shows: its Beads items under the exact label `home:<second mate id>` (in progress, then blocked), its own status log (a working line from the last two hours, or a blocked line), or its tasks. Its tasks ship only through it, so the two sources never make two ships.
+  A task's ship state is a pill with a word: **working**, **paused**, **blocked** or **pr ready**, with the Beads item from the task's own `bead=` meta. The task's kind does not matter.
+  The board joins a task to its Beads item only through that `bead=`, never through the title, the log text or a PR link.
+  **pr ready** needs the `pr=` that Firstmate's PR-ready record writes, and a `done` line or a `paused` line that names that PR.
+  A working line older than two hours, an open decision, no or a malformed `bead=`, a bead that two lanes name, or a lane record that disagrees with the log about done is unknown: that task shows no pill and does not ship.
+  A Beads item with no or several `home:` labels names no lane. A failed ledger read shows its error above the carousel, and the fleet's own evidence still ships.
   Use `←` and `→` to wrap through those lanes, and Enter to open the selected lane.
   On a phone, use Previous, Next and Open lane.
   Motion off or reduced motion holds the web carousel still; Space pauses terminal spin.
@@ -176,6 +182,10 @@ State, drop-in creation and configured conversion output are rejected inside kno
 
 `FM_LANES_ANSWER_COMMAND` can select another installed intake executable, including a deterministic stand-in for isolated verification.
 Unconfirmed requests never invoke it.
+
+`FM_LANES_BEADS_COMMAND` names a read-only Beads ledger command, split on spaces, such as `bd`.
+Each fleet read runs it as `<command> list --json --brief --limit 0` and keeps only each item's status and `home:` label.
+Unset, the board reads no ledger.
 
 ## Structured lane records
 

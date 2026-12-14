@@ -45,6 +45,7 @@ type Lane struct {
 	Decisions          []Decision
 	Hold               string // backlog hold note, if any
 	CurrentCaptainHold bool
+	Bead, PR           string // the task meta's bead= and the pr= that Firstmate's PR-ready record stored
 }
 
 func (l Lane) Latest() (Event, bool) {
@@ -278,6 +279,7 @@ type Reader struct {
 	accepted    map[string]time.Time
 	receiptPath string
 	DropIn      string
+	Beads       string // the read-only Beads ledger command; empty reads none
 }
 
 func NewReader() *Reader { return &Reader{cache: map[string]cachedLog{}} }
@@ -356,7 +358,7 @@ func (r *Reader) Load(home string) ([]Lane, error) {
 
 func (r *Reader) lane(home, id string, b, mate entry) Lane {
 	meta := readMeta(filepath.Join(home, "state", id+".meta"))
-	l := Lane{ID: id, Kind: first(meta["kind"], b.Kind, mate.Kind, "unknown"), Title: first(b.Title, mate.Title, id), Hold: b.Hold, CurrentCaptainHold: b.HoldKind == "captain" && b.Section != "Done"}
+	l := Lane{ID: id, Kind: first(meta["kind"], b.Kind, mate.Kind, "unknown"), Title: first(b.Title, mate.Title, id), Hold: b.Hold, CurrentCaptainHold: b.HoldKind == "captain" && b.Section != "Done", Bead: meta["bead"], PR: meta["pr"]}
 	l.Events, l.UpdatedAt = r.events(filepath.Join(home, "state", id+".status"))
 	l.Decisions = OpenDecisions(l.Events, l.Kind)
 	if l.CurrentCaptainHold && !hasHoldAsk(l.Decisions, id) {

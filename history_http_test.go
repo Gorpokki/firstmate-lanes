@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -71,55 +72,74 @@ func TestHistoryIsReadAPageAtATime(t *testing.T) {
 	}
 }
 
-func TestFleetJSONShipsOnlyKnownWorkingShipTasks(t *testing.T) {
+// The Shipping now set: one ship per live second mate, keyed by its exact Beads home label, and one per main-home task.
+func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	root := t.TempDir()
-	main, wing := filepath.Join(root, "main"), filepath.Join(root, "wing")
+	main := filepath.Join(root, "main")
 	now := time.Now()
 	put := func(home, file, contents string) {
 		t.Helper()
-		path := filepath.Join(home, file)
+		path := filepath.Join(root, home, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(contents), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	put(main, "data/secondmates.md", "- wing - Test wing (home: ../wing)\n")
-	put(main, "data/backlog.md", "## Working\n- [ ] port - Check the port (kind: ship)\n")
-	for _, row := range []struct {
-		home, id, kind, status string
-		age                    time.Duration
-	}{
-		{main, "cargo", "ship", "working", 0},
-		{wing, "cargo", "ship", "working", 0},
-		{main, "port", "", "working", 0},
-		{main, "wing", "", "working", 0},
-		{wing, "scout", "scout", "working", 0},
-		{main, "paused", "ship", "paused", 0},
-		{main, "done", "ship", "done", 0},
-		{main, "quiet", "ship", "working", 2 * time.Hour},
-		{main, "blocked", "ship", "blocked", 0},
-		{main, "waiting", "ship", "waiting", 0},
-	} {
-		put(row.home, "state/"+row.id+".status", fmt.Sprintf("%s [at=%d]: Ship cargo\n", row.status, now.Add(-row.age).Unix()))
-		if row.kind != "" {
-			put(row.home, "state/"+row.id+".meta", "kind="+row.kind+"\n")
-		}
+	line := func(verb, text string, age time.Duration) string {
+		return fmt.Sprintf("%s [at=%d]: %s\n", verb, now.Add(-age).Unix(), text)
 	}
-	for id, asks := range map[string]string{
-		"no-kind": "[]",
-		"asked":   fmt.Sprintf(`[{"key":"route","form":"discussion","topic":"Pick a route","must_decide":["Which route"],"reason":"Cargo waits","effort":"quick","asked":%q}]`, now.Format(time.RFC3339)),
-	} {
-		put(main, "state/"+id+".lane.json", fmt.Sprintf(`{"name":"Ship cargo","state":"working","start":%q,"now":"Shipping","ticket":{"id":"1","title":"Ship cargo","url":"https://example.test/cargo"},"asks":%s}`, now.Format(time.RFC3339), asks))
+	const pr = "https://example.test/sample/repo/pull/7"
+	mates := ""
+	for _, mate := range []string{"wing", "dock", "quay", "idle", "gone"} {
+		mates += "- " + mate + " - Sample " + mate + " (home: ../" + mate + ")\n"
+		put(mate, "state/.keep", "")
 	}
-	put(main, "state/asked.meta", "kind=ship\n")
+	put("main", "data/secondmates.md", mates)
+	for _, row := range []struct{ home, id, meta, log string }{
+		{"main", "wing", "kind=secondmate\n", line("waiting", "Crew at work", 0)}, // a live mate says waiting while its crew works
+		{"wing", "cargo", "kind=ship\nbead=sample-1\n", line("working", "Ship cargo", 0)},
+		{"main", "dock", "kind=secondmate\n", line("blocked", "No test host", 0)},
+		{"main", "quay", "kind=secondmate\n", line("waiting", "Review wait", 0)},
+		{"quay", "fix", "kind=scout\nbead=sample-2\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", 0)}, // no kind=ship needed
+		{"main", "idle", "kind=secondmate\n", line("waiting", "Nothing ready", 0)},
+		{"main", "gone", "kind=secondmate\n", line("working", "Old work", 3*time.Hour)},
+		{"main", "cargo", "bead=sample-3\n", line("working", "Ship cargo", 0)},
+		{"main", "paused", "kind=ship\nbead=sample-4\n", line("paused", "Waiting for a build", 0)},
+		{"main", "blocked", "kind=ship\nbead=sample-5\n", line("blocked", "No test host", 0)},
+		{"main", "ready", "kind=ship\nbead=sample-6\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "review wait on "+pr, 0)},
+		{"main", "asking", "kind=ship\nbead=sample-7\n", line("needs-decision", "Pick a route", 0)},
+		{"main", "linkonly", "kind=ship\nbead=sample-8\n", line("done", "PR "+pr+" checks green", 0)}, // a PR link is not Firstmate's PR-ready record
+		{"main", "quiet", "kind=ship\nbead=sample-9\n", line("working", "Ship cargo", 3*time.Hour)},
+		{"main", "nobead", "kind=ship\n", line("working", "Ship cargo", 0)},
+		{"main", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)},
+		{"wing", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)}, // one bead on two lanes
+		{"main", "conflict", "kind=ship\nbead=sample-11\n", line("working", "Ship cargo", 0)},
+	} {
+		put(row.home, "state/"+row.id+".status", row.log)
+		put(row.home, "state/"+row.id+".meta", row.meta)
+	}
+	put("main", "state/conflict.lane.json", fmt.Sprintf(`{"name":"Conflict","state":"done","start":%q,"now":"Shipped","asks":[]}`, now.Format(time.RFC3339)))
+	// The ledger: several items under one exact home label, an item with two home labels, a label no lane has, and an open item.
+	ledger := `[{"id":"s-1","status":"in_progress","labels":["home:wing"]},{"id":"s-2","status":"blocked","labels":["home:wing","ready"]},
+{"id":"s-3","status":"in_progress","labels":["home:wing"]},{"id":"s-4","status":"in_progress","labels":["home:idle","home:dock"]},
+{"id":"s-5","status":"in_progress","labels":["home:nowhere"]},{"id":"s-6","status":"open","labels":["home:idle"]},{"id":"s-7","status":"in_progress","labels":["home:wings"]}]`
+	put("bin", "ledger.json", ledger)
+	put("bin", "bd", "#!/bin/sh\n[ \"$*\" = \"lanes list --json --brief --limit 0\" ] || exit 9\ncat \""+filepath.Join(root, "bin", "ledger.json")+"\"\n")
 
-	handler, err := boardHandler(main, runtimeConfig{}, NewReader(), nil, nil, nil)
+	reader := NewReader()
+	reader.Beads = filepath.Join(root, "bin", "bd") + " lanes"
+	handler, err := boardHandler(main, runtimeConfig{}, reader, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertShips := func(want ...string) {
+	type row struct {
+		ID        string `json:"id"`
+		Shipping  bool   `json:"shipping"`
+		ShipState string `json:"shipState"`
+	}
+	read := func() (map[string]string, []string, string) {
 		t.Helper()
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "http://localhost/fleet.json", nil))
@@ -127,27 +147,73 @@ func TestFleetJSONShipsOnlyKnownWorkingShipTasks(t *testing.T) {
 			t.Fatalf("fleet read: %d: %s", res.Code, res.Body)
 		}
 		var fleet struct {
-			Lanes []struct {
-				ID       string `json:"id"`
-				Shipping bool   `json:"shipping"`
-			} `json:"stationLanes"`
+			Lanes      []row  `json:"stationLanes"`
+			BeadsError string `json:"beadsError"`
 		}
 		if err := json.Unmarshal(res.Body.Bytes(), &fleet); err != nil {
 			t.Fatal(err)
 		}
-		var got []string
+		ships, states := map[string]string{}, []string{}
 		for _, lane := range fleet.Lanes {
 			if lane.Shipping {
-				got = append(got, lane.ID)
+				ships[lane.ID] = lane.ShipState
+			}
+			if lane.ShipState != "" {
+				states = append(states, lane.ID+"="+lane.ShipState)
 			}
 		}
-		if !slices.Equal(got, want) {
-			t.Fatalf("shipping lanes = %v, want %v", got, want)
+		slices.Sort(states)
+		return ships, states, fleet.BeadsError
+	}
+	ships, states, beadsErr := read()
+	want := map[string]string{"wing": "working", "dock": "blocked", "quay": "pr ready", "cargo": "working", "paused": "paused", "blocked": "blocked", "ready": "pr ready"}
+	if !maps.Equal(ships, want) || beadsErr != "" {
+		t.Fatalf("ships = %v (Beads error %q)\nwant %v\nall states %v", ships, beadsErr, want, states)
+	}
+	for _, id := range []string{"asking", "linkonly", "quiet", "nobead", "twin", "wing/twin", "conflict", "gone", "idle"} {
+		if !slices.Contains(states, id+"=unknown") {
+			t.Fatalf("%s must be unknown: %v", id, states)
 		}
 	}
-	assertShips("cargo", "port", "wing/cargo")
-	put(wing, "state/cargo.status", fmt.Sprintf("done [at=%d]: Cargo is ready\n", now.Unix()))
-	put(wing, "state/ballast.status", fmt.Sprintf("working [at=%d]: Check ballast\n", now.Unix()))
-	put(wing, "state/ballast.meta", "kind=ship\n")
-	assertShips("cargo", "port", "wing/ballast")
+	if !slices.Contains(states, "wing/cargo=working") || !slices.Contains(states, "quay/fix=pr ready") {
+		t.Fatalf("a second mate's tasks keep their own state for the panel: %v", states)
+	}
+
+	shipLedgerErrors(t, put, read)
+	shipTransitions(t, put, line, read)
+}
+
+// One task moves through every live state; only its own home's records change it.
+func shipTransitions(t *testing.T, put func(home, file, contents string), line func(verb, text string, age time.Duration) string, read func() (map[string]string, []string, string)) {
+	t.Helper()
+	const pr = "https://example.test/sample/repo/pull/7"
+	now := time.Now()
+	for _, step := range []struct{ log, meta, want string }{
+		{line("paused", "Waiting for a build", 0), "", "paused"},
+		{line("blocked", "No test host", 0), "", "blocked"},
+		{line("blocked", "No test host", time.Minute) + "resolved [at=" + fmt.Sprint(now.Unix()) + "]: host back\n" + line("working", "Ship cargo", 0), "", "working"},
+		{line("done", "PR "+pr+" checks green", 0), "", ""},
+		{line("done", "PR "+pr+" checks green", 0), "pr=" + pr + "\n", "pr ready"},
+		{line("done", "PR "+pr+" checks green", time.Minute) + line("working", "Fix a failed check", 0), "pr=" + pr + "\n", "working"},
+	} {
+		put("main", "state/cargo.status", step.log)
+		put("main", "state/cargo.meta", "bead=sample-3\n"+step.meta)
+		if ships, _, _ := read(); ships["cargo"] != step.want || ships["wing"] == "" {
+			t.Fatalf("after %q: cargo %q, want %q (ships %v)", step.log, ships["cargo"], step.want, ships)
+		}
+	}
+}
+
+// A failed ledger read is a source error; the fleet's own evidence still ships.
+func shipLedgerErrors(t *testing.T, put func(home, file, contents string), read func() (map[string]string, []string, string)) {
+	t.Helper()
+	put("bin", "ledger.json", "not json")
+	ships, _, beadsErr := read()
+	if beadsErr == "" || ships["dock"] != "blocked" || ships["wing"] != "working" || ships["idle"] != "" {
+		t.Fatalf("ledger error: ships %v, error %q", ships, beadsErr)
+	}
+	put("bin", "ledger.json", `[{"status":"blocked","labels":["home:idle"]}]`)
+	if ships, _, _ = read(); ships["idle"] != "blocked" {
+		t.Fatalf("a blocked Beads item ships its lane as blocked: %v", ships)
+	}
 }

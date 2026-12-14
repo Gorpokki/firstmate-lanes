@@ -12,6 +12,7 @@ type Fleet struct {
 	HiddenAsks    int           `json:"hiddenAsks"`
 	AutonomyShare float64       `json:"autonomyShare"`
 	ChangedLanes  []string      `json:"changedLanes"`
+	BeadsError    string        `json:"beadsError,omitempty"` // the Beads ledger read failed; fleet evidence still counts
 }
 
 func BuildFleet(lanes []Lane, at time.Time) Fleet {
