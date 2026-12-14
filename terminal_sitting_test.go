@@ -247,6 +247,54 @@ func TestFleetSelectionOpensTheLaneHighlighted(t *testing.T) {
 	}
 }
 
+func TestTerminalShippingCarouselRetainsLaneIdentity(t *testing.T) {
+	main := StationLane{ID: "cargo", Home: "main", Name: "Main cargo", State: "working", Shipping: true}
+	wing := StationLane{ID: "wing/cargo", Home: "wing", SecondMate: "wing", Name: "Wing cargo", State: "working", Shipping: true}
+	scout := StationLane{ID: "scout", Home: "main", Name: "Scout notes", State: "working"}
+	m := model{view: 2, w: 100, h: 26, mateFilter: "wing"}
+	load := func(lanes ...StationLane) {
+		next, _ := m.Update(fleetMsg{f: Fleet{Stations: lanes}})
+		m = next.(model)
+	}
+	press := func(key string) { m, _ = m.key(key) }
+	showing := func(name, count string) {
+		t.Helper()
+		frame := m.View()
+		if !strings.Contains(frame, "SHIPPING NOW") || !strings.Contains(frame, name) || !strings.Contains(frame, count) || strings.Contains(frame, scout.Name) {
+			t.Fatalf("want %q, %q and no scout in the carousel:\n%s", name, count, frame)
+		}
+	}
+
+	load(main, scout, wing)
+	press("r")
+	showing(main.Name, "1 OF 2")
+	press("left")
+	showing(wing.Name, "2 OF 2")
+	press("right")
+	showing(main.Name, "1 OF 2")
+	load(wing, main, scout)
+	showing(main.Name, "2 OF 2")
+	press("enter")
+	if lane, ok := m.selectedLane(); !ok || lane.ID != main.ID || !strings.Contains(m.View(), main.Name) {
+		t.Fatal("the Lane station must open the selected ship even when the mate filter hides it in List")
+	}
+	press("f")
+	load(wing, scout)
+	showing(wing.Name, "1 OF 1")
+	press("right")
+	showing(wing.Name, "1 OF 1")
+	load(scout)
+	press("left")
+	press("enter")
+	showing("No lanes are shipping now.", "SHIPPING NOW")
+	load(main, wing, scout)
+	showing(main.Name, "1 OF 2")
+	press("s")
+	if frame := m.View(); !strings.Contains(frame, "1 needs you") || !strings.Contains(frame, wing.Name) {
+		t.Fatalf("the heat grid must still show the filtered lanes:\n%s", frame)
+	}
+}
+
 func TestTerminalSittingSendsOnlyACompleteBatch(t *testing.T) {
 	m := model{fleet: Fleet{Stations: terminalFixture()}, view: 0, w: 100, h: 30}
 	m.openSitting()

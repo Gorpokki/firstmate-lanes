@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import type {Fleet} from './stations';
-import {clickShown,deriveFleet,goneQuiet,shownStates,YARD_SHOWN} from './fleet-model';
+import {clickShown,deriveFleet,goneQuiet,shippingIndex,shippingLanes,shownStates,YARD_SHOWN} from './fleet-model';
 
 const lane=(id:string,state:string,sourceState=state)=>({id,name:id,state,sourceState,secondMate:'',home:'main',now:'',asks:[]});
 const fleet:Fleet={updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,autonomyShare:.5,changedLanes:[],stationLanes:[lane('w','working'),lane('n','needs you'),lane('q','holding','working'),lane('p','holding','parked'),lane('b','holding','blocked'),lane('d','done')]};
@@ -47,4 +47,18 @@ test('gone quiet flags only a holding lane that says it works, never a parked on
  expect(goneQuiet(lane('q','holding','working'))).toBe(true);
  expect(goneQuiet(lane('p','holding','paused'))).toBe(false);
  expect(goneQuiet(lane('w','working'))).toBe(false);
+});
+
+test('shipping follows the reading and selects by the full lane ID',()=>{
+ const a={...lane('cargo','working'),shipping:true};
+ const b={...lane('wing/cargo','working'),name:a.name,home:'wing',shipping:true};
+ const unknown={...lane('unknown','working'),title:'Ship now'};
+ const ships=shippingLanes({...fleet,stationLanes:[unknown,a,b]});
+ expect(ships.map(l=>l.id)).toEqual(['cargo','wing/cargo']);
+ expect(ships[shippingIndex(ships,a.id,-1)]?.id).toBe(b.id);
+ expect(ships[shippingIndex(ships,b.id,1)]?.id).toBe(a.id);
+ expect(shippingIndex([b,a],b.id)).toBe(0);
+ expect(shippingIndex([a],b.id)).toBe(0);
+ expect(shippingIndex([a],a.id,1)).toBe(0);
+ expect(shippingIndex([],a.id)).toBe(-1);
 });

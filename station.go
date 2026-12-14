@@ -14,6 +14,7 @@ type StationLane struct {
 	SecondMate    string          `json:"secondMate"`
 	State         string          `json:"state"`
 	SourceState   string          `json:"sourceState"`
+	Shipping      bool            `json:"shipping,omitempty"` // a known ship task still in work after normalization
 	Now           string          `json:"now"`
 	UpdatedAt     time.Time       `json:"updatedAt"`
 	History       []StationChange `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
@@ -93,6 +94,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	sort.SliceStable(out.History, func(i, j int) bool { return out.History[i].At.Before(out.History[j].At) })
 	out.HistoryLines = len(out.History)
 	out.State = stationLaneState(l, len(out.Asks)+returned, at)
+	out.Shipping = l.Kind == "ship" && out.State == "working"
 	return out, hidden
 }
 

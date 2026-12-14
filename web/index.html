@@ -179,6 +179,18 @@ canvas.yard { display:block; flex:1; width:100%; min-height:300px; background:#0
   .fleet { flex-direction:column; gap:16px; } .fleet-station .tiles { grid-template-columns:repeat(2, minmax(0, 1fr)); } .fleet-station .tile { min-height:44px; } .fleet-station .tile.grey { min-height:40px; }
   .fleet-station .panel { border:0; padding:0; flex:none; } .panel canvas.ship { height:180px; } canvas.yard { min-height:420px; height:420px; } .fleet-station .vtitle .sp { display:none; }
 }
+.ship-carousel { width:min(100%, 860px); align-self:center; margin:14px 0 0; border:1px solid var(--line); border-radius:12px; padding:clamp(10px, 3vw, 24px); }
+.shipping-heading { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; align-items:baseline; color:var(--dim); }
+.shipping-heading h2 { margin:0; font:600 clamp(23px, 3vw, 32px)/1.1 var(--lab); overflow-wrap:anywhere; color:var(--text); }
+.shipping-heading span { grid-row:2; overflow-wrap:anywhere; } .shipping-heading i { display:inline-block; width:9px; height:9px; border-radius:50%; }
+.shipping-heading b { grid-column:2; grid-row:1; font:600 15px/1 var(--lab); white-space:nowrap; }
+.ship-carousel canvas.ship { height:clamp(180px, 37vh, 350px); cursor:default; touch-action:auto; }
+.shipping-nav { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; }
+.ship-carousel .shipping-nav .btn { justify-content:center; padding:8px clamp(8px, 2vw, 20px); font-size:14px; letter-spacing:.04em; }
+.ship-carousel .btn:disabled { opacity:.4; cursor:default; } .ship-carousel .open-ship { border-color:var(--peach); }
+@media (max-width:760px) {
+ .fleet-station .vtitle .fleet-displays button { min-height:44px; padding-inline:11px; }
+}
 @media (prefers-reduced-motion:reduce) { .fleet-station .tile.flash, .fleet-station .tile.work::before, .fleet-station .tile.work::after { animation:none; } }
 /* lane playback (/playback) */
 .pb { max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:14px; } .pb h2, .pb h3 { font:600 24px/1.1 var(--lab); letter-spacing:.06em; text-transform:uppercase; margin:0; } .pb h3 { font-size:30px; color:var(--peach); }
