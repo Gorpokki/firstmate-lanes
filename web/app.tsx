@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
 	boardSummary,
@@ -18,6 +24,7 @@ import {
 	type SummaryPart,
 } from "./stations";
 import { FleetStation } from "./FleetStation";
+import type { FleetDisplay } from "./fleet-model";
 import { LaneStation } from "./LaneStation";
 import {
 	AskStation,
@@ -51,6 +58,7 @@ const KEYS: [string, string][] = [
 	["o", "ask station: type your own answer"],
 	["v", "ship view: ASCII lit, ASCII flat, bars"],
 	["b", "fleet: the heat grid or the shipyard"],
+	["r, ← →", "fleet: shipping now, previous or next ship"],
 	["t", "shipyard: from an angle or from the top"],
 	["h", "fleet: show or hide the holding lanes"],
 	["m", "motion: the flashes and the drones on or off"],
@@ -80,13 +88,22 @@ const SIM_TITLE =
 const Key = ({ k }: { k: string }) => <kbd className="k">{k}</kbd>;
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
-// Motion: the flashes of a lane that changed and the shipyard's drones; a ship's spin has its own switch. motionOn is the
-// switch; motion is what moves, off too when the system asks for reduced motion.
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const systemReducesMotion = () => motionPreference.matches;
+function watchMotionPreference(notify: () => void) {
+	motionPreference.addEventListener("change", notify);
+	return () => motionPreference.removeEventListener("change", notify);
+}
+
+// Motion stops Fleet's flashes, drones and shipping carousel spin.
 function useMotion() {
 	const [motionOn, setMotionOn] = useState(true),
-		flipMotion = useCallback(() => setMotionOn((on) => !on), []),
-		motion =
-			motionOn && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+		flipMotion = useCallback(() => setMotionOn((on) => !on), []);
+	const reduced = useSyncExternalStore(
+			watchMotionPreference,
+			systemReducesMotion,
+		),
+		motion = motionOn && !reduced;
 	return { motionOn, flipMotion, motion };
 }
 
@@ -644,6 +661,8 @@ function App() {
 		[back, setBack] = useState<Station>("list"),
 		[hiddenMates, setHiddenMates] = useState<ReadonlySet<string>>(new Set()),
 		[selected, setSelected] = useState("");
+	const [fleetDisplay, setFleetDisplay] = useState<FleetDisplay>("grid"),
+		[shippingID, selectShip] = useState("");
 	const [checked, setChecked] = useState<Set<string>>(new Set());
 	const [have, setHave] = useState<string[]>([]);
 	const [meshes, setMeshes] = useState<ShipMesh[]>([]),
@@ -722,6 +741,12 @@ function App() {
 				keepsKey(e.target as HTMLElement, e.code === "Space" ? "Space" : e.key)
 			)
 				return;
+			if (
+				e.key === "Enter" &&
+				station === "fleet" &&
+				fleetDisplay === "shipping"
+			)
+				return; // the carousel opens its own selection
 			const keys: Record<string, Station> = {
 				a: "ask",
 				l: "list",
@@ -739,7 +764,7 @@ function App() {
 		};
 		window.addEventListener("keydown", key);
 		return () => window.removeEventListener("keydown", key);
-	}, [station, selected, simulation, fleet]);
+	}, [station, selected, simulation, fleet, fleetDisplay]);
 	if (simulation)
 		return (
 			<main className="sim-page">
@@ -836,6 +861,10 @@ function App() {
 						flash={flash}
 						onSelect={setSelected}
 						onOpen={openLane}
+						display={fleetDisplay}
+						setDisplay={setFleetDisplay}
+						shippingID={shippingID}
+						selectShip={selectShip}
 					/>
 				)}
 				<AskStation

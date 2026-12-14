@@ -30,6 +30,12 @@ type view struct{ key, label, color string }
 
 var views = []view{{"ask", "Ask", cPeach}, {"list", "List", cSky}, {"fleet", "Fleet", cOrange}, {"lane", "Lane", cLav}}
 
+const (
+	fleetGrid = iota
+	fleetShipyard
+	fleetShipping
+)
+
 type model struct {
 	r             *Reader
 	home          string
@@ -48,8 +54,10 @@ type model struct {
 	look          *lastLook
 	spinPaused    bool
 	mateFilter    string
-	fleetShipyard bool
+	fleetDisplay  int
 	fleetFilter   string
+	shipping      []int // indices in fleet.Stations, in fleet order
+	shipIndex     int
 }
 
 func (m model) key(k string) (model, bool) {
@@ -65,6 +73,9 @@ func (m model) key(k string) (model, bool) {
 	}
 	if k == "q" {
 		return m, true
+	}
+	if m.view == 2 && m.keyShipping(k) {
+		return m, false
 	}
 	m.keyApply(k)
 	m.clampSelection()
@@ -132,11 +143,65 @@ func (m *model) keySpace() {
 }
 
 func (m *model) keyShipyard(k string) {
-	if m.view == 2 {
-		m.fleetShipyard = !m.fleetShipyard
-	} else {
+	switch {
+	case m.view != 2:
 		m.keySitting(k)
+	case m.fleetDisplay == fleetGrid:
+		m.fleetDisplay = fleetShipyard
+	default:
+		m.fleetDisplay = fleetGrid
 	}
+}
+
+func (m *model) takeFleet(fleet Fleet) {
+	var selected string
+	if len(m.shipping) > 0 {
+		selected = m.fleet.Stations[m.shipping[m.shipIndex]].ID
+	}
+	m.fleet, m.shipping, m.shipIndex = fleet, nil, 0
+	for i := range fleet.Stations {
+		lane := &fleet.Stations[i]
+		if !lane.Shipping {
+			continue
+		}
+		if lane.ID == selected {
+			m.shipIndex = len(m.shipping)
+		}
+		m.shipping = append(m.shipping, i)
+	}
+}
+
+func (m *model) keyShipping(k string) bool {
+	if k == "r" {
+		m.fleetDisplay = fleetShipping
+		return true
+	}
+	if m.fleetDisplay != fleetShipping {
+		return false
+	}
+	n := len(m.shipping)
+	switch k {
+	case "left":
+		if n > 0 {
+			m.shipIndex = (m.shipIndex + n - 1) % n
+		}
+	case "right":
+		if n > 0 {
+			m.shipIndex = (m.shipIndex + 1) % n
+		}
+	case "enter":
+		if n > 0 {
+			m.selID = m.fleet.Stations[m.shipping[m.shipIndex]].ID
+			m.view = 3
+		}
+	case " ", "space":
+		m.spinPaused = !m.spinPaused
+	case "1", "2", "3", "4", "5", "up", "down", "j", "k", "m":
+		// Grid and shipyard controls do not change the carousel.
+	default:
+		return false
+	}
+	return true
 }
 
 func (m *model) keyFleetFilter(k string) {
@@ -194,7 +259,7 @@ func (m model) mateHidden(l StationLane) bool {
 func (m model) listLanes() []StationLane {
 	var out []StationLane
 	for _, l := range m.lanes() {
-		if m.mateHidden(l) {
+		if m.mateHidden(l) && !(m.view == 3 && l.ID == m.selID) {
 			continue
 		}
 		if m.view == 2 && m.fleetFilter != "" && l.State != m.fleetFilter {
@@ -390,11 +455,14 @@ func (m model) listView(w, h int) []string {
 	return frame("List", cSky, "space selects · a starts sitting", rows[start:], w, h)
 }
 func (m model) fleetView(w, h int) []string {
+	if m.fleetDisplay == fleetShipping {
+		return m.shippingView(w, h)
+	}
 	lanes := m.listLanes()
 	selected, _ := m.selectedLane()
 	sel := m.selIndex()
-	rows := []string{dim.Render("1 needs you · 2 waiting · 3 working · 4 holding · 5 done"), dim.Render("s heat / shipyard · ↑↓ select · filter " + m.fleetFilter + " · " + selected.Name), ""}
-	if m.fleetShipyard {
+	rows := []string{dim.Render("1 needs you · 2 waiting · 3 working · 4 holding · 5 done"), dim.Render("r Shipping now · s heat / shipyard · ↑↓ select"), dim.Render("filter " + m.fleetFilter + " · " + selected.Name)}
+	if m.fleetDisplay == fleetShipyard {
 		cellWidth := min(32, max(24, w/2))
 		cols := max(1, w/cellWidth)
 		cellHeight := max(5, min(10, h-4))
@@ -444,6 +512,19 @@ func (m model) fleetView(w, h int) []string {
 		rows = append(rows, dim.Render("NO LANES MATCH"))
 	}
 	return frame("Fleet", cOrange, selected.Name, rows, w, h)
+}
+
+func (m model) shippingView(w, h int) []string {
+	const title = "Fleet · Shipping now"
+	rows := []string{dim.Render("← → ships · enter Lane · s heat grid")}
+	n := len(m.shipping)
+	if n == 0 {
+		return frame(title, cOrange, "", append(rows, "No lanes are shipping now."), w, h)
+	}
+	lane := m.fleet.Stations[m.shipping[m.shipIndex]]
+	rows = append(rows, fg(stateColor(lane.State)).Render(lane.Name), dim.Render(lane.Home+" · "+shipFor(lane.ID)))
+	rows = append(rows, shipLines(lane, m.tick, min(w-4, 80), min(h-4, 18))...)
+	return frame(title, cOrange, fmt.Sprintf("%d of %d", m.shipIndex+1, n), rows, w, h)
 }
 func (m model) laneView(w, h int) []string {
 	l, ok := m.selectedLane()

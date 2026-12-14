@@ -8,7 +8,7 @@ import type {TriangleMesh} from './holo-renderer';
 
 // blast: a key that starts the ship's explosion (stress, rupture, drifting debris); a new key starts it again.
 // paused: the ship holds still, its explosion too. idle: the spin stops. turnKeys: the arrow keys turn the ship.
-type HoloProps={mesh?:TriangleMesh;state:string;sourceState?:string;progress?:number;name:string;idle?:boolean;options?:{blocks?:boolean;fragments?:number;failed?:boolean};blast?:number|null;paused?:boolean;onPhase?:(phase:BlastPhase)=>void;turnKeys?:boolean};
+type HoloProps={mesh?:TriangleMesh;state:string;sourceState?:string;progress?:number;name:string;idle?:boolean;options?:{blocks?:boolean;fragments?:number;failed?:boolean};blast?:number|null;paused?:boolean;onPhase?:(phase:BlastPhase)=>void;turnKeys?:boolean;preview?:boolean};
 const MONO="Menlo, 'SF Mono', Consolas, monospace",FONT_PX=6;
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const failureRe=/failed|failure|error/i;
@@ -96,32 +96,34 @@ function useShipCanvas(live:React.MutableRefObject<Live>,pose:React.MutableRefOb
  },[]);
  return {canvas,kick};
 }
-function useSpin(idle:boolean|undefined){
+function useSpin(idle:boolean|undefined,interactive:boolean){
  const [spinning,setSpinning]=useState(()=>!idle&&!reducedMotion());
  useEffect(()=>{setSpinning(!idle&&!reducedMotion());},[idle]);
- useEffect(()=>{const key=(event:KeyboardEvent)=>{if(spaceToggles(event)){event.preventDefault();setSpinning(value=>!value);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
+ useEffect(()=>{if(!interactive)return;const key=(event:KeyboardEvent)=>{if(spaceToggles(event)){event.preventDefault();setSpinning(value=>!value);}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[interactive]);
  return [spinning,setSpinning] as const;
 }
 // v steps the shared view mode; ← → turn the ship in one eased step when this holo takes the arrow keys
-function useShipKeys(turnKeys:boolean|undefined,turn:(by:number)=>void){
+function useShipKeys(interactive:boolean,turnKeys:boolean|undefined,turn:(by:number)=>void){
  useEffect(()=>{
+  if(!interactive)return;
   const key=(event:KeyboardEvent)=>{
    if(fieldKey(event)||seenKeys.has(event))return;
    if(event.key==='v'){seenKeys.add(event);setShipView({mode:nextMode(shipView.mode)});}
    else if(turnKeys&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();turn(event.key==='ArrowLeft'?-.35:.35);}
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
- },[turnKeys]);
+ },[interactive,turnKeys]);
 }
 // a drag turns and tilts the ship, the wheel zooms, a double click resets
-function useGestures(canvas:React.RefObject<HTMLCanvasElement|null>,pose:React.MutableRefObject<Pose>,kick:()=>void){
+function useGestures(canvas:React.RefObject<HTMLCanvasElement|null>,pose:React.MutableRefObject<Pose>,kick:()=>void,interactive:boolean){
  const at=useRef<[number,number]|null>(null);
  const zoomBy=(k:number)=>{pose.current.zoom=Math.max(.5,Math.min(4,pose.current.zoom*k));kick();};
  useEffect(()=>{
+  if(!interactive)return;
   const cv=canvas.current;if(!cv)return;
   const wheel=(event:WheelEvent)=>{event.preventDefault();zoomBy(Math.exp(-event.deltaY*.0015));};
   cv.addEventListener('wheel',wheel,{passive:false});return()=>cv.removeEventListener('wheel',wheel);
- },[]);
+ },[interactive]);
  const tilt=(by:number)=>{pose.current.pitch=Math.max(-.3,Math.min(1.3,pose.current.pitch+by));kick();};
  const reset=()=>{Object.assign(pose.current,{...CAR0,zoom:1,left:0});kick();};
  const handlers={
@@ -129,7 +131,33 @@ function useGestures(canvas:React.RefObject<HTMLCanvasElement|null>,pose:React.M
   onPointerMove:(event:React.PointerEvent)=>{if(!at.current)return;pose.current.yaw+=(event.clientX-at.current[0])*.012;tilt((event.clientY-at.current[1])*.008);at.current=[event.clientX,event.clientY];},
   onPointerUp:()=>{at.current=null;},onPointerCancel:()=>{at.current=null;},onDoubleClick:reset,
  };
- return {handlers,zoomBy,tilt,reset};
+ return {handlers:interactive?handlers:undefined,zoomBy,tilt};
+}
+const PHASE_WORD:Record<BlastPhase,string>={stress:'failing: stress',rupture:'failing: rupture',debris:'failed: debris drifting',settled:'failed'};
+function caption(phase:BlastPhase|null,blasting:boolean,failed:boolean,blocked:boolean){
+ if(blasting)return PHASE_WORD[phase??'stress'];
+ return failed?'failed':blocked?'blocked':'Hull follows lane state';
+}
+/** The holo view of one lane's ship: the board's one renderer, its view settings shared by every holo. */
+export function Holo({mesh,state,sourceState,progress,name,idle,options,blast=null,paused=false,onPhase,turnKeys,preview=false}:HoloProps){
+ const view=useShipView(),hidden=usePageHidden(),[spinning,setSpinning]=useSpin(idle,!preview),[phase,setPhase]=useState<BlastPhase|null>(null);
+ const failed=isFailed(state,sourceState,options),blocked=isBlocked(sourceState,options),goal=buildOf(state,blocked,failed,progress);
+ const status=blast===null&&failed?'failed':blocked?'blocked':'';
+ const live=useRef<Live>(null!),pose=useRef<Pose>({...CAR0,zoom:1,left:0,prog:goal,blast:null,key:null,t:0,phase:null});
+ live.current={mesh,hex:stateColors[state]??stateColors.holding,status,goal,mode:view.mode,inner:view.inner,spinning:preview||spinning,paused,hidden,blast,onPhase:next=>{setPhase(next);onPhase?.(next);}};
+ if(reducedMotion())pose.current.prog=goal; // reduced motion: the hull takes its build at once
+ const {canvas,kick}=useShipCanvas(live,pose),{handlers,zoomBy,tilt}=useGestures(canvas,pose,kick,!preview);
+ useShipKeys(!preview,turnKeys,by=>{pose.current.left+=by;kick();});
+ useEffect(()=>{if(blast===null)setPhase(null);},[blast]);
+ useEffect(()=>{if(paused)pose.current.prog=goal;},[goal,state,sourceState]);
+ useEffect(()=>kick(),[mesh,state,status,goal,view.mode,view.inner,spinning,paused,hidden,blast]);
+ const art=<canvas ref={canvas} className="ship" role="img" aria-label={`Rendered ship: ${name}`} {...handlers}/>;
+ if(preview)return art;
+ return <section aria-label="Holo view" className="holo-view">
+  {art}
+  <div className="shipname"><b>{name}</b><span>{caption(phase,blast!==null,failed,blocked)}</span></div>
+  <ShipTools view={view} spinning={spinning} setSpinning={setSpinning} zoomBy={zoomBy} tilt={tilt} fit={()=>{pose.current.zoom=1;kick();}}/>
+ </section>;
 }
 // the ship's controls, the same under every holo: folded under "ship view" until opened; v and space work while folded
 function ShipTools({view,spinning,setSpinning,zoomBy,tilt,fit}:{view:ShipView;spinning:boolean;setSpinning:(f:(on:boolean)=>boolean)=>void;zoomBy:(k:number)=>void;tilt:(by:number)=>void;fit:()=>void}){
@@ -143,28 +171,4 @@ function ShipTools({view,spinning,setSpinning,zoomBy,tilt,fit}:{view:ShipView;sp
   <button type="button" className="link" aria-label={spinning?'Stop ship spin':'Start ship spin'} onClick={()=>setSpinning(on=>!on)}>{spinning?'stop the spin':'spin'}<kbd>space</kbd></button>
   <span className="hint">drag turns and tilts · wheel zooms · double click resets</span>
  </div></details>;
-}
-const PHASE_WORD:Record<BlastPhase,string>={stress:'failing: stress',rupture:'failing: rupture',debris:'failed: debris drifting',settled:'failed'};
-function caption(phase:BlastPhase|null,blasting:boolean,failed:boolean,blocked:boolean){
- if(blasting)return PHASE_WORD[phase??'stress'];
- return failed?'failed':blocked?'blocked':'Hull follows lane state';
-}
-/** The holo view of one lane's ship: the board's one renderer, its view settings shared by every holo. */
-export function Holo({mesh,state,sourceState,progress,name,idle,options,blast=null,paused=false,onPhase,turnKeys}:HoloProps){
- const view=useShipView(),hidden=usePageHidden(),[spinning,setSpinning]=useSpin(idle),[phase,setPhase]=useState<BlastPhase|null>(null);
- const failed=isFailed(state,sourceState,options),blocked=isBlocked(sourceState,options),goal=buildOf(state,blocked,failed,progress);
- const status=blast===null&&failed?'failed':blocked?'blocked':'';
- const live=useRef<Live>(null!),pose=useRef<Pose>({...CAR0,zoom:1,left:0,prog:goal,blast:null,key:null,t:0,phase:null});
- live.current={mesh,hex:stateColors[state]??stateColors.holding,status,goal,mode:view.mode,inner:view.inner,spinning,paused,hidden,blast,onPhase:next=>{setPhase(next);onPhase?.(next);}};
- if(reducedMotion())pose.current.prog=goal; // reduced motion: the hull takes its build at once
- const {canvas,kick}=useShipCanvas(live,pose),{handlers,zoomBy,tilt,reset}=useGestures(canvas,pose,kick);
- useShipKeys(turnKeys,by=>{pose.current.left+=by;kick();});
- useEffect(()=>{if(blast===null)setPhase(null);},[blast]);
- useEffect(()=>{if(paused)pose.current.prog=goal;},[goal,state,sourceState]);
- useEffect(()=>kick(),[mesh,state,status,goal,view.mode,view.inner,spinning,paused,hidden,blast]);
- return <section aria-label="Holo view" className="holo-view">
-  <canvas ref={canvas} className="ship" role="img" aria-label={`Rendered ship: ${name}`} {...handlers}/>
-  <div className="shipname"><b>{name}</b><span>{caption(phase,blast!==null,failed,blocked)}</span></div>
-  <ShipTools view={view} spinning={spinning} setSpinning={setSpinning} zoomBy={zoomBy} tilt={tilt} fit={()=>{pose.current.zoom=1;kick();}}/>
- </section>;
 }

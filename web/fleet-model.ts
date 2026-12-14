@@ -1,5 +1,15 @@
 import {fleetOrder,type Fleet,type Lane} from './stations';
 
+export type FleetDisplay='grid'|'yard'|'shipping';
+export const shippingLanes=(fleet:Fleet)=>fleet.stationLanes.filter(lane=>lane.shipping);
+
+// Select by fleet identity, not position: on removal start at the first current ship.
+export function shippingIndex(lanes:readonly Lane[],id:string,step=0):number{
+ if(!lanes.length)return -1;
+ const index=Math.max(0,lanes.findIndex(lane=>lane.id===id));
+ return (index+step+lanes.length)%lanes.length;
+}
+
 // The heat grid's groups, in the board's order; the holding lanes have their own quiet row.
 export const GROUPS:[string,string][]=[['needs you','Need you'],['waiting','Waiting, not on you'],['working','Working'],['done','Done']];
 // The yardbar: the share of each lane state, and the filter of the ships the shipyard shows (holding hidden at first).

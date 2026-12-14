@@ -70,7 +70,7 @@ func (m model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) cliApplyFleet(msg fleetMsg) {
 	m.err = msg.err
 	if msg.err == nil {
-		m.fleet = msg.f
+		m.takeFleet(msg.f)
 		if m.view == 0 && len(m.sitting.items) == 0 {
 			m.openSitting()
 		}
