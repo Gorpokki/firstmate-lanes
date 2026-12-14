@@ -1,10 +1,4 @@
-import React, {
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
 	boardSummary,
@@ -88,22 +82,13 @@ const SIM_TITLE =
 const Key = ({ k }: { k: string }) => <kbd className="k">{k}</kbd>;
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
-const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-const systemReducesMotion = () => motionPreference.matches;
-function watchMotionPreference(notify: () => void) {
-	motionPreference.addEventListener("change", notify);
-	return () => motionPreference.removeEventListener("change", notify);
-}
-
-// Motion stops Fleet's flashes, drones and shipping carousel spin.
+// Motion: the flashes of a lane that changed and the shipyard's drones; a ship's spin has its own switch. motionOn is the
+// switch; motion is what moves, off too when the system asks for reduced motion.
 function useMotion() {
 	const [motionOn, setMotionOn] = useState(true),
-		flipMotion = useCallback(() => setMotionOn((on) => !on), []);
-	const reduced = useSyncExternalStore(
-			watchMotionPreference,
-			systemReducesMotion,
-		),
-		motion = motionOn && !reduced;
+		flipMotion = useCallback(() => setMotionOn((on) => !on), []),
+		motion =
+			motionOn && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 	return { motionOn, flipMotion, motion };
 }
 
