@@ -183,7 +183,7 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 		t.Fatalf("a second mate's tasks keep their own state for the panel: %v", states)
 	}
 
-	shipLedgerErrors(t, put, read)
+	shipLedgerErrors(t, put, read, reader)
 	shipTransitions(t, put, line, read)
 }
 
@@ -206,6 +206,7 @@ func shipTransitions(t *testing.T, put func(home, file, contents string), line f
 		{line("done", "PR "+pr+" checks green", 0), "pr=" + pr + "\n", "pr ready"},
 		{line("done", "PR "+pr+" checks green", time.Minute) + line("working", "Fix a failed check", 0), "pr=" + pr + "\n", "working"},
 		{line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "waiting for release", 0), "pr=" + pr + "\n", ""},
+		{line("done", "PR "+pr+"0 checks green", 0), "pr=" + pr + "\n", ""},
 	} {
 		put("main", "state/cargo.status", step.log)
 		put("main", "state/cargo.meta", "bead=sample-3\n"+step.meta)
@@ -213,17 +214,29 @@ func shipTransitions(t *testing.T, put func(home, file, contents string), line f
 			t.Fatalf("after %q: cargo %q, want %q (ships %v)", step.log, ships["cargo"], step.want, ships)
 		}
 	}
+	// The merge poll writes this marker next to the task meta once the PR has merged.
+	put("main", "state/cargo.status", line("done", "PR "+pr+" checks green", 0))
+	put("main", "state/cargo.meta", "bead=sample-3\npr="+pr+"\n")
+	if ships, _, _ := read(); ships["cargo"] != "pr ready" {
+		t.Fatalf("before the merge is recorded, cargo %q, want pr ready (ships %v)", ships["cargo"], ships)
+	}
+	put("main", "state/cargo.pr-poll-merge-notified", "fm-pr-poll-merge-notified-v1\nforgejo\nexample.test\n/sample/repo\n7\n")
+	if ships, _, _ := read(); ships["cargo"] != "" || ships["wing"] == "" {
+		t.Fatalf("a merged PR does not ship as pr ready: ships %v", ships)
+	}
 }
 
 // A failed ledger read is a source error; the fleet's own evidence still ships.
-func shipLedgerErrors(t *testing.T, put func(home, file, contents string), read func() (map[string]string, []string, string)) {
+func shipLedgerErrors(t *testing.T, put func(home, file, contents string), read func() (map[string]string, []string, string), reader *Reader) {
 	t.Helper()
 	put("bin", "ledger.json", "not json")
+	reader.ledgerAt = time.Time{}
 	ships, _, beadsErr := read()
 	if beadsErr == "" || ships["dock"] != "blocked" || ships["wing"] != "working" || ships["idle"] != "" {
 		t.Fatalf("ledger error: ships %v, error %q", ships, beadsErr)
 	}
 	put("bin", "ledger.json", `[{"status":"blocked","labels":["home:idle"]}]`)
+	reader.ledgerAt = time.Time{}
 	if ships, _, _ = read(); ships["idle"] != "blocked" {
 		t.Fatalf("a blocked Beads item ships its lane as blocked: %v", ships)
 	}

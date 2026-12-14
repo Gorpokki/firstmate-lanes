@@ -20,7 +20,7 @@ go build -o fmlanes .
 ```
 
 `--view` accepts `ask`, `list`, `fleet` or `lane`; List is the default.
-Beads is opt-in: set `FM_LANES_BEADS_COMMAND` to a read-only ledger command such as `bd`. The board splits it on spaces, runs it without a shell and appends `list --json --brief --limit 0`. It runs in the board's own working directory, so the command must find its own ledger, for example through `BEADS_DIR`. The output must be a JSON list of items, each with `status` and `labels`. A non-zero exit, a 10-second timeout, or output that is not such a list shows as `beadsError` in the fleet, and the fleet's own evidence still ships. Unset, the board reads no ledger.
+Beads is opt-in: set `FM_LANES_BEADS_COMMAND` to a read-only ledger command such as `bd`. The board splits it on spaces, runs it without a shell and appends `list --json --brief --limit 0`. It runs in the board's own working directory, so the command must find its own ledger, for example through `BEADS_DIR`. The output must be a JSON list of items, each with `status` and `labels`. A non-zero exit, a 10-second timeout, or output that is not such a list shows as `beadsError` in the fleet, and the fleet's own evidence still ships. The board runs the command at most once every five seconds however many tabs or terminals poll it. Unset, the board reads no ledger.
 The terminal refreshes every second (`--every`).
 The web reads the fleet immediately when opened or brought back into view, then every minute while visible.
 Hidden pages pause fleet reads; `--every` does not control the web refresh.

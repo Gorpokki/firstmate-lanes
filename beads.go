@@ -9,6 +9,21 @@ import (
 	"time"
 )
 
+// beadsReadWindow is how long one ledger read serves every board request that asks meanwhile.
+const beadsReadWindow = 5 * time.Second
+
+// readLedger returns the Beads ledger reading, running the command at most once per window.
+// The lock makes the read single-flight: concurrent requests wait for it and share its result.
+func (r *Reader) readLedger() (map[string]string, error) {
+	r.ledgerMu.Lock()
+	defer r.ledgerMu.Unlock()
+	if r.ledgerAt.IsZero() || time.Since(r.ledgerAt) >= beadsReadWindow {
+		r.ledgerHomes, r.ledgerErr = readBeads(r.Beads)
+		r.ledgerAt = time.Now()
+	}
+	return r.ledgerHomes, r.ledgerErr
+}
+
 // readBeads runs the configured read-only Beads ledger command as
 // `<command> list --json --brief --limit 0` and keeps only each open item's
 // live state under its one exact `home:<lane>` label: working when any item

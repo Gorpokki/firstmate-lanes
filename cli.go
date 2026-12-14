@@ -45,7 +45,7 @@ func readShippingFleet(reader *Reader, home string, look *lastLook) (Fleet, erro
 	if err != nil {
 		return fleet, err
 	}
-	homes, beadsErr := readBeads(reader.Beads)
+	homes, beadsErr := reader.readLedger()
 	admitShips(&fleet, homes, beadsErr)
 	return fleet, nil
 }

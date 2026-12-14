@@ -2,6 +2,7 @@ package main
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -126,11 +127,16 @@ func shipState(l Lane, state string) string {
 			return "blocked"
 		}
 	case "done", "paused":
-		if e, _ := l.Latest(); prURLRe.MatchString(l.PR) && strings.Contains(e.Text, l.PR) {
+		if e, _ := l.Latest(); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
 			return "pr ready"
 		}
 	}
 	return "unknown"
+}
+
+// namesPR reports whether text carries pr as a whole word, so pull/70 does not name pull/7.
+func namesPR(text, pr string) bool {
+	return slices.ContainsFunc(strings.Fields(text), func(word string) bool { return strings.TrimRight(word, ".,;:") == pr })
 }
 
 // shipBlocked reports an open blocked decision that is not a parent-delivery marker. The
