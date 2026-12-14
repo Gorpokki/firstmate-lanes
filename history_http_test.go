@@ -115,12 +115,10 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 		{"main", "nobead", "kind=ship\n", line("working", "Ship cargo", 0)},
 		{"main", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)},
 		{"wing", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)}, // one bead on two lanes
-		{"main", "conflict", "kind=ship\nbead=sample-11\n", line("working", "Ship cargo", 0)},
 	} {
 		put(row.home, "state/"+row.id+".status", row.log)
 		put(row.home, "state/"+row.id+".meta", row.meta)
 	}
-	put("main", "state/conflict.lane.json", fmt.Sprintf(`{"name":"Conflict","state":"done","start":%q,"now":"Shipped","asks":[]}`, now.Format(time.RFC3339)))
 	// The ledger: several items under one exact home label, an item with two home labels, a label no lane has, and an open item.
 	ledger := `[{"id":"s-1","status":"in_progress","labels":["home:wing"]},{"id":"s-2","status":"blocked","labels":["home:wing","ready"]},
 {"id":"s-3","status":"in_progress","labels":["home:wing"]},{"id":"s-4","status":"in_progress","labels":["home:idle","home:dock"]},
@@ -170,7 +168,7 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	if !maps.Equal(ships, want) || beadsErr != "" {
 		t.Fatalf("ships = %v (Beads error %q)\nwant %v\nall states %v", ships, beadsErr, want, states)
 	}
-	for _, id := range []string{"asking", "linkonly", "quiet", "nobead", "twin", "wing/twin", "conflict", "gone", "idle"} {
+	for _, id := range []string{"asking", "linkonly", "quiet", "nobead", "twin", "wing/twin", "gone", "idle"} {
 		if !slices.Contains(states, id+"=unknown") {
 			t.Fatalf("%s must be unknown: %v", id, states)
 		}

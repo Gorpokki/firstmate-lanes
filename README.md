@@ -40,7 +40,7 @@ Other Host values receive 403, including on answer and asset routes.
   A task's ship state is a pill with a word: **working**, **paused**, **blocked** or **pr ready**, with the Beads item from the task's own `bead=` meta. The task's kind does not matter.
   The board joins a task to its Beads item only through that `bead=`, never through the title, the log text or a PR link.
   **pr ready** needs the `pr=` that Firstmate's PR-ready record writes, and a `done` line or a `paused` line that names that PR.
-  A working line older than two hours, an open decision, no or a malformed `bead=`, a bead that two lanes name, or a lane record that disagrees with the log about done is unknown: that task shows no pill and does not ship.
+  A working line older than two hours, an open decision, no or a malformed `bead=`, or a bead that two lanes name is unknown: that task shows no pill and does not ship.
   A Beads item with no or several `home:` labels names no lane. A failed ledger read shows its error above the carousel, and the fleet's own evidence still ships.
   Use `←` and `→` to wrap through those lanes, and Enter to open the selected lane.
   On a phone, use Previous, Next and Open lane.

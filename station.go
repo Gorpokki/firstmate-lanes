@@ -117,7 +117,7 @@ var (
 // PR ready needs the pr= that Firstmate's PR-ready record wrote and a done line, or a paused
 // line that names that PR, as the record's own scan reads past.
 func shipState(l Lane, state string) string {
-	if !beadRe.MatchString(l.Bead) || l.Record != nil && (l.Record.State == "done") != (l.State == "done") {
+	if !beadRe.MatchString(l.Bead) {
 		return "unknown"
 	}
 	ready := prURLRe.MatchString(l.PR)
