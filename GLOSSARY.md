@@ -117,7 +117,7 @@ The third display of the Fleet station: one ship at a time, which the user steps
 _Avoid_: ship carousel
 
 **Ship state**:
-The live state of one task, joined to its Beads item by the task meta's `bead=`: working, paused, blocked or pr ready. Missing, stale or conflicting evidence makes it unknown.
+The live state of one task: working, blocked or pr ready. Paused, stale or missing evidence makes it unknown, and only working, blocked and pr ready ship. The task's `bead=` is shown beside it and does not decide it.
 _Avoid_: ship status, PR state
 
 **Holo view**:

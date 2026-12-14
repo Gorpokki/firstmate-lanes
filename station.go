@@ -29,6 +29,7 @@ type StationLane struct {
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
 	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
+	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -72,6 +73,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
 	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
+	out.blocked = shipBlocked(l)
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
@@ -107,53 +109,41 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	return out, hidden
 }
 
-var (
-	beadRe  = regexp.MustCompile(`^[a-z][a-z0-9]*-[a-z0-9]+(\.[0-9]+)*$`)
-	prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
-)
+var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
 
-// shipState joins a task to its Beads item by the bead= in its own task meta, never by
-// title, prose or a PR link in the log. Missing, stale or conflicting evidence is unknown.
-// PR ready needs the pr= that Firstmate's PR-ready record wrote and a done line, or a paused
-// line that names that PR, as the record's own scan reads past.
+// shipState is a task's live ship state. working needs a fresh working line; blocked needs an
+// open blocked decision that is not a parent-delivery marker; pr ready needs the pr= that
+// Firstmate wrote and a done or paused line that names that exact PR. A retained PR link alone
+// is not readiness. Any other state is unknown and does not ship.
 func shipState(l Lane, state string) string {
-	if !beadRe.MatchString(l.Bead) {
-		return "unknown"
-	}
-	ready := prURLRe.MatchString(l.PR)
 	switch l.State {
 	case "working":
-		if state == "working" { // a working line older than two hours is not live
+		if state == "working" {
 			return "working"
 		}
-	case "paused":
-		if e, _ := l.Latest(); ready && strings.Contains(e.Text, l.PR) {
-			return "pr ready"
-		}
-		return "paused"
 	case "blocked":
-		return "blocked"
-	case "done":
-		if ready {
+		if shipBlocked(l) {
+			return "blocked"
+		}
+	case "done", "paused":
+		if e, _ := l.Latest(); prURLRe.MatchString(l.PR) && strings.Contains(e.Text, l.PR) {
 			return "pr ready"
 		}
 	}
 	return "unknown"
 }
 
-// shipBeadConflicts marks every ship whose bead= another lane in any home also names unknown.
-func shipBeadConflicts(lanes []StationLane) {
-	count := map[string]int{}
-	for _, l := range lanes {
-		if l.ShipState != "" && l.Bead != "" {
-			count[l.Bead]++
+// shipBlocked reports an open blocked decision that is not a parent-delivery marker. The
+// pending-reply- keys are Firstmate's reserved delivery markers, so a stale one is not blockage.
+func shipBlocked(l Lane) bool {
+	live := false
+	for _, d := range l.Decisions {
+		if d.Verb != "blocked" {
+			return false
 		}
+		live = live || !strings.HasPrefix(d.Key, "pending-reply-")
 	}
-	for i := range lanes {
-		if count[lanes[i].Bead] > 1 {
-			lanes[i].ShipState, lanes[i].Shipping = "unknown", false
-		}
-	}
+	return live
 }
 
 // returnDecisions folds open status-line decisions. Each is free text, not a fixed-form ask
@@ -228,7 +218,6 @@ func stationFleet(lanes []Lane, at time.Time) ([]StationLane, int, float64) {
 		}
 		out = append(out, row)
 	}
-	shipBeadConflicts(out)
 	rank := map[string]int{"needs you": 0, "waiting": 1, "working": 2, "done": 3, "holding": 4}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]

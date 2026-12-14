@@ -92,7 +92,7 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	}
 	const pr = "https://example.test/sample/repo/pull/7"
 	mates := ""
-	for _, mate := range []string{"wing", "dock", "quay", "idle", "gone"} {
+	for _, mate := range []string{"wing", "dock", "quay", "idle", "gone", "relay"} {
 		mates += "- " + mate + " - Sample " + mate + " (home: ../" + mate + ")\n"
 		put(mate, "state/.keep", "")
 	}
@@ -106,13 +106,16 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 		{"main", "idle", "kind=secondmate\n", line("waiting", "Nothing ready", 0)},
 		{"main", "gone", "kind=secondmate\n", line("working", "Old work", 3*time.Hour)},
 		{"main", "cargo", "bead=sample-3\n", line("working", "Ship cargo", 0)},
+		{"main", "nobead", "kind=ship\n", line("working", "Ship cargo", 0)},
+		{"main", "parked", "kind=ship\nbead=sample-13\n", markerLine("5e6f7a8b", "parked", now)},
+		{"main", "relay", "kind=secondmate\n", markerLine("9c0d1e2f", "relay", now)},
+		{"main", "stale-pr", "kind=ship\nbead=sample-12\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "waiting for release", 0)},
 		{"main", "paused", "kind=ship\nbead=sample-4\n", line("paused", "Waiting for a build", 0)},
 		{"main", "blocked", "kind=ship\nbead=sample-5\n", line("blocked", "No test host", 0)},
 		{"main", "ready", "kind=ship\nbead=sample-6\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "review wait on "+pr, 0)},
 		{"main", "asking", "kind=ship\nbead=sample-7\n", line("needs-decision", "Pick a route", 0)},
 		{"main", "linkonly", "kind=ship\nbead=sample-8\n", line("done", "PR "+pr+" checks green", 0)}, // a PR link is not Firstmate's PR-ready record
 		{"main", "quiet", "kind=ship\nbead=sample-9\n", line("working", "Ship cargo", 3*time.Hour)},
-		{"main", "nobead", "kind=ship\n", line("working", "Ship cargo", 0)},
 		{"main", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)},
 		{"wing", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)}, // one bead on two lanes
 	} {
@@ -164,14 +167,17 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 		return ships, states, fleet.BeadsError
 	}
 	ships, states, beadsErr := read()
-	want := map[string]string{"wing": "working", "dock": "blocked", "quay": "pr ready", "cargo": "working", "paused": "paused", "blocked": "blocked", "ready": "pr ready"}
+	want := map[string]string{"wing": "working", "dock": "blocked", "quay": "pr ready", "cargo": "working", "nobead": "working", "twin": "working", "blocked": "blocked", "ready": "pr ready"}
 	if !maps.Equal(ships, want) || beadsErr != "" {
 		t.Fatalf("ships = %v (Beads error %q)\nwant %v\nall states %v", ships, beadsErr, want, states)
 	}
-	for _, id := range []string{"asking", "linkonly", "quiet", "nobead", "twin", "wing/twin", "gone", "idle"} {
+	for _, id := range []string{"asking", "linkonly", "quiet", "gone", "idle", "paused", "parked", "relay", "stale-pr"} {
 		if !slices.Contains(states, id+"=unknown") {
 			t.Fatalf("%s must be unknown: %v", id, states)
 		}
+	}
+	if !slices.Contains(states, "wing/twin=working") {
+		t.Fatalf("a second mate's task keeps its own state for the panel: %v", states)
 	}
 	if !slices.Contains(states, "wing/cargo=working") || !slices.Contains(states, "quay/fix=pr ready") {
 		t.Fatalf("a second mate's tasks keep their own state for the panel: %v", states)
@@ -181,18 +187,25 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	shipTransitions(t, put, line, read)
 }
 
+// A parent-delivery marker is a reserved pending-reply key whose note says delivery is unknown.
+func markerLine(id, task string, at time.Time) string {
+	return fmt.Sprintf("blocked [key=pending-reply-%s] [at=%d]: pending-reply-delivery-unknown: task=%s\n", id, at.Unix(), task)
+}
+
 // One task moves through every live state; only its own home's records change it.
 func shipTransitions(t *testing.T, put func(home, file, contents string), line func(verb, text string, age time.Duration) string, read func() (map[string]string, []string, string)) {
 	t.Helper()
 	const pr = "https://example.test/sample/repo/pull/7"
 	now := time.Now()
 	for _, step := range []struct{ log, meta, want string }{
-		{line("paused", "Waiting for a build", 0), "", "paused"},
+		{line("paused", "Waiting for a build", 0), "", ""},
+		{markerLine("0a1b2c3d", "cargo", now), "", ""},
 		{line("blocked", "No test host", 0), "", "blocked"},
 		{line("blocked", "No test host", time.Minute) + "resolved [at=" + fmt.Sprint(now.Unix()) + "]: host back\n" + line("working", "Ship cargo", 0), "", "working"},
 		{line("done", "PR "+pr+" checks green", 0), "", ""},
 		{line("done", "PR "+pr+" checks green", 0), "pr=" + pr + "\n", "pr ready"},
 		{line("done", "PR "+pr+" checks green", time.Minute) + line("working", "Fix a failed check", 0), "pr=" + pr + "\n", "working"},
+		{line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "waiting for release", 0), "pr=" + pr + "\n", ""},
 	} {
 		put("main", "state/cargo.status", step.log)
 		put("main", "state/cargo.meta", "bead=sample-3\n"+step.meta)
