@@ -1,4 +1,4 @@
-name: No leak scan
+name: Publication checks
 on:
   pull_request_target:
     types: [opened, reopened, synchronize, edited]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   leak-check:
-    name: No leak scan
+    name: Publication checks
     runs-on: ubuntu-latest
     permissions:
       contents: read
