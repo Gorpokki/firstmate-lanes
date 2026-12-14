@@ -35,15 +35,22 @@ func readFleet(reader *Reader, home string, look *lastLook) (Fleet, error) {
 		return Fleet{}, err
 	}
 	fleet := BuildFleet(lanes, time.Now())
-	homes, beadsErr := readBeads(reader.Beads)
-	admitShips(&fleet, homes, beadsErr)
 	if look != nil {
 		err = look.apply(&fleet)
 	}
 	return fleet, err
 }
+func readShippingFleet(reader *Reader, home string, look *lastLook) (Fleet, error) {
+	fleet, err := readFleet(reader, home, look)
+	if err != nil {
+		return fleet, err
+	}
+	homes, beadsErr := readBeads(reader.Beads)
+	admitShips(&fleet, homes, beadsErr)
+	return fleet, nil
+}
 func (m model) read() tea.Cmd {
-	return func() tea.Msg { f, err := readFleet(m.r, m.home, m.look); return fleetMsg{f, err} }
+	return func() tea.Msg { f, err := readShippingFleet(m.r, m.home, m.look); return fleetMsg{f, err} }
 }
 func (m model) poll() tea.Cmd {
 	return tea.Batch(m.read(), tea.Tick(m.every, func(time.Time) tea.Msg { return tickMsg{} }))
@@ -166,7 +173,7 @@ func cliServe(address, home string, config runtimeConfig, reader *Reader, look *
 
 func cliPrintOnce(m *model, home string, reader *Reader, look *lastLook, asJSON bool, size string) error {
 	var err error
-	if m.fleet, err = readFleet(reader, home, look); err != nil {
+	if m.fleet, err = readShippingFleet(reader, home, look); err != nil {
 		return err
 	}
 	if asJSON {
@@ -254,7 +261,7 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 	mux := http.NewServeMux()
 	mux.Handle("POST /answers", answerHandler(answers))
 	mux.HandleFunc("GET /fleet.json", func(w http.ResponseWriter, r *http.Request) {
-		fleet, err := readFleet(reader, home, look)
+		fleet, err := readShippingFleet(reader, home, look)
 		if err != nil {
 			http.Error(w, fmt.Sprintf("cannot read fleet: %v", err), http.StatusServiceUnavailable)
 			return
