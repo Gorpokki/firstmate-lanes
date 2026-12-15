@@ -71,14 +71,16 @@ function needPart(lanes:number,asks:number):SummaryPart {
  if(!lanes)return {k:'need',t:[['nothing needs you','need']]};
  return {k:'need',go:'list',t:asks?[[String(asks),'need'],[asks===1?' ask in ':' asks in ',''],[String(lanes),'need'],tail]:[[String(lanes),'need'],tail]};
 }
+// The Shipping now ships, in the carousel's order.
+export const shippingLanes=(fleet:Fleet)=>fleet.stationLanes.filter(lane=>lane.shipping);
 export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const count=(state:string)=>fleet.stationLanes.filter(l=>l.state===state).length,needing=fleet.stationLanes.filter(l=>l.state==='needs you');
  const groups:[string,string][]=[['waiting',' waiting, not on you'],['holding',' holding']];
  const row:SummaryPart[]=[needPart(needing.length,needing.reduce((n,l)=>n+l.asks.length,0))];
  if(needing.length)row.push({k:'rest',t:[['nothing else needs you','']]});
- // Lanes whose own status says working, not the Shipping now ships: a second mate's crews can ship while it holds.
- const working=count('working');
- row.push({k:'working',go:'fleet',t:[[String(working),'n'],[working===1?' lane reports working':' lanes report working','']]});
+ // The Shipping now ships whose own state is working: the carousel's set, so the header and carousel agree.
+ const working=shippingLanes(fleet).filter(l=>l.shipState==='working').length;
+ row.push({k:'working',go:'fleet',t:[[String(working),'n'],[working===1?' ship working':' ships working','']]});
  for(const [state,words] of groups)if(count(state))row.push({k:state,go:'fleet',t:[[String(count(state)),'n'],[words,'']]});
  const changed=fleet.changedLanes?.length||0,since:SummaryPart[]=[];
  if(changed)since.push({k:'changed',go:'changed',t:[[`${plural(changed,'lane')} changed since your last look`,'']]});

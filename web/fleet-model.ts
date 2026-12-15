@@ -4,7 +4,7 @@ export type FleetDisplay='grid'|'yard'|'shipping';
 // A ship's live state as a word in a tinted pill; unknown evidence shows no pill.
 export const SHIP_STATES:Record<string,string>={working:stateColors.working!,paused:stateColors.waiting!,blocked:stateColors['needs you']!,'pr ready':stateColors.done!};
 export const shipPill=(lane:Lane)=>lane.shipState&&SHIP_STATES[lane.shipState]?{label:lane.shipState,color:SHIP_STATES[lane.shipState]!}:null;
-export const shippingLanes=(fleet:Fleet)=>fleet.stationLanes.filter(lane=>lane.shipping);
+export {shippingLanes} from './stations';
 
 // Select by fleet identity, not position: on removal start at the first current ship.
 export function shippingIndex(lanes:readonly Lane[],id:string,step=0):number{

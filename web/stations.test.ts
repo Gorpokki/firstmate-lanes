@@ -1,6 +1,7 @@
 import {test,expect} from 'bun:test';
 import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
 import {buildSitting} from './sitting';
+import {shippingLanes} from './fleet-model';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {AgeBar,ListStation} from './ListStation';
@@ -31,19 +32,21 @@ test('a tick survives only while its lane needs you',()=>{
 
 test('the summary brightens only the need-you numbers and names what changed',()=>{
  const [state,since]=boardSummary(fleet);
- expect(words(state)).toEqual(['2 asks in 2 lanes need you','nothing else needs you','1 lane reports working','1 holding']);
+ expect(words(state)).toEqual(['2 asks in 2 lanes need you','nothing else needs you','0 ships working','1 holding']);
  expect(state[0].t.filter(([,tone])=>tone==='need').map(([w])=>w)).toEqual(['2','2']);
  expect(words(since)).toEqual(['1 lane changed since your last look','50% ran without you','2 asks older than 7 days hidden']);
- expect(words(boardSummary({...fleet,stationLanes:[lane('work','working','','')],changedLanes:[],hiddenAsks:0})[0])).toEqual(['nothing needs you','1 lane reports working']);
+ expect(words(boardSummary({...fleet,stationLanes:[{...lane('work','working','',''),shipping:true,shipState:'working'}],changedLanes:[],hiddenAsks:0})[0])).toEqual(['nothing needs you','1 ship working']);
 });
 
-test('the working count names lanes that report working, not the Shipping now ships',()=>{
- // A second mate whose crews ship holds on the board; its working, PR-ready and blocked ships do not count.
+test('the working count is the carousel\'s working ships, whatever each lane reports',()=>{
+ // A second mate can hold while its crews ship, and a crew lane can report working while it ships through its mate.
  const ship=(id:string,state:string,shipState:string)=>({...lane(id,state,'',''),shipping:true,shipState});
- const mixed={...fleet,changedLanes:[],hiddenAsks:0,stationLanes:[ship('mate','holding','working'),ship('ready','done','pr ready'),ship('stuck','holding','blocked'),ship('task','working','working'),lane('idle','holding','','')]};
- expect(words(boardSummary(mixed)[0])).toEqual(['nothing needs you','1 lane reports working','3 holding']);
- expect(words(boardSummary({...mixed,stationLanes:[ship('mate','holding','working')]})[0])).toEqual(['nothing needs you','0 lanes report working','1 holding']);
- expect(words(boardSummary({...mixed,stationLanes:[]})[0])).toEqual(['nothing needs you','0 lanes report working']);
+ const mixed={...fleet,changedLanes:[],hiddenAsks:0,stationLanes:[ship('mate','holding','working'),ship('ready','done','pr ready'),ship('stuck','holding','blocked'),ship('task','working','working'),lane('crew','working','mate',''),lane('idle','holding','','')]};
+ const carousel=shippingLanes(mixed).filter(l=>l.shipState==='working').length;
+ expect(carousel).toBe(2);
+ expect(words(boardSummary(mixed)[0])).toEqual(['nothing needs you','2 ships working','3 holding']);
+ expect(words(boardSummary({...mixed,stationLanes:[ship('ready','done','pr ready'),ship('stuck','working','blocked'),lane('crew','working','mate','')]})[0])).toEqual(['nothing needs you','0 ships working']);
+ expect(words(boardSummary({...mixed,stationLanes:[]})[0])).toEqual(['nothing needs you','0 ships working']);
 });
 
 test('the strip and Find keep one lane order',()=>{
