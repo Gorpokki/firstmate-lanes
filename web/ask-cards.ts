@@ -5,15 +5,13 @@ import {mateOf,type Ask,type Fleet,type Lane} from './stations';
 export type AskCard={lane:Lane;ask:Ask};
 export type AskContext={name:string;cards:AskCard[];returned:number};
 
-// A card needs an answer form: two or more choices, or the points of a discussion.
-export const hasForm=(ask:Ask)=>ask.form==='discussion'?!!ask.must_decide?.length:(ask.choices?.length??0)>=2;
 const asked=(card:AskCard)=>{const t=Date.parse(card.ask.asked);return t>0?t:Infinity;}; // Go's zero time is unknown: last
 
 export function askContexts(fleet:Fleet):AskContext[]{
  const byMate=new Map<string,AskContext>();
  const of=(lane:Lane)=>{const name=mateOf(lane);if(!byMate.has(name))byMate.set(name,{name,cards:[],returned:0});return byMate.get(name)!;};
  for(const lane of fleet.stationLanes){
-  const cards=lane.asks.filter(hasForm).map(ask=>({lane,ask}));
+  const cards=lane.asks.map(ask=>({lane,ask}));
   if(cards.length)of(lane).cards.push(...cards);
   if(lane.invalidAsks)of(lane).returned+=lane.invalidAsks;
  }
