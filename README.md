@@ -59,6 +59,12 @@ Other Host values receive 403, including on answer and asset routes.
 
 - **Board:** Find lane (`/`) finds any lane by name, or by a word of its backlog sentence when it has no lane record, holding lanes too. Changed lanes (`c`) lists the lanes whose state changed since your last look; its **save this as your last look** link saves a new last look. The reading age at the right of the top bar opens a box that says how fresh the reading is. Keys (`?`) lists the web keys; on a phone, More holds the board switch and Lane sim.
 
+`/ask-cards` is a web-only surface, opened from Ask cards in the station rail.
+It shows every open ask in a fixed form as a card, grouped by its lane's second mate, as the Ask station groups them. A card holds the question or topic, its lane, how long it has waited, its effort, why it matters, and its choices with their effects and the crew pick, or what a discussion must decide.
+The page is read only: it has no choice, note or send control, and it makes no request except the board's own `GET /fleet.json` reading, now and then every minute while it is shown.
+A context with only returned status-line decisions shows their count. With no open ask, it says that nothing waits; when the first reading fails, it says that the fleet is unavailable.
+Answer in the Ask station or on the Lane station.
+
 `/simulation` is a web-only surface, opened from Lane sim in the station rail.
 It runs one admitted model through every lane state and ends in its failure: stress eruptions on the hull, the rupture with its blast, then nine rigid pieces that drift out of the field, each with its own velocity and spin. The drawing stops once every piece has left the field. Pause, Restart, Step, a state button for each state and Blow it up (`x`) drive it; the ship picker lists every admitted model in the loaded pool.
 It uses synthetic lane data and never answers a real ask.

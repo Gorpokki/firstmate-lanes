@@ -26,6 +26,7 @@ import {
 	type SittingAnswer,
 } from "./AskStation";
 import { ListStation } from "./ListStation";
+import { AskCards } from "./AskCards";
 import { Playback, onPlaybackPage } from "./Playback";
 import { Simulation } from "./Simulation";
 import { assignedShip, loadCatalog, type ShipMesh } from "./mesh-catalog";
@@ -79,6 +80,7 @@ const KEYS: [string, string][] = [
 ];
 const SIM_TITLE =
 	"One ship run through every lane state, for the review of the holo view";
+const CARDS_TITLE = "The open asks as cards, grouped by context: read only";
 const Key = ({ k }: { k: string }) => <kbd className="k">{k}</kbd>;
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
@@ -187,6 +189,9 @@ function Rail(p: {
 			{!p.focus && (
 				<>
 					<StationButtons station={p.station} go={p.go} />
+					<a className="sm" href="/ask-cards" title={CARDS_TITLE}>
+						Ask cards
+					</a>
 					<a className="sm" href="/simulation" title={SIM_TITLE}>
 						Lane sim
 					</a>
@@ -428,6 +433,9 @@ function KeysBox(p: {
 				motion={p.motion}
 				flipMotion={p.flipMotion}
 			/>
+			<a className="btn motionbtn" href="/ask-cards" title={CARDS_TITLE}>
+				Ask cards
+			</a>
 			<a className="btn motionbtn" href="/simulation" title={SIM_TITLE}>
 				Lane sim
 			</a>
@@ -638,10 +646,49 @@ function Frame(p: FrameProps) {
 		</div>
 	);
 }
-function App() {
-	const [fleet, setFleet] = useState<Fleet | null>(null),
-		[error, setError] = useState(""),
+// The fleet reading: now, then every minute while the page is shown; off on the simulation. Reads are GET only.
+function useFleet(off: boolean, take: (fleet: Fleet) => void) {
+	const [error, setError] = useState(""),
 		[, setFailedReads] = useState(0);
+	const hidden = usePageHidden();
+	const readFleet = async (signal?: AbortSignal) => {
+		try {
+			const response = await fetch("/fleet.json", {
+				cache: "no-store",
+				signal,
+			});
+			if (!response.ok) throw Error(await response.text());
+			const data = await response.json();
+			take(data);
+			setError("");
+		} catch (e) {
+			if (signal?.aborted) return;
+			setError(String(e));
+			// A failed read still re-renders, so the reading's age keeps moving.
+			setFailedReads((n) => n + 1);
+		}
+	};
+	useEffect(() => {
+		if (off || hidden) return;
+		const controller = new AbortController();
+		const load = () => readFleet(controller.signal);
+		load();
+		const timer = setInterval(load, POLL_MS);
+		return () => {
+			controller.abort();
+			clearInterval(timer);
+		};
+	}, [off, hidden]);
+	return { error, setError, readFleet };
+}
+// /ask-cards: the open asks as read-only cards, on the same fleet reading as the board.
+function AskCardsPage() {
+	const [fleet, setFleet] = useState<Fleet | null>(null);
+	const { error } = useFleet(false, setFleet);
+	return <AskCards fleet={fleet} error={error} />;
+}
+function App() {
+	const [fleet, setFleet] = useState<Fleet | null>(null);
 	const [station, setStation] = useState<Station>("list"),
 		[back, setBack] = useState<Station>("list"),
 		[hiddenMates, setHiddenMates] = useState<ReadonlySet<string>>(new Set()),
@@ -654,7 +701,6 @@ function App() {
 		[modelWarnings, setModelWarnings] = useState<string[]>([]);
 	const { motionOn, flipMotion, motion } = useMotion();
 	const flash = useFlash(fleet);
-	const hidden = usePageHidden();
 	const simulation = location.pathname === "/simulation";
 	// The Lane station's esc goes back to the station that opened it.
 	const go = (next: Station) => {
@@ -688,34 +734,7 @@ function App() {
 			});
 		return () => controller.abort();
 	}, []);
-	const readFleet = async (signal?: AbortSignal) => {
-		try {
-			const response = await fetch("/fleet.json", {
-				cache: "no-store",
-				signal,
-			});
-			if (!response.ok) throw Error(await response.text());
-			const data = await response.json();
-			takeFleet(data);
-			setError("");
-		} catch (e) {
-			if (signal?.aborted) return;
-			setError(String(e));
-			// A failed read still re-renders, so the reading's age keeps moving.
-			setFailedReads((n) => n + 1);
-		}
-	};
-	useEffect(() => {
-		if (simulation || hidden) return;
-		const controller = new AbortController();
-		const load = () => readFleet(controller.signal);
-		load();
-		const timer = setInterval(load, POLL_MS);
-		return () => {
-			controller.abort();
-			clearInterval(timer);
-		};
-	}, [simulation, hidden]);
+	const { error, setError, readFleet } = useFleet(simulation, takeFleet);
 	useEffect(() => {
 		const key = (e: KeyboardEvent) => {
 			if (
@@ -878,5 +897,11 @@ function App() {
 	);
 }
 createRoot(document.getElementById("root")!).render(
-	onPlaybackPage() ? <Playback /> : <App />,
+	onPlaybackPage() ? (
+		<Playback />
+	) : location.pathname === "/ask-cards" ? (
+		<AskCardsPage />
+	) : (
+		<App />
+	),
 );
