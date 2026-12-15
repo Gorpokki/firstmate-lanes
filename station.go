@@ -125,7 +125,14 @@ func shipLive(l Lane, at time.Time) string {
 	if live != "working" {
 		return live
 	}
-	if e, _ := latestStateEvent(l.Events); e.At.IsZero() || at.Sub(e.At) >= 2*time.Hour {
+	e, _ := latestStateEvent(l.Events)
+	since := e.At
+	if since.IsZero() {
+		if last, _ := l.Latest(); last == e {
+			since = l.UpdatedAt
+		}
+	}
+	if since.IsZero() || at.Sub(since) >= 2*time.Hour {
 		return "stale"
 	}
 	return live

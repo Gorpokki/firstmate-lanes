@@ -123,6 +123,34 @@ func TestPendingReplyCloseKeepsPRReady(t *testing.T) {
 	}
 }
 
+// An untimestamped working line is fresh by its status file's write time, as the station grid reads it, for a main task and a second mate; a marker written after it does not refresh it.
+func TestUntimestampedWorkingIsFreshByWriteTime(t *testing.T) {
+	now := time.Now()
+	written := func(id, kind string, age time.Duration, lines ...string) Lane {
+		l := ledgerEventLane(id, kind, "", lines...)
+		l.UpdatedAt = now.Add(-age)
+		return l
+	}
+	fleet := BuildFleet([]Lane{
+		written("cargo", "ship", time.Minute, "working: Ship cargo"),
+		written("late", "ship", 3*time.Hour, "working: Ship late"),
+		written("relay", "secondmate", time.Minute, "working: Ship relay"),
+		written("drift", "secondmate", 3*time.Hour, "working: Ship drift"),
+		written("marked", "ship", time.Minute, "working: Ship marked", pendingMarker(now, 0)),
+	}, now)
+	admitShips(&fleet, nil, nil)
+	want := map[string]string{"cargo": "working", "relay": "working"}
+	for _, l := range fleet.Stations {
+		state, ok := want[l.ID]
+		if !ok {
+			state = "unknown"
+		}
+		if l.ShipState != state || l.Shipping != (state == "working") {
+			t.Fatalf("%s: ship state %q shipping %v, want %q", l.ID, l.ShipState, l.Shipping, state)
+		}
+	}
+}
+
 // ledgerEventLane builds a lane from status lines the way the reader folds them.
 func ledgerEventLane(id, kind, pr string, lines ...string) Lane {
 	var events []Event
