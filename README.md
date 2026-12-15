@@ -184,9 +184,7 @@ State, drop-in creation and configured conversion output are rejected inside kno
 `FM_LANES_ANSWER_COMMAND` can select another installed intake executable, including a deterministic stand-in for isolated verification.
 Unconfirmed requests never invoke it.
 
-`FM_LANES_BEADS_COMMAND` names a read-only Beads ledger command, split on spaces, such as `bd`.
-Each fleet read runs it as `<command> list --json --brief --limit 0` and keeps only each item's status and `home:` label.
-Unset, the board reads no ledger.
+`FM_LANES_BEADS_COMMAND` names the read-only Beads ledger command; the usage section above gives its contract.
 
 ## Structured lane records
 
