@@ -165,13 +165,21 @@ func laneState(events []Event, open []Decision) string {
 	if len(open) > 0 {
 		return "blocked"
 	}
-	for i := len(events) - 1; i >= 0; i-- {
-		switch v := events[i].Verb; v {
-		case "working", "waiting", "paused", "parked", "holding", "done", "failed":
-			return v
-		}
+	if e, ok := latestStateEvent(events); ok {
+		return e.Verb
 	}
 	return "unknown"
+}
+
+// latestStateEvent is the last line that sets a lane's state: the line laneState reports.
+func latestStateEvent(events []Event) (Event, bool) {
+	for i := len(events) - 1; i >= 0; i-- {
+		switch events[i].Verb {
+		case "working", "waiting", "paused", "parked", "holding", "done", "failed":
+			return events[i], true
+		}
+	}
+	return Event{}, false
 }
 
 var stateRank = map[string]int{"needs-decision": 0, "blocked": 1, "working": 2, "paused": 3, "unknown": 4, "failed": 5, "done": 6}

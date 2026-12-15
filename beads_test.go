@@ -77,32 +77,12 @@ func TestOnlyFleetLanesWithOwnLogShip(t *testing.T) {
 // A pending-reply marker is delivery bookkeeping: a fresh working line after it ships, for a main task and for a second mate, and a stale one does not.
 func TestPendingReplyMarkerDoesNotHideFreshWork(t *testing.T) {
 	now := time.Now()
-	at := func(verb, text string, age time.Duration) string {
-		return fmt.Sprintf("%s [at=%d]: %s\n", verb, now.Add(-age).Unix(), text)
-	}
-	marker := func(age time.Duration) string {
-		return fmt.Sprintf("blocked [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-delivery-unknown: task=cargo\n", now.Add(-age).Unix())
-	}
-	lane := func(id, kind string, lines ...string) Lane {
-		var events []Event
-		for _, s := range lines {
-			if e, ok := parseLine(s); ok {
-				events = append(events, e)
-			}
-		}
-		open := OpenDecisions(events, kind)
-		l := Lane{ID: id, Kind: kind, Home: "main", Logged: true, Events: events, Decisions: open, State: laneState(events, open)}
-		if e, ok := l.Latest(); ok {
-			l.UpdatedAt = e.At
-		}
-		return l
-	}
 	fleet := BuildFleet([]Lane{
-		lane("cargo", "ship", marker(2*time.Minute), at("working", "Ship cargo", time.Minute)),
-		lane("late", "ship", marker(2*time.Minute), at("working", "Ship late", 3*time.Hour)),
-		lane("relay", "secondmate", marker(2*time.Minute), at("working", "Ship relay", time.Minute)),
-		lane("drift", "secondmate", marker(2*time.Minute), at("working", "Ship drift", 3*time.Hour)),
-		lane("only", "ship", marker(time.Minute)),
+		ledgerEventLane("cargo", "ship", "", pendingMarker(now, 2*time.Minute), statusLine(now, "working", "Ship cargo", time.Minute)),
+		ledgerEventLane("late", "ship", "", pendingMarker(now, 2*time.Minute), statusLine(now, "working", "Ship late", 3*time.Hour)),
+		ledgerEventLane("relay", "secondmate", "", pendingMarker(now, 2*time.Minute), statusLine(now, "working", "Ship relay", time.Minute)),
+		ledgerEventLane("drift", "secondmate", "", pendingMarker(now, 2*time.Minute), statusLine(now, "working", "Ship drift", 3*time.Hour)),
+		ledgerEventLane("only", "ship", "", pendingMarker(now, time.Minute)),
 	}, now)
 	admitShips(&fleet, nil, nil)
 	want := map[string]string{"cargo": "working", "relay": "working"}
@@ -115,6 +95,60 @@ func TestPendingReplyMarkerDoesNotHideFreshWork(t *testing.T) {
 			t.Fatalf("%s: ship state %q shipping %v, want %q", l.ID, l.ShipState, l.Shipping, state)
 		}
 	}
+}
+
+// A pending-reply close after a PR-ready line keeps the PR ready, for the task and for its second mate.
+func TestPendingReplyCloseKeepsPRReady(t *testing.T) {
+	now := time.Now()
+	const pr = "https://example.test/sample/repo/pull/7"
+	done := statusLine(now, "done", "PR "+pr+" checks green", 3*time.Minute)
+	marker := pendingMarker(now, 2*time.Minute)
+	closed := pendingResolved(now, time.Minute)
+	wing := ledgerEventLane("wing/ready", "ship", pr, done, marker, closed)
+	wing.SecondMate = "relay"
+	fleet := BuildFleet([]Lane{
+		ledgerEventLane("ready", "ship", pr, done, marker, closed),
+		wing,
+		ledgerEventLane("relay", "secondmate", ""),
+	}, now)
+	admitShips(&fleet, nil, nil)
+	want := map[string]struct {
+		state    string
+		shipping bool
+	}{"ready": {"pr ready", true}, "wing/ready": {"pr ready", false}, "relay": {"pr ready", true}}
+	for _, l := range fleet.Stations {
+		if got := want[l.ID]; l.ShipState != got.state || l.Shipping != got.shipping {
+			t.Fatalf("%s: ship state %q shipping %v, want %q shipping %v", l.ID, l.ShipState, l.Shipping, got.state, got.shipping)
+		}
+	}
+}
+
+// ledgerEventLane builds a lane from status lines the way the reader folds them.
+func ledgerEventLane(id, kind, pr string, lines ...string) Lane {
+	var events []Event
+	for _, s := range lines {
+		if e, ok := parseLine(s); ok {
+			events = append(events, e)
+		}
+	}
+	open := OpenDecisions(events, kind)
+	l := Lane{ID: id, Kind: kind, Home: "main", PR: pr, Logged: true, Events: events, Decisions: open, State: laneState(events, open)}
+	if e, ok := l.Latest(); ok {
+		l.UpdatedAt = e.At
+	}
+	return l
+}
+
+func statusLine(now time.Time, verb, text string, age time.Duration) string {
+	return fmt.Sprintf("%s [at=%d]: %s\n", verb, now.Add(-age).Unix(), text)
+}
+
+func pendingMarker(now time.Time, age time.Duration) string {
+	return fmt.Sprintf("blocked [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-delivery-unknown: task=cargo\n", now.Add(-age).Unix())
+}
+
+func pendingResolved(now time.Time, age time.Duration) string {
+	return fmt.Sprintf("resolved [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-resolved: host back\n", now.Add(-age).Unix())
 }
 
 // A ledger child that keeps the output pipe open cannot hold the board past the read's bound.

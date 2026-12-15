@@ -125,15 +125,10 @@ func shipLive(l Lane, at time.Time) string {
 	if live != "working" {
 		return live
 	}
-	for i := len(l.Events) - 1; i >= 0; i-- {
-		if l.Events[i].Verb == "working" {
-			if l.Events[i].At.IsZero() || at.Sub(l.Events[i].At) >= 2*time.Hour {
-				return "stale"
-			}
-			return live
-		}
+	if e, _ := latestStateEvent(l.Events); e.At.IsZero() || at.Sub(e.At) >= 2*time.Hour {
+		return "stale"
 	}
-	return "stale"
+	return live
 }
 
 var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
@@ -154,7 +149,7 @@ func shipState(l Lane, live string) string {
 			return "blocked"
 		}
 	case "done", "paused":
-		if e, _ := l.Latest(); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
+		if e, _ := latestStateEvent(l.Events); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
 			return "pr ready"
 		}
 		if live == "paused" {
