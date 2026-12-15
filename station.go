@@ -32,6 +32,7 @@ type StationLane struct {
 	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool            // the lane has its own status log
+	live          string          // the state the ship rules read (shipLive)
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -77,6 +78,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
 	out.blocked = shipBlocked(l)
 	out.logged = l.Logged
+	out.live = shipLive(l, at)
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
@@ -106,27 +108,47 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	out.State = stationLaneState(l, len(out.Asks)+returned, at)
 	if l.Kind != "secondmate" {
 		out.Bead = l.Bead
-		out.ShipState = shipState(l, out.State)
+		out.ShipState = shipState(l, out.live)
 		out.Shipping = shipsNow(out.ShipState)
 	}
 	return out, hidden
 }
 
+// shipLive is the state the ship rules read. A pending-reply marker is delivery bookkeeping, not
+// blockage or liveness: when the markers are the only open decisions, the latest state verb
+// decides. A working line older than two hours is stale.
+func shipLive(l Lane, at time.Time) string {
+	live := l.State
+	if len(l.Decisions) > 0 && !slices.ContainsFunc(l.Decisions, func(d Decision) bool { return !strings.HasPrefix(d.Key, "pending-reply-") }) {
+		live = laneState(l.Events, nil)
+	}
+	if live != "working" {
+		return live
+	}
+	for i := len(l.Events) - 1; i >= 0; i-- {
+		if l.Events[i].Verb == "working" {
+			if l.Events[i].At.IsZero() || at.Sub(l.Events[i].At) >= 2*time.Hour {
+				return "stale"
+			}
+			return live
+		}
+	}
+	return "stale"
+}
+
 var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
 
-// shipState is a task's live ship state. working needs a fresh working line; blocked needs an
-// open blocked decision that is not a parent-delivery marker; pr ready needs the pr= that
-// Firstmate wrote and a done or paused line that names that exact PR. A retained PR link alone
-// is not readiness. Any other state is unknown and does not ship.
-func shipState(l Lane, state string) string {
+// shipState is a task's ship state from its live state. working needs a fresh working line;
+// blocked needs an open blocked decision that is not a parent-delivery marker; pr ready needs the
+// pr= that Firstmate wrote and a done or paused line that names that exact PR. A retained PR link
+// alone is not readiness. Any other state is unknown and does not ship.
+func shipState(l Lane, live string) string {
 	if !l.Logged {
 		return "unknown"
 	}
-	switch l.State {
+	switch live {
 	case "working":
-		if state == "working" {
-			return "working"
-		}
+		return "working"
 	case "blocked":
 		if shipBlocked(l) {
 			return "blocked"
@@ -135,7 +157,7 @@ func shipState(l Lane, state string) string {
 		if e, _ := l.Latest(); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
 			return "pr ready"
 		}
-		if l.State == "paused" {
+		if live == "paused" {
 			return "paused"
 		}
 	}

@@ -121,7 +121,7 @@ func shipEvidence(lanes []StationLane, homes map[string]string) map[string]bool 
 	}
 	for _, l := range lanes {
 		switch {
-		case isMate(l) && l.logged && l.State == "working": // a working line older than two hours is not live
+		case isMate(l) && l.logged && l.live == "working": // a working line older than two hours is not live
 			evidence[l.ID+"\x00working"] = true
 		case isMate(l) && l.logged && l.blocked:
 			evidence[l.ID+"\x00blocked"] = true

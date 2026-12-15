@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,7 +53,7 @@ func TestOnlyFleetLanesWithOwnLogShip(t *testing.T) {
 	fleet := BuildFleet([]Lane{
 		{ID: "demo", Kind: "local", Home: "local", State: "working", UpdatedAt: now},
 		{ID: "preview", Kind: "ship", Home: "main", State: "working", UpdatedAt: now},
-		{ID: "cargo", Kind: "ship", Home: "main", State: "working", Logged: true, UpdatedAt: now},
+		{ID: "cargo", Kind: "ship", Home: "main", State: "working", Logged: true, Events: []Event{{Verb: "working", Text: "Ship cargo", At: now}}, UpdatedAt: now},
 		{ID: "nap", Kind: "ship", Home: "main", State: "paused", Logged: true, UpdatedAt: now},
 	}, now)
 	admitShips(&fleet, nil, nil)
@@ -69,6 +70,49 @@ func TestOnlyFleetLanesWithOwnLogShip(t *testing.T) {
 	for _, l := range fleet.Stations {
 		if l.ID == "nap" && l.ShipState != "paused" {
 			t.Fatalf("a paused task shows its state in detail: %q", l.ShipState)
+		}
+	}
+}
+
+// A pending-reply marker is delivery bookkeeping: a fresh working line after it ships, for a main task and for a second mate, and a stale one does not.
+func TestPendingReplyMarkerDoesNotHideFreshWork(t *testing.T) {
+	now := time.Now()
+	at := func(verb, text string, age time.Duration) string {
+		return fmt.Sprintf("%s [at=%d]: %s\n", verb, now.Add(-age).Unix(), text)
+	}
+	marker := func(age time.Duration) string {
+		return fmt.Sprintf("blocked [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-delivery-unknown: task=cargo\n", now.Add(-age).Unix())
+	}
+	lane := func(id, kind string, lines ...string) Lane {
+		var events []Event
+		for _, s := range lines {
+			if e, ok := parseLine(s); ok {
+				events = append(events, e)
+			}
+		}
+		open := OpenDecisions(events, kind)
+		l := Lane{ID: id, Kind: kind, Home: "main", Logged: true, Events: events, Decisions: open, State: laneState(events, open)}
+		if e, ok := l.Latest(); ok {
+			l.UpdatedAt = e.At
+		}
+		return l
+	}
+	fleet := BuildFleet([]Lane{
+		lane("cargo", "ship", marker(2*time.Minute), at("working", "Ship cargo", time.Minute)),
+		lane("late", "ship", marker(2*time.Minute), at("working", "Ship late", 3*time.Hour)),
+		lane("relay", "secondmate", marker(2*time.Minute), at("working", "Ship relay", time.Minute)),
+		lane("drift", "secondmate", marker(2*time.Minute), at("working", "Ship drift", 3*time.Hour)),
+		lane("only", "ship", marker(time.Minute)),
+	}, now)
+	admitShips(&fleet, nil, nil)
+	want := map[string]string{"cargo": "working", "relay": "working"}
+	for _, l := range fleet.Stations {
+		state, ok := want[l.ID]
+		if !ok {
+			state = "unknown"
+		}
+		if l.ShipState != state || l.Shipping != (state == "working") {
+			t.Fatalf("%s: ship state %q shipping %v, want %q", l.ID, l.ShipState, l.Shipping, state)
 		}
 	}
 }

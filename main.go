@@ -539,6 +539,9 @@ func (m model) laneView(w, h int) []string {
 	if l.Title != "" {
 		rows = append(rows, dim.Render(oneLine(l.Title)))
 	}
+	if l.ShipState == "paused" {
+		rows = append(rows, pill(l.ShipState, shipStateColor[l.ShipState])+dim.Render(" not shipping"))
+	}
 	rows = append(rows, shipLines(l, m.tick, max(1, w-4), max(2, h/3))...)
 	rows = append(rows, text.Render("CREW'S LAST WORD  "+oneLine(l.Now)), lab(cLav).Render("HISTORY"))
 	history := make([]StationChange, 0, len(l.History))
