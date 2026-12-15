@@ -304,6 +304,7 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 	})
 	mountModelRoutes(mux, config)
 	mux.HandleFunc("GET /simulation", indexPage)
+	mux.HandleFunc("GET /ask-cards", indexPage)
 	mountPlaybackRoutes(mux, config)
 	mux.Handle("GET /", http.FileServerFS(site))
 	return hostGuard(mux, allow), nil

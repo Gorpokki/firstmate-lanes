@@ -71,3 +71,9 @@ func TestPlaybackRecordingsFlagReplacesSamples(t *testing.T) {
 		}
 	}
 }
+
+func TestAskCardsServesThePage(t *testing.T) {
+	if rec := get(playbackHandler(t, ""), "/ask-cards"); rec.Code != 200 || !strings.Contains(rec.Body.String(), `id="root"`) {
+		t.Fatalf("ask cards page: %d", rec.Code)
+	}
+}
