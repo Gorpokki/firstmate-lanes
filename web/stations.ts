@@ -76,7 +76,9 @@ export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const groups:[string,string][]=[['waiting',' waiting, not on you'],['holding',' holding']];
  const row:SummaryPart[]=[needPart(needing.length,needing.reduce((n,l)=>n+l.asks.length,0))];
  if(needing.length)row.push({k:'rest',t:[['nothing else needs you','']]});
- row.push({k:'working',go:'fleet',t:[[String(count('working')),'n'],[' working','']]});
+ // Lanes whose own status says working, not the Shipping now ships: a second mate's crews can ship while it holds.
+ const working=count('working');
+ row.push({k:'working',go:'fleet',t:[[String(working),'n'],[working===1?' lane reports working':' lanes report working','']]});
  for(const [state,words] of groups)if(count(state))row.push({k:state,go:'fleet',t:[[String(count(state)),'n'],[words,'']]});
  const changed=fleet.changedLanes?.length||0,since:SummaryPart[]=[];
  if(changed)since.push({k:'changed',go:'changed',t:[[`${plural(changed,'lane')} changed since your last look`,'']]});
