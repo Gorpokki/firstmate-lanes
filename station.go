@@ -31,6 +31,7 @@ type StationLane struct {
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
 	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
+	logged        bool            // the lane has its own status log
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -75,6 +76,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
 	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
 	out.blocked = shipBlocked(l)
+	out.logged = l.Logged
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
@@ -105,7 +107,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	if l.Kind != "secondmate" {
 		out.Bead = l.Bead
 		out.ShipState = shipState(l, out.State)
-		out.Shipping = out.ShipState != "unknown"
+		out.Shipping = shipsNow(out.ShipState)
 	}
 	return out, hidden
 }
@@ -117,6 +119,9 @@ var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
 // Firstmate wrote and a done or paused line that names that exact PR. A retained PR link alone
 // is not readiness. Any other state is unknown and does not ship.
 func shipState(l Lane, state string) string {
+	if !l.Logged {
+		return "unknown"
+	}
 	switch l.State {
 	case "working":
 		if state == "working" {
@@ -130,8 +135,16 @@ func shipState(l Lane, state string) string {
 		if e, _ := l.Latest(); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
 			return "pr ready"
 		}
+		if l.State == "paused" {
+			return "paused"
+		}
 	}
 	return "unknown"
+}
+
+// shipsNow reports the ship states that enter Shipping now. A paused state is shown in the lane's detail only.
+func shipsNow(state string) bool {
+	return state == "working" || state == "pr ready" || state == "blocked"
 }
 
 // namesPR reports whether text carries pr as a whole word, so pull/70 does not name pull/7.

@@ -126,6 +126,7 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	ledger := `[{"id":"s-1","status":"in_progress","labels":["home:wing"]},{"id":"s-2","status":"blocked","labels":["home:wing","ready"]},
 {"id":"s-3","status":"in_progress","labels":["home:wing"]},{"id":"s-4","status":"in_progress","labels":["home:idle","home:dock"]},
 {"id":"s-5","status":"in_progress","labels":["home:nowhere"]},{"id":"s-6","status":"open","labels":["home:idle"]},{"id":"s-7","status":"in_progress","labels":["home:wings"]}]`
+	put("main", "state/preview.lane.json", fmt.Sprintf(`{"name":"Preview","state":"working","start":%q,"now":"Previewing","asks":[]}`, now.Format(time.RFC3339)))
 	put("bin", "ledger.json", ledger)
 	put("bin", "bd", "#!/bin/sh\n[ \"$*\" = \"lanes list --json --brief --limit 0\" ] || exit 9\ncat \""+filepath.Join(root, "bin", "ledger.json")+"\"\n")
 
@@ -171,9 +172,14 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	if !maps.Equal(ships, want) || beadsErr != "" {
 		t.Fatalf("ships = %v (Beads error %q)\nwant %v\nall states %v", ships, beadsErr, want, states)
 	}
-	for _, id := range []string{"asking", "linkonly", "quiet", "gone", "idle", "paused", "parked", "relay", "stale-pr"} {
+	for _, id := range []string{"asking", "linkonly", "quiet", "gone", "idle", "parked", "relay", "preview"} {
 		if !slices.Contains(states, id+"=unknown") {
 			t.Fatalf("%s must be unknown: %v", id, states)
+		}
+	}
+	for _, id := range []string{"paused", "stale-pr"} {
+		if !slices.Contains(states, id+"=paused") {
+			t.Fatalf("%s is paused in its detail but does not ship: %v", id, states)
 		}
 	}
 	if !slices.Contains(states, "wing/twin=working") {
@@ -217,13 +223,24 @@ func shipTransitions(t *testing.T, put func(home, file, contents string), line f
 	// The merge poll writes this marker next to the task meta once the PR has merged.
 	put("main", "state/cargo.status", line("done", "PR "+pr+" checks green", 0))
 	put("main", "state/cargo.meta", "bead=sample-3\npr="+pr+"\n")
+	put("quay", "state/fix.status", line("done", "PR "+pr+" checks green", 0))
+	if ships, _, _ := read(); ships["cargo"] != "pr ready" || ships["quay"] != "pr ready" {
+		t.Fatalf("before the merge is recorded, ships %v, want cargo and quay pr ready", ships)
+	}
+	put("main", "state/cargo.pr-poll-merge-notified", mergeMarker("8"))
 	if ships, _, _ := read(); ships["cargo"] != "pr ready" {
-		t.Fatalf("before the merge is recorded, cargo %q, want pr ready (ships %v)", ships["cargo"], ships)
+		t.Fatalf("a marker for another PR hides this PR: cargo %q (ships %v)", ships["cargo"], ships)
 	}
-	put("main", "state/cargo.pr-poll-merge-notified", "fm-pr-poll-merge-notified-v1\nforgejo\nexample.test\n/sample/repo\n7\n")
-	if ships, _, _ := read(); ships["cargo"] != "" || ships["wing"] == "" {
-		t.Fatalf("a merged PR does not ship as pr ready: ships %v", ships)
+	put("main", "state/cargo.pr-poll-merge-notified", mergeMarker("7"))
+	put("quay", "state/fix.pr-poll-merge-notified", mergeMarker("7"))
+	if ships, _, _ := read(); ships["cargo"] != "" || ships["quay"] != "" || ships["wing"] == "" {
+		t.Fatalf("a merged PR does not ship as pr ready, for a task or through its mate: ships %v", ships)
 	}
+}
+
+// The merge poll's marker: version, provider, host, path, number.
+func mergeMarker(number string) string {
+	return "fm-pr-poll-merge-notified-v1\ngithub\nexample.test\nsample/repo\n" + number + "\n"
 }
 
 // A failed ledger read is a source error; the fleet's own evidence still ships.

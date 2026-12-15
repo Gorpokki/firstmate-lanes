@@ -39,9 +39,9 @@ Other Host values receive 403, including on answer and asset routes.
   On the web or in the terminal, **Shipping now** (`r`) shows one ship at a time: one for each second mate and one for each main-home task whose ship state is **working**, **pr ready** or **blocked**.
   A second mate's ship is **working**, **pr ready** or **blocked**, the first that one of these shows: its Beads items under the exact label `home:<second mate id>` (in progress, then blocked), its own status log (a working line from the last two hours, or an open blocked decision), or its tasks. Its tasks ship only through it, so the two sources never make two ships.
   A task's ship state is one of those same three words, with the Beads item from the task's own `bead=` meta shown beside it. A task with no `bead=` still ships on its own evidence. The task's kind does not matter.
-  **pr ready** needs the `pr=` that Firstmate's PR-ready record writes, and a `done` line or a `paused` line that names that PR. A retained PR link alone is not readiness.
+  **pr ready** needs the `pr=` that Firstmate's PR-ready record writes, and a `done` line or a `paused` line that names that PR. A retained PR link alone is not readiness, and a PR that the merge poll recorded as merged (`state/<id>.pr-poll-merge-notified` naming that PR) is not ready. A marker for another PR does not hide it.
   **blocked** needs an open blocked decision whose key is not a `pending-reply-` delivery marker, or, for a second mate, a blocked Beads item. A stale delivery marker is not blockage.
-  Paused, needs-decision and working lines older than two hours are not shipping states: that lane shows no pill and does not ship.
+  Eligibility and display differ. A paused task shows **paused** in its lane detail but does not ship, unless its paused line names its recorded PR. A needs-decision line, a working line older than two hours, or a lane with no status log of its own (a local drop-in, or a lane record alone) has no ship state and does not ship.
   A Beads item with no or several `home:` labels names no lane. A failed ledger read shows its error above the carousel, and the fleet's own evidence still ships.
   Use `←` and `→` to wrap through those lanes, and Enter to open the selected lane.
   On a phone, use Previous, Next and Open lane.

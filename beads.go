@@ -37,6 +37,7 @@ func readBeads(command string) (map[string]string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], append(argv[1:], "list", "--json", "--brief", "--limit", "0")...)
+	cmd.WaitDelay = time.Second
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -97,13 +98,13 @@ func admitShips(fleet *Fleet, homes map[string]string, err error) {
 		switch {
 		case isMate(*l):
 			l.ShipState = "unknown"
-			for _, state := range []string{"working", "pr ready", "blocked"} {
+			for _, state := range []string{"working", "pr ready", "blocked", "paused"} {
 				if evidence[l.ID+"\x00"+state] {
 					l.ShipState = state
 					break
 				}
 			}
-			l.Shipping = l.ShipState != "unknown"
+			l.Shipping = shipsNow(l.ShipState)
 		case l.SecondMate != "":
 			l.Shipping = false // it ships through its second mate
 		}
@@ -120,9 +121,9 @@ func shipEvidence(lanes []StationLane, homes map[string]string) map[string]bool 
 	}
 	for _, l := range lanes {
 		switch {
-		case isMate(l) && l.State == "working": // a working line older than two hours is not live
+		case isMate(l) && l.logged && l.State == "working": // a working line older than two hours is not live
 			evidence[l.ID+"\x00working"] = true
-		case isMate(l) && l.blocked:
+		case isMate(l) && l.logged && l.blocked:
 			evidence[l.ID+"\x00blocked"] = true
 		case !isMate(l) && l.SecondMate != "" && l.ShipState != "unknown":
 			evidence[l.SecondMate+"\x00"+l.ShipState] = true

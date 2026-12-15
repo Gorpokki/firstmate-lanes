@@ -6,6 +6,7 @@ package main
 
 import (
 	"bufio"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -46,7 +47,8 @@ type Lane struct {
 	Hold               string // backlog hold note, if any
 	CurrentCaptainHold bool
 	Bead, PR           string // the task meta's bead= and the pr= that Firstmate's PR-ready record stored
-	MergeRecorded      bool   // the merge poll recorded the task's PR merged (state/<id>.pr-poll-merge-notified)
+	MergeRecorded      bool   // the merge poll recorded this task's own PR merged (state/<id>.pr-poll-merge-notified)
+	Logged             bool   // the lane has its own status log; a record alone is not a live lane
 }
 
 func (l Lane) Latest() (Event, bool) {
@@ -363,8 +365,9 @@ func (r *Reader) Load(home string) ([]Lane, error) {
 
 func (r *Reader) lane(home, id string, b, mate entry) Lane {
 	meta := readMeta(filepath.Join(home, "state", id+".meta"))
-	_, merged := os.Stat(filepath.Join(home, "state", id+".pr-poll-merge-notified"))
-	l := Lane{ID: id, Kind: first(meta["kind"], b.Kind, mate.Kind, "unknown"), Title: first(b.Title, mate.Title, id), Hold: b.Hold, CurrentCaptainHold: b.HoldKind == "captain" && b.Section != "Done", Bead: meta["bead"], PR: meta["pr"], MergeRecorded: merged == nil}
+	_, logErr := os.Stat(filepath.Join(home, "state", id+".status"))
+	l := Lane{ID: id, Kind: first(meta["kind"], b.Kind, mate.Kind, "unknown"), Title: first(b.Title, mate.Title, id), Hold: b.Hold, CurrentCaptainHold: b.HoldKind == "captain" && b.Section != "Done", Bead: meta["bead"], PR: meta["pr"], Logged: logErr == nil}
+	l.MergeRecorded = mergeRecorded(filepath.Join(home, "state", id+".pr-poll-merge-notified"), l.PR)
 	l.Events, l.UpdatedAt = r.events(filepath.Join(home, "state", id+".status"))
 	l.Decisions = OpenDecisions(l.Events, l.Kind)
 	if l.CurrentCaptainHold && !hasHoldAsk(l.Decisions, id) {
@@ -375,6 +378,21 @@ func (r *Reader) lane(home, id string, b, mate entry) Lane {
 		l.UpdatedAt = e.At
 	}
 	return l
+}
+
+// mergeRecorded reports whether the merge poll's marker names pr as merged. The marker is
+// version, provider, host, path, number; a marker for another PR does not match.
+func mergeRecorded(marker, pr string) bool {
+	data, err := os.ReadFile(marker)
+	if err != nil {
+		return false
+	}
+	fields := strings.Split(string(data), "\n")
+	if len(fields) < 5 || fields[0] != "fm-pr-poll-merge-notified-v1" {
+		return false
+	}
+	u, err := url.Parse(pr)
+	return err == nil && u.Host == fields[2] && strings.HasPrefix(u.Path, "/"+fields[3]+"/") && strings.HasSuffix(u.Path, "/"+fields[4])
 }
 
 func nativeTaskKey(key string) bool {
