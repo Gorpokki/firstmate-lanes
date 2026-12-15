@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Wait until a freshly started board serves its root page and the expected app bundle on loopback."""
 import argparse
+import errno
 import hashlib
 import http.client
 import http.server
@@ -20,8 +21,8 @@ ROOT_LIMIT = 1_000_000
 ASSET_LIMIT = 16_000_000
 REQUEST_TIMEOUT = 1.0
 RETRY_PAUSE = 0.05
-# Statuses a reverse proxy or a half-started server returns before the board accepts requests.
-TRANSIENT_STATUS = {502, 503, 504}
+# Connection failures a board still starting up can return; every other failure is final.
+TRANSIENT_ERRORS = (ConnectionRefusedError, ConnectionResetError, TimeoutError, socket.timeout)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,19 +53,12 @@ def sha256_hex(value):
     return value
 
 
-def transport_category(error):
-    """Map a transport error to (category, transient); never keep its text."""
+def transport_failure(error):
+    """Return (detail, transient): the exception class and errno, never its text."""
     if isinstance(error, urllib.error.URLError) and isinstance(error.reason, BaseException):
         error = error.reason
-    if isinstance(error, ConnectionRefusedError):
-        return "connection_refused", True
-    if isinstance(error, ConnectionResetError):
-        return "connection_reset", True
-    if isinstance(error, (TimeoutError, socket.timeout)):
-        return "timeout", True
-    if isinstance(error, http.client.HTTPException):
-        return "protocol_error", False
-    return "transport_error", False
+    detail = {"category": "transport_error", "error": type(error).__name__, "errno": getattr(error, "errno", None)}
+    return detail, isinstance(error, TRANSIENT_ERRORS)
 
 
 def fetch(url, limit, timeout):
@@ -81,17 +75,16 @@ def fetch(url, limit, timeout):
 
 
 def check(probe, status, body, app_sha256):
-    if status in TRANSIENT_STATUS:
-        return "http_status", True
     if status != 200:
-        return "http_status", False
+        return {"category": "http_status"}
     if body is None:
-        return "content_mismatch", False
-    if probe == "root" and ROOT_MARKER not in body:
-        return "content_mismatch", False
-    if probe == "asset" and hashlib.sha256(body).hexdigest() != app_sha256:
-        return "content_mismatch", False
-    return "ok", False
+        return {"category": "content_mismatch"}
+    if probe == "root":
+        return {"category": "ok" if ROOT_MARKER in body else "mount_marker_missing"}
+    digest = hashlib.sha256(body).hexdigest()
+    if digest != app_sha256:
+        return {"category": "content_mismatch", "observed_sha256": digest}
+    return {"category": "ok"}
 
 
 def attempt(origin, probe, app_sha256, timeout):
@@ -99,25 +92,24 @@ def attempt(origin, probe, app_sha256, timeout):
     try:
         status, body = fetch(origin + path, limit, timeout)
     except (OSError, http.client.HTTPException) as error:
-        return None, *transport_category(error)
-    return status, *check(probe, status, body, app_sha256)
+        detail, transient = transport_failure(error)
+        return {"probe": probe, "http": None, **detail}, transient
+    return {"probe": probe, "http": status, **check(probe, status, body, app_sha256)}, False
 
 
 def wait_ready(origin, app_sha256, deadline):
     start = time.monotonic()
     end = start + deadline
     attempts = 0
-    result = {}
     for probe in ("root", "asset"):
         while True:
             attempts += 1
-            status, category, transient = attempt(origin, probe, app_sha256, max(0.01, min(REQUEST_TIMEOUT, end - time.monotonic())))
-            result = {"probe": probe, "http": status, "category": category}
+            result, transient = attempt(origin, probe, app_sha256, max(0.01, min(REQUEST_TIMEOUT, end - time.monotonic())))
             expired = time.monotonic() >= end
-            if category == "ok" or not transient or expired:
+            if result["category"] == "ok" or not transient or expired:
                 break
             time.sleep(min(RETRY_PAUSE, max(0.0, end - time.monotonic())))
-        if category != "ok":
+        if result["category"] != "ok":
             result.update(ready=False, deadline_reached=transient and expired)
             break
     else:
@@ -130,7 +122,7 @@ def serve(port, root_body, asset_body, delay):
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             body = root_body if self.path == "/" else asset_body
-            self.send_response(200 if body is not None else 500)
+            self.send_response(200 if body is not None else 503)
             self.end_headers()
             self.wfile.write(body or b"")
 
@@ -164,23 +156,43 @@ def self_test():
     late.start()
     code, out = run_cli(port, good, 3)
     late.join()
-    assert code == 0 and out["ready"] and out["attempts"] > 2, out
+    assert code == 0, out
+    assert out["ready"] and out["attempts"] > 2, out
     code, out = run_cli(port, "0" * 64, 3)
-    assert code == 1 and out["probe"] == "asset" and out["http"] == 200 and out["category"] == "content_mismatch", out
-    assert not out["deadline_reached"] and out["elapsed_ms"] < 1000, out
+    assert code == 1, out
+    assert out["probe"] == "asset" and out["http"] == 200, out
+    assert out["category"] == "content_mismatch" and out["observed_sha256"] == good, out
+    assert not out["deadline_reached"], out
+    assert out["elapsed_ms"] < 1000, out
     servers[0].shutdown()
     servers[0].server_close()
+    bare = serve(free_port(), b"<main></main>", asset, 0)
+    code, out = run_cli(bare.server_address[1], good, 3)
+    bare.shutdown()
+    bare.server_close()
+    assert code == 1, out
+    assert out["probe"] == "root" and out["category"] == "mount_marker_missing", out
+    assert "observed_sha256" not in out, out
+    assert not out["deadline_reached"], out
+    assert out["elapsed_ms"] < 1000, out
     broken = serve(free_port(), root, None, 0)
     code, out = run_cli(broken.server_address[1], good, 3)
     broken.shutdown()
     broken.server_close()
-    assert code == 1 and out["probe"] == "asset" and out["http"] == 500 and not out["deadline_reached"], out
+    assert code == 1, out
+    assert out["probe"] == "asset" and out["http"] == 503, out
+    assert out["category"] == "http_status" and not out["deadline_reached"], out
+    assert out["elapsed_ms"] < 1000, out
     code, out = run_cli(free_port(), good, 0.3)
-    assert code == 1 and out["category"] == "connection_refused" and out["deadline_reached"], out
-    assert out["http"] is None and out["elapsed_ms"] < 2000, out
+    assert code == 1, out
+    assert out["probe"] == "root" and out["http"] is None, out
+    assert out["category"] == "transport_error" and out["error"] == "ConnectionRefusedError", out
+    assert out["errno"] == errno.ECONNREFUSED and out["deadline_reached"], out
+    assert out["elapsed_ms"] < 2000, out
     for origin in ("http://192.0.2.1:80", "http://127.0.0.1", "https://127.0.0.1:1", "http://127.0.0.1:1/x"):
         rejected = subprocess.run([sys.executable, __file__, "--origin", origin, "--app-sha256", good], capture_output=True, timeout=30)
-        assert rejected.returncode == 2 and not rejected.stdout, origin
+        assert rejected.returncode == 2, origin
+        assert not rejected.stdout, origin
     print("board-ready self-test passed")
     return 0
 
