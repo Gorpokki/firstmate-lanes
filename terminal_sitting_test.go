@@ -248,8 +248,8 @@ func TestFleetSelectionOpensTheLaneHighlighted(t *testing.T) {
 }
 
 func TestTerminalShippingCarouselRetainsLaneIdentity(t *testing.T) {
-	main := StationLane{ID: "cargo", Home: "main", Name: "Main cargo", State: "working", Shipping: true}
-	wing := StationLane{ID: "wing/cargo", Home: "wing", SecondMate: "wing", Name: "Wing cargo", State: "working", Shipping: true}
+	main := StationLane{ID: "cargo", Home: "main", Name: "Main cargo", State: "working", Shipping: true, ShipState: "working", Bead: "sample-1"}
+	wing := StationLane{ID: "wing/cargo", Home: "wing", SecondMate: "wing", Name: "Wing cargo", State: "done", Shipping: true, ShipState: "pr ready", Bead: "sample-2"}
 	scout := StationLane{ID: "scout", Home: "main", Name: "Scout notes", State: "working"}
 	m := model{view: 2, w: 100, h: 26, mateFilter: "wing"}
 	load := func(lanes ...StationLane) {
@@ -268,8 +268,10 @@ func TestTerminalShippingCarouselRetainsLaneIdentity(t *testing.T) {
 	load(main, scout, wing)
 	press("r")
 	showing(main.Name, "1 OF 2")
+	showing(" WORKING  sample-1", "1 OF 2")
 	press("left")
 	showing(wing.Name, "2 OF 2")
+	showing(" PR READY  sample-2", "2 OF 2")
 	press("right")
 	showing(main.Name, "1 OF 2")
 	load(wing, main, scout)
@@ -389,5 +391,17 @@ func TestReturnedAsksShowTheirCountInTheTerminalWithoutCards(t *testing.T) {
 	m.openSitting()
 	if len(m.sitting.items) != 0 {
 		t.Fatalf("returned ask took a sitting place: %+v", m.sitting.items)
+	}
+}
+
+func TestTerminalShippingShowsMateShipsAndBeadsSourceErrors(t *testing.T) {
+	mate := StationLane{ID: "wing", Home: "main", Name: "wing", State: "waiting", Shipping: true, ShipState: "blocked"}
+	m := model{view: 2, w: 100, h: 26}
+	next, _ := m.Update(fleetMsg{f: Fleet{Stations: []StationLane{mate}, BeadsError: "Beads list failed: sample error"}})
+	m = next.(model)
+	m, _ = m.key("r")
+	frame := m.View()
+	if !strings.Contains(frame, " BLOCKED  main · ") || !strings.Contains(frame, "Beads list failed: sample error") || !strings.Contains(frame, "1 OF 1") {
+		t.Fatalf("want the mate's blocked ship and the ledger error:\n%s", frame)
 	}
 }

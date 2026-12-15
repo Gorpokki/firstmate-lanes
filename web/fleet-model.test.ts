@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import type {Fleet} from './stations';
-import {clickShown,deriveFleet,goneQuiet,shippingIndex,shippingLanes,shownStates,YARD_SHOWN} from './fleet-model';
+import {clickShown,deriveFleet,goneQuiet,shipPill,shippingIndex,shippingLanes,shownStates,YARD_SHOWN} from './fleet-model';
 
 const lane=(id:string,state:string,sourceState=state)=>({id,name:id,state,sourceState,secondMate:'',home:'main',now:'',asks:[]});
 const fleet:Fleet={updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,autonomyShare:.5,changedLanes:[],stationLanes:[lane('w','working'),lane('n','needs you'),lane('q','holding','working'),lane('p','holding','parked'),lane('b','holding','blocked'),lane('d','done')]};
@@ -61,4 +61,11 @@ test('shipping follows the reading and selects by the full lane ID',()=>{
  expect(shippingIndex([a],b.id)).toBe(0);
  expect(shippingIndex([a],a.id,1)).toBe(0);
  expect(shippingIndex([],a.id)).toBe(-1);
+});
+
+test('a ship state pill names the state in words and shows nothing for unknown evidence',()=>{
+ const ship=(shipState:string)=>({...lane('s','working'),shipState,bead:'sample-1'});
+ expect(['working','paused','blocked','pr ready'].map(state=>shipPill(ship(state))?.label)).toEqual(['working','paused','blocked','pr ready']);
+ expect(shipPill(ship('unknown'))).toBeNull();
+ expect(shipPill(lane('s','working'))).toBeNull();
 });

@@ -1,7 +1,10 @@
 package main
 
 import (
+	"regexp"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -14,7 +17,9 @@ type StationLane struct {
 	SecondMate    string          `json:"secondMate"`
 	State         string          `json:"state"`
 	SourceState   string          `json:"sourceState"`
-	Shipping      bool            `json:"shipping,omitempty"` // a known ship task still in work after normalization
+	Shipping      bool            `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
+	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready or unknown
+	Bead          string          `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
 	Now           string          `json:"now"`
 	UpdatedAt     time.Time       `json:"updatedAt"`
 	History       []StationChange `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
@@ -24,6 +29,10 @@ type StationLane struct {
 	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
+	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
+	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
+	logged        bool            // the lane has its own status log
+	live          string          // the state the ship rules read (shipLive)
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -66,7 +75,10 @@ func readOnlyReason(lane StationLane) string {
 func stationLane(l Lane, at time.Time) (StationLane, int) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
-	out.Home, out.SecondMate = l.Home, l.SecondMate
+	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
+	out.blocked = shipBlocked(l)
+	out.logged = l.Logged
+	out.live = shipLive(l, at)
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
@@ -94,8 +106,87 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	sort.SliceStable(out.History, func(i, j int) bool { return out.History[i].At.Before(out.History[j].At) })
 	out.HistoryLines = len(out.History)
 	out.State = stationLaneState(l, len(out.Asks)+returned, at)
-	out.Shipping = l.Kind == "ship" && out.State == "working"
+	if l.Kind != "secondmate" {
+		out.Bead = l.Bead
+		out.ShipState = shipState(l, out.live)
+		out.Shipping = shipsNow(out.ShipState)
+	}
 	return out, hidden
+}
+
+// shipLive is the state the ship rules read. A pending-reply marker is delivery bookkeeping, not
+// blockage or liveness: when the markers are the only open decisions, the latest state verb
+// decides. A working line older than two hours is stale.
+func shipLive(l Lane, at time.Time) string {
+	live := l.State
+	if len(l.Decisions) > 0 && !slices.ContainsFunc(l.Decisions, func(d Decision) bool { return !strings.HasPrefix(d.Key, "pending-reply-") }) {
+		live = laneState(l.Events, nil)
+	}
+	if live != "working" {
+		return live
+	}
+	e, _ := latestStateEvent(l.Events)
+	since := e.At
+	if since.IsZero() {
+		if last, _ := l.Latest(); last == e {
+			since = l.UpdatedAt
+		}
+	}
+	if since.IsZero() || at.Sub(since) >= 2*time.Hour {
+		return "stale"
+	}
+	return live
+}
+
+var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
+
+// shipState is a task's ship state from its live state. working needs a fresh working line;
+// blocked needs an open blocked decision that is not a parent-delivery marker; pr ready needs the
+// pr= that Firstmate wrote and a done or paused line that names that exact PR. A retained PR link
+// alone is not readiness. Any other state is unknown and does not ship.
+func shipState(l Lane, live string) string {
+	if !l.Logged {
+		return "unknown"
+	}
+	switch live {
+	case "working":
+		return "working"
+	case "blocked":
+		if shipBlocked(l) {
+			return "blocked"
+		}
+	case "done", "paused":
+		if e, _ := latestStateEvent(l.Events); !l.MergeRecorded && prURLRe.MatchString(l.PR) && namesPR(e.Text, l.PR) {
+			return "pr ready"
+		}
+		if live == "paused" {
+			return "paused"
+		}
+	}
+	return "unknown"
+}
+
+// shipsNow reports the ship states that enter Shipping now. A paused state is shown in the lane's detail only.
+func shipsNow(state string) bool {
+	return state == "working" || state == "pr ready" || state == "blocked"
+}
+
+// namesPR reports whether text carries pr as a whole word, so pull/70 does not name pull/7.
+func namesPR(text, pr string) bool {
+	return slices.ContainsFunc(strings.Fields(text), func(word string) bool { return strings.TrimRight(word, ".,;:") == pr })
+}
+
+// shipBlocked reports an open blocked decision that is not a parent-delivery marker. The
+// pending-reply- keys are Firstmate's reserved delivery markers, so a stale one is not blockage.
+func shipBlocked(l Lane) bool {
+	live := false
+	for _, d := range l.Decisions {
+		if d.Verb != "blocked" {
+			return false
+		}
+		live = live || !strings.HasPrefix(d.Key, "pending-reply-")
+	}
+	return live
 }
 
 // returnDecisions folds open status-line decisions. Each is free text, not a fixed-form ask

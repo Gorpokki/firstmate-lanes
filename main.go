@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -517,12 +518,15 @@ func (m model) fleetView(w, h int) []string {
 func (m model) shippingView(w, h int) []string {
 	const title = "Fleet · Shipping now"
 	rows := []string{dim.Render("← → ships · enter Lane · s heat grid")}
+	if m.fleet.BeadsError != "" {
+		rows = append(rows, fg(cOrange).Render(m.fleet.BeadsError))
+	}
 	n := len(m.shipping)
 	if n == 0 {
 		return frame(title, cOrange, "", append(rows, "No lanes are shipping now."), w, h)
 	}
 	lane := m.fleet.Stations[m.shipping[m.shipIndex]]
-	rows = append(rows, fg(stateColor(lane.State)).Render(lane.Name), dim.Render(lane.Home+" · "+shipFor(lane.ID)))
+	rows = append(rows, fg(stateColor(lane.State)).Render(lane.Name), pill(lane.ShipState, shipStateColor[lane.ShipState])+dim.Render(" "+strings.Join(slices.DeleteFunc([]string{lane.Bead, lane.Home, shipFor(lane.ID)}, func(s string) bool { return s == "" }), " · ")))
 	rows = append(rows, shipLines(lane, m.tick, min(w-4, 80), min(h-4, 18))...)
 	return frame(title, cOrange, fmt.Sprintf("%d of %d", m.shipIndex+1, n), rows, w, h)
 }
@@ -534,6 +538,9 @@ func (m model) laneView(w, h int) []string {
 	rows := []string{pill(l.State, stateColor(l.State)) + " " + lab(cPeach).Render(l.Name) + dim.Render(" · "+shipFor(l.ID))}
 	if l.Title != "" {
 		rows = append(rows, dim.Render(oneLine(l.Title)))
+	}
+	if l.ShipState == "paused" {
+		rows = append(rows, pill(l.ShipState, shipStateColor[l.ShipState])+dim.Render(" not shipping"))
 	}
 	rows = append(rows, shipLines(l, m.tick, max(1, w-4), max(2, h/3))...)
 	rows = append(rows, text.Render("CREW'S LAST WORD  "+oneLine(l.Now)), lab(cLav).Render("HISTORY"))
@@ -587,6 +594,10 @@ func (m model) askView(w, h int) []string {
 	ship := frame(shipFor(it.lane.ID), stateColor(it.lane.State), "space spins / pauses", shipLines(it.lane, m.tick, w-w*2/3-4, max(1, h-3)), w-w*2/3, h)
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, left, strings.Join(ship, "\n")), "\n")
 }
+
+// The ship state pill: a word in its colour, so the colour never carries the state alone.
+var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue}
+
 func stateColor(s string) string {
 	switch s {
 	case "needs you":

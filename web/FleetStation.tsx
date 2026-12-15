@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {MODES} from './ascii3d';
-import {clickShown,deriveFleet,goneQuiet,shippingIndex,shippingLanes,shownStates,YARD_SHOWN,type FleetDisplay} from './fleet-model';
+import {clickShown,deriveFleet,goneQuiet,shipPill,shippingIndex,shippingLanes,shownStates,YARD_SHOWN,type FleetDisplay} from './fleet-model';
 import {Holo,fieldKey,setShipView,useShipView} from './Holo';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Shipyard,type YardCamera} from './Shipyard';
@@ -8,6 +8,8 @@ import {YARD_HELP,YARD_KEY} from './shipyard-model';
 import {keepsKey,laneWords,stateColors,type Fleet,type Lane} from './stations';
 
 type Props={fleet:Fleet;meshes:ShipMesh[];lane:Lane|undefined;motion:boolean;flash:string[];onSelect:(id:string)=>void;onOpen:(id:string)=>void;display:FleetDisplay;setDisplay:(view:FleetDisplay)=>void;shippingID:string;selectShip:(id:string)=>void};
+// The ship state pill: its word carries the state; the tint only repeats it.
+const ShipPill=({lane}:{lane:Lane})=>{const pill=shipPill(lane);return pill?<span className="ship-state" style={{'--c':pill.color} as React.CSSProperties}>{pill.label}{lane.bead&&<small> · {lane.bead}</small>}</span>:null;};
 const Key=({k}:{k:string})=><kbd className="k" aria-hidden="true">{k}</kbd>;
 const keepsFleetKey=(e:KeyboardEvent)=>e.defaultPrevented||e.repeat||e.shiftKey||fieldKey(e)||keepsKey(e.target instanceof HTMLElement?e.target:null,e.key);
 
@@ -46,7 +48,7 @@ function Panel({sel,meshes,onOpen}:{sel:Lane;meshes:ShipMesh[];onOpen:(id:string
  return <aside className="panel" aria-label="Selected lane">
   <Holo key={sel.id} mesh={ship?.mesh} state={sel.state} sourceState={sel.sourceState} name={ship?.name||'No admitted ship'}/>
   <h2>{sel.name}</h2>
-  <div className="state"><i style={{background:stateColors[sel.state]}}/><b>{sel.state}</b></div>
+  <div className="state"><i style={{background:stateColors[sel.state]}}/><b>{sel.state}</b> <ShipPill lane={sel}/></div>
   <p className="sw">{laneWords(sel)}</p>
   {sel.now&&<><span className="nowlab">Crew's last word</span><p>{sel.now}</p></>}
   <div><button type="button" className="link" onClick={()=>onOpen(sel.id)}>open the lane ▸<Key k="enter"/></button></div>
@@ -71,9 +73,10 @@ function ShippingCarousel({fleet,meshes,motion,shippingID,selectShip,onOpen}:Pic
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
  },[lanes,id,many,onOpen,selectShip]);
  return <section className="ship-carousel" aria-label="Shipping now" aria-roledescription="carousel">
+  {fleet.beadsError&&<p className="beads-error" role="alert">{fleet.beadsError}</p>}
   {lane?<><div className="shipping-heading" aria-live="polite" aria-atomic="true">
    <h2>{lane.name}</h2>
-   <span><i style={{background:stateColors[lane.state]}}/> {lane.state} · {lane.home==='main'?'Main home':lane.home}</span>
+   <span><ShipPill lane={lane}/> {lane.home==='main'?'Main home':lane.home}</span>
    <b>{index+1} of {lanes.length}</b>
   </div>
   <Holo key={id} mesh={ship?.mesh} state={lane.state} name={ship?.name||'No admitted ship'} paused={!motion} preview/>

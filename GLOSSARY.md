@@ -113,8 +113,12 @@ The second display of the Fleet station: each lane's ship in its own place, unde
 _Avoid_: berths, berth view, dock view
 
 **Shipping now**:
-The third display of the Fleet station: one ship at a time, for the lanes that have a known ship task still working, which the user steps through.
+The third display of the Fleet station: one ship at a time, which the user steps through: one for each second mate with live work in Beads, its status log or its tasks, and one for each main-home task whose ship state is working, pr ready or blocked.
 _Avoid_: ship carousel
+
+**Ship state**:
+The live state of one task: working, paused, blocked or pr ready. Only working, blocked and pr ready ship; paused is shown in the lane's detail and does not ship. Stale or missing evidence, and a lane with no status log of its own, makes it unknown. The task's `bead=` is shown beside it and does not decide it.
+_Avoid_: ship status, PR state
 
 **Holo view**:
 The ASCII ship of one lane (lit, flat or as bars), which the user can turn and zoom.
