@@ -358,7 +358,7 @@ Registered second mates remain lanes themselves; their homes' lanes carry the se
 Inputs:
 
 - `state/<id>.lane.json`: preferred structured lane record when present.
-- `state/<id>.status`: fallback events, `verb [key=<slug>] [at=<epoch>]: text`; continuation lines belong to the previous event.
+- `state/<id>.status`: fallback events, `verb [key=<slug>] [at=<epoch>]: text`; bare `name=value` tokens between the tags and the colon (`verb [at=<epoch>] corr=<id>: text`) are metadata and stay out of the text; continuation lines belong to the previous event.
 - `state/<id>.meta`: lane kind.
 - `data/backlog.md`: titles, kinds and captain holds.
 - `data/secondmates.md`: registered second mates and their `home:` locations, relative to the main home or absolute.
