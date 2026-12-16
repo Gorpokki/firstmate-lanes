@@ -52,6 +52,8 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 		"blocked [at=5] corr=abc run=7 try=2: two more tokens":      {Verb: "blocked", Key: "default", Text: "two more tokens"},
 		"needs-decision [at=5] corr=abc [key=disk]: token then key": {Verb: "needs-decision", Key: "disk", Text: "token then key"},
 		"needs-decision [key=disk] corr=abc: key then token":        {Verb: "needs-decision", Key: "disk", Text: "key then token"},
+		"blocked [at=5] host=db:5432: cannot connect":               {Verb: "blocked", Key: "default", Text: "cannot connect"},
+		"blocked [at=5] corr=abc: :smile:":                          {Verb: "blocked", Key: "default", Text: ":smile:"},
 	} {
 		e, ok := parseLine(line)
 		if e.At = (time.Time{}); !ok || e != want {
