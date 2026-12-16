@@ -35,10 +35,9 @@ jobs:
         # Binary mode: govulncheck v1.11.0 (newest release) cannot load the
         # Go 1.27 standard library in source mode. Exits nonzero on any finding.
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
             CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o "$RUNNER_TEMP/fmlanes" .
-            "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/fmlanes"
+            go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "$RUNNER_TEMP/fmlanes"
           done
       - name: Function complexity
         env:

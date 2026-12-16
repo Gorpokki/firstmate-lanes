@@ -285,10 +285,9 @@ test -z "$(gofmt -l .)"
 go vet ./...
 go build .
 go test ./...
-go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
   CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o "${TMPDIR:-/tmp}/fmlanes" .
-  "$(go env GOPATH)/bin/govulncheck" -mode=binary "${TMPDIR:-/tmp}/fmlanes"
+  go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "${TMPDIR:-/tmp}/fmlanes"
 done
 python3 -m venv "${TMPDIR:-/tmp}/lizard"
 LIZARD_PY="${TMPDIR:-/tmp}/lizard/bin/python"
