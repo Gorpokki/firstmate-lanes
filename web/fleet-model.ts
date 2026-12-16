@@ -1,4 +1,4 @@
-import {fleetOrder,stateColors,type Fleet,type Lane} from './stations';
+import {fleetOrder,knownTime,stateColors,type Fleet,type Lane} from './stations';
 
 export type FleetDisplay='grid'|'yard'|'shipping';
 // A ship's live state as a word in a tinted pill; unknown evidence shows no pill.
@@ -23,7 +23,7 @@ export const goneQuiet=(lane:Lane)=>lane.state==='holding'&&lane.sourceState==='
 
 // A done lane whose last change is older than this many days folds into one "older done lanes" row.
 export const OLD_DONE_DAYS=14;
-export const isOldDone=(lane:Lane,now=Date.now())=>lane.state==='done'&&now-Date.parse(lane.updatedAt||'')>OLD_DONE_DAYS*864e5; // no or bad time: NaN, never old
+export const isOldDone=(lane:Lane,now=Date.now())=>lane.state==='done'&&now-knownTime(lane.updatedAt)>OLD_DONE_DAYS*864e5; // no or bad time: NaN, never old
 
 export function deriveFleet(fleet:Fleet,now=Date.now()){
  const rows=fleetOrder(fleet),hold=rows.filter(lane=>lane.state==='holding'),quiet=hold.filter(goneQuiet).length;

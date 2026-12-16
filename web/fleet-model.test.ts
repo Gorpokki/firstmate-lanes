@@ -84,6 +84,13 @@ test('done lanes older than the cutoff fold out of their group; recent and undat
  expect(isOldDone({...lane('h','holding'),updatedAt:ago(90)},NOW)).toBe(false);
 });
 
+test('a done lane with Go zero time is unknown, not old',()=>{
+ const f:Fleet={...fleet,stationLanes:[lane('w','working'),{...lane('zero','done'),updatedAt:'0001-01-01T00:00:00Z'}]};
+ const board=deriveFleet(f,NOW),d=board.groups.find(g=>g.state==='done')!;
+ expect(d.lanes.map(l=>l.id)).toEqual(['zero']);
+ expect(board.old).toEqual([]);
+});
+
 test('a done group of only old lanes still shows, with every lane in its fold',()=>{
  const f:Fleet={...fleet,stationLanes:[lane('w','working'),done('a',20),done('b',30)]};
  const d=deriveFleet(f,NOW).groups.find(g=>g.state==='done')!;
