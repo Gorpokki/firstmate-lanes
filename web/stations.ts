@@ -2,7 +2,7 @@ import {shownText} from './display-text';
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
 export type Lane={id:string;name:string;title?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;historyLines?:number;asks:Ask[]};
-export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;autonomyShare:number;changedLanes:string[]};
+export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[]};
 export const states=['needs you','waiting','working','done','holding'];
 export type Station='ask'|'list'|'fleet'|'lane';
 export const stateColors:Record<string,string>={'needs you':'#E5484D',waiting:'#F5C842',working:'#6FA3FF',done:'#3DBE5A',holding:'#8C8C8C'};
@@ -80,6 +80,11 @@ function needPart(lanes:number,asks:number):SummaryPart {
 }
 // The Shipping now ships, in the carousel's order.
 export const shippingLanes=(fleet:Fleet)=>fleet.stationLanes.filter(lane=>lane.shipping);
+// What the board hides for age, by kind, a zero part left out; fleet.go words the same sentence.
+export function hiddenWords(asks=0,decisions=0){
+ const parts=[asks&&plural(asks,'ask'),decisions&&plural(decisions,'status-line decision')].filter(Boolean);
+ return parts.length?`${parts.join(' and ')} older than 7 days hidden`:'';
+}
 export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const count=(state:string)=>fleet.stationLanes.filter(l=>l.state===state).length,needing=fleet.stationLanes.filter(l=>l.state==='needs you');
  const groups:[string,string][]=[['waiting',' waiting, not on you'],['holding',' holding']];
@@ -92,7 +97,8 @@ export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const changed=fleet.changedLanes?.length||0,since:SummaryPart[]=[];
  if(changed)since.push({k:'changed',go:'changed',t:[[`${plural(changed,'lane')} changed since your last look`,'']]});
  since.push({k:'auto',t:[[`${Math.round(fleet.autonomyShare*100)}% ran without you`,'']]});
- if(fleet.hiddenAsks)since.push({k:'old',t:[[`${plural(fleet.hiddenAsks,'ask')} older than 7 days hidden`,'']]});
+ const old=hiddenWords(fleet.hiddenAsks,fleet.hiddenDecisions);
+ if(old)since.push({k:'old',t:[[old,'']]});
  return [row,since];
 }
 // Find lane: every word typed is a part of the name; the holding lanes are in reach too.

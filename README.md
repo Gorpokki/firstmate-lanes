@@ -380,7 +380,7 @@ Five station states:
 | holding | Parked, silent working, failed, or otherwise inactive |
 | done | Completed without a recent open ask |
 
-Asks exactly seven days old remain visible; older asks are hidden and counted unless their task remains on a current captain hold. Accepted answers remain suppressed.
+Asks exactly seven days old remain visible; older asks are hidden and counted unless their task remains on a current captain hold. Older status-line decisions are hidden and counted too. The header counts the two apart, for example **3 asks and 114 status-line decisions older than 7 days hidden**, and leaves out a zero part. Fleet JSON carries them as `hiddenAsks` and `hiddenDecisions`. Accepted answers remain suppressed.
 Working becomes holding at exactly two hours.
 Autonomy share counts lanes without recorded human involvement, including structured asks and history.
 The board also shows freshness and lane-state changes since the explicit last look.
