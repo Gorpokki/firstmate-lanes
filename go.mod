@@ -1,6 +1,6 @@
 module fmlanes
 
-go 1.24.2
+go 1.27.5
 
 require (
 	github.com/charmbracelet/bubbletea v1.3.10

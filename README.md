@@ -7,7 +7,7 @@ List, Fleet and Lane show the board summary. Ask hides the summary, and hides th
 
 ## Build and run
 
-Requires Go 1.24 or later. Bun is needed to rebuild the web bundle or convert models.
+Requires Go 1.27.5 or later. Bun is needed to rebuild the web bundle or convert models.
 The checked-in `web/app.js` is embedded in the executable; the board does not load remote fonts or scripts.
 Its two faces, Antonio and Barlow Semi Condensed (SIL Open Font License), are in `web/fonts/` and are embedded as well.
 
