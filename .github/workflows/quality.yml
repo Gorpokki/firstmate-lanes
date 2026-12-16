@@ -36,8 +36,10 @@ jobs:
         # Go 1.27 standard library in source mode. Exits nonzero on any finding.
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          go build -o "$RUNNER_TEMP/fmlanes" .
-          "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/fmlanes"
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
+            CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o "$RUNNER_TEMP/fmlanes" .
+            "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/fmlanes"
+          done
       - name: Function complexity
         env:
           QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

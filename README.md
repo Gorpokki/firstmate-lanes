@@ -285,6 +285,11 @@ test -z "$(gofmt -l .)"
 go vet ./...
 go build .
 go test ./...
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64; do
+  CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" go build -trimpath -o "${TMPDIR:-/tmp}/fmlanes" .
+  "$(go env GOPATH)/bin/govulncheck" -mode=binary "${TMPDIR:-/tmp}/fmlanes"
+done
 python3 -m venv "${TMPDIR:-/tmp}/lizard"
 LIZARD_PY="${TMPDIR:-/tmp}/lizard/bin/python"
 "$LIZARD_PY" -m pip install --disable-pip-version-check 'lizard==1.24.1'
@@ -328,7 +333,7 @@ Every UI change starts with a Mobbin study. Before you change a station, search 
 1. Set `VERSION` to the new `X.Y.Z` and add `release-notes/vX.Y.Z.md`.
 2. Commit, then push the tag `vX.Y.Z` on that commit.
 
-The Release workflow runs on every `v*` tag. It checks that the tag matches `VERSION` and that the release notes exist, reruns `go vet`, `go test`, the web tests and the check that `web/app.js` matches a fresh build, then builds four archives, `darwin` and `linux` on `amd64` and `arm64`, with `SHA256SUMS`, and publishes them as a GitHub release.
+The Release workflow runs on every `v*` tag. It checks that the tag matches `VERSION` and that the release notes exist, reruns `go vet`, `go test`, the web tests and the check that `web/app.js` matches a fresh build, then builds four archives, `darwin` and `linux` on `amd64` and `arm64`, runs govulncheck on each binary before it is packaged, writes `SHA256SUMS`, and publishes them as a GitHub release.
 
 ## Web bundle
 
