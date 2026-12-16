@@ -9,8 +9,8 @@ import (
 var machineToken = regexp.MustCompile(`(^|\s)[a-z0-9_-]+=\S+`)
 
 // displayText is the text a surface shows for a status line: bare machine tokens
-// (mode=direct-PR, corr=..., a pr= link) are dropped, backtick spans and prose with " = " stay.
-// A line that is only tokens falls back to the raw line. The stored text is not changed.
+// (mode=direct-PR, corr=..., pr=...) are dropped, backtick spans and prose with " = " stay.
+// A line that is only tokens shows "no message"; an empty line stays empty. The stored text is not changed.
 // web/display-text.tsx holds the same rule for the web surfaces.
 func displayText(s string) string {
 	parts := strings.Split(s, "`")
@@ -20,8 +20,9 @@ func displayText(s string) string {
 	for i := 0; i < len(parts); i += 2 {
 		parts[i] = machineToken.ReplaceAllString(parts[i], "$1")
 	}
-	if out := strings.Join(strings.Fields(strings.Join(parts, "`")), " "); out != "" {
-		return out
+	out := strings.Join(strings.Fields(strings.Join(parts, "`")), " ")
+	if out == "" && strings.TrimSpace(s) != "" {
+		return "no message"
 	}
-	return s
+	return out
 }

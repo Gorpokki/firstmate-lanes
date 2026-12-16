@@ -1,16 +1,15 @@
 import React from "react";
-// The text a surface shows for a status line: bare name=value machine tokens are dropped, a pr=<url> token becomes
-// `pr` (a link where the surface can show one), backtick spans and prose with " = " stay. A line that is only tokens
-// falls back to the raw line. The stored text is unchanged. display_text.go holds the same rule for the terminal.
-const TOKEN=/(^|\s)([a-z0-9_-]+)=(\S+)/g;
-export function displayText(raw:string):{text:string;pr?:string} {
+// The text a surface shows for a status line: bare name=value machine tokens are dropped (a pr=<url> token too),
+// backtick spans and prose with " = " stay. A line that is only tokens shows "no message"; an empty line stays empty.
+// The stored text is unchanged. display_text.go holds the same rule for the terminal.
+const TOKEN=/(^|\s)[a-z0-9_-]+=\S+/g;
+const NO_MESSAGE='no message';
+export function shownText(raw:string):string {
  const parts=raw.split('`');
- let pr:string|undefined;
- const strip=(s:string)=>s.replace(TOKEN,(_m,lead:string,name:string,value:string)=>{if(name==='pr'&&!pr&&/^https?:\/\//.test(value))pr=value;return lead;});
+ const strip=(s:string)=>s.replace(TOKEN,'$1');
  const stripped=parts.length%2===1?parts.map((p,i)=>i%2?p:strip(p)).join('`'):strip(raw); // unbalanced backticks: no code spans
  const text=stripped.split(/\s+/).filter(Boolean).join(' ');
- return text?{text,pr}:{text:raw};
+ return text||(raw.trim()?NO_MESSAGE:'');
 }
-export const shownText=(raw:string)=>displayText(raw).text;
-/** A lane's last word: the cleaned text, then a plain link when the line carried a pr= link. */
-export const LastWord=({text,className}:{text:string;className?:string})=>{const {text:shown,pr}=displayText(text);return <p className={className}>{shown}{pr&&<> <a href={pr} target="_blank" rel="noreferrer">pull request</a></>}</p>;};
+/** A lane's last word: the cleaned text, muted when the line held only tokens. */
+export const LastWord=({text,className}:{text:string;className?:string})=>{const shown=shownText(text);return <p className={className} style={shown===NO_MESSAGE?{color:'var(--dim)'}:undefined}>{shown}</p>;};
