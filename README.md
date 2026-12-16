@@ -9,7 +9,7 @@ List, Fleet and Lane show the board summary. Ask hides the summary, and hides th
 
 Each release on the GitHub releases page has four archives and one checksum file:
 
-- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds one file, `fmlanes`.
+- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds `fmlanes` and `scripts/board-ready.py`.
 - `SHA256SUMS`, which lists the SHA-256 hash of every archive.
 
 Set the placeholders to match your release and machine:
@@ -40,7 +40,7 @@ BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
 
    Do not continue if a line prints `FAILED`. Download the archive again.
 
-3. Extract the archive. It creates `fmlanes` in the current directory:
+3. Extract the archive. It creates `fmlanes` and `scripts/board-ready.py` in the current directory:
 
    ```sh
    tar -xzf "firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -96,7 +96,9 @@ After a service manager starts `--serve`, wait for it before any other check:
 python3 scripts/board-ready.py --origin http://127.0.0.1:7777 --app-sha256 "$(shasum -a 256 web/app.js | cut -d' ' -f1)"
 ```
 
-It reads `/` and then `/app.js` on a loopback origin only. It retries only a refused, reset or timed-out connection until the deadline (`--deadline`, 3 seconds by default). Any other transport failure, any HTTP status other than 200, a root page without the app mount, or a bundle with another SHA-256 fails at once. It prints one JSON line with the last probe, its HTTP status, its error category and whether the deadline ran out, and exits 0 only when both probes pass. A transport failure also names the exception class and its errno; a stale bundle also gives the observed SHA-256. It never prints response bodies, headers, URLs or exception messages.
+Each release archive holds `fmlanes` and this script at `scripts/board-ready.py`. An archive has no `web/app.js` to hash, so leave out `--app-sha256` there: the probe then skips only the bundle-hash compare and still needs `/app.js` to answer 200.
+
+It reads `/` and then `/app.js` on a loopback origin only. It retries only a refused, reset or timed-out connection until the deadline (`--deadline`, 3 seconds by default). Any other transport failure, any HTTP status other than 200, a root page without the app mount, or, when `--app-sha256` is given, a bundle with another SHA-256 fails at once. It prints one JSON line with the last probe, its HTTP status, its error category and whether the deadline ran out, and exits 0 only when both probes pass. A transport failure also names the exception class and its errno; a stale bundle also gives the observed SHA-256. It never prints response bodies, headers, URLs or exception messages.
 Beads is opt-in: set `FM_LANES_BEADS_COMMAND` to a read-only ledger command such as `bd`. The board splits it on spaces, runs it without a shell and appends `list --json --brief --limit 0`. It runs in the board's own working directory, so the command must find its own ledger, for example through `BEADS_DIR`. The output must be a JSON list of items, each with `status` and `labels`. A non-zero exit, a 10-second timeout, or output that is not such a list shows as `beadsError` in the fleet, and the fleet's own evidence still ships. The board runs the command at most once every five seconds however many tabs or terminals poll it. Unset, the board reads no ledger.
 The terminal refreshes every second (`--every`).
 The web reads the fleet immediately when opened or brought back into view, then every minute while visible.
