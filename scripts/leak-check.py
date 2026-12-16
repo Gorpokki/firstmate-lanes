@@ -111,12 +111,28 @@ def report(text, denylist, name=None):
 
 
 NOREPLY_EMAIL = re.compile(r"\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com")
+# Reason: GitHub's public web-flow committer, which signs commits GitHub creates (Dependabot, web edits);
+# accepted only as a committer email, never as an author.
+WEB_FLOW_EMAIL = "noreply" + "@" + "github.com"
+# Reason: Dependabot's fixed public sign-off trailer; skipped only as an exact line in a message's final trailer block.
+DEPENDABOT_SIGNOFF = "Signed-off-by: dependabot[bot] <" + "support" + "@" + "github.com>"
 
 
-def identity_leaks(value, owner, denylist):
-    if value == owner or NOREPLY_EMAIL.fullmatch(value):
+TRAILER = re.compile(r"[A-Za-z0-9-]+: \S.*")
+
+
+def identity_leaks(value, owner, denylist, committer_email=False):
+    if value == owner or NOREPLY_EMAIL.fullmatch(value) or (committer_email and value == WEB_FLOW_EMAIL):
         return 0
     return report(value, denylist)
+
+
+def message_candidate(message):
+    head, separator, block = message.rstrip("\n").rpartition("\n\n")
+    lines = block.split("\n")
+    if not separator or not all(TRAILER.fullmatch(line) for line in lines):
+        return message
+    return head + separator + "\n".join(line for line in lines if line != DEPENDABOT_SIGNOFF)
 
 
 def git(*args, cwd=None):
@@ -135,6 +151,13 @@ def self_test():
             (("Synthetic", "1+synthetic@" + "fake-users.noreply.github.com"), None, None, 1),
             (("Synthetic", noreply), ("Synthetic", "person@" + "example.invalid"), None, 1),
             (("Synthetic-Private-Token", noreply), None, None, 1),
+            (("Synthetic", noreply), ("GitHub", WEB_FLOW_EMAIL), None, 0),
+            (("Synthetic", noreply), ("GitHub", "other" + "@" + "github.com"), None, 1),
+            (("Synthetic", noreply), ("GitHub", "x" + WEB_FLOW_EMAIL), None, 1),
+            (("Synthetic", noreply), ("GitHub", WEB_FLOW_EMAIL + ".evil"), None, 1),
+            (("Synthetic", WEB_FLOW_EMAIL.upper()), None, None, 1),
+            (("Synthetic", WEB_FLOW_EMAIL), ("Synthetic", noreply), None, 1),
+            (("GitHub", WEB_FLOW_EMAIL), ("GitHub", WEB_FLOW_EMAIL), None, 1),
         ):
             start = git("rev-parse", "HEAD", cwd=directory).strip()
             commit(identity=identity, committer=committer)
@@ -145,6 +168,53 @@ def self_test():
                 assert "leak detected (content redacted)" in result.stderr
             else:
                 assert not result.stdout and not result.stderr
+
+    def signoff_checks():
+        address = DEPENDABOT_SIGNOFF.split("<")[1].rstrip(">")
+        for message, expected in (
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF, 0),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\n" + DEPENDABOT_SIGNOFF, 0),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF.replace("dependabot[bot]", "someone"), 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF.replace("support", "other"), 1),
+            ("Bump synthetic\n\nx " + DEPENDABOT_SIGNOFF, 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + " x", 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\nperson@" + "example.invalid", 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\nsynthetic-private-token", 1),
+            ("Bump synthetic\n\n" + address, 1),
+            ("Bump synthetic\n\nReviewed-by: Synthetic\n" + DEPENDABOT_SIGNOFF, 0),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\n\nMore synthetic text", 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\n\nReviewed-by: Synthetic", 1),
+            ("Bump synthetic\n\nsynthetic prose\n" + DEPENDABOT_SIGNOFF, 1),
+            (DEPENDABOT_SIGNOFF + "\n\nBump synthetic", 1),
+        ):
+            start = git("rev-parse", "HEAD", cwd=directory).strip()
+            commit(message)
+            result = run(base=start)
+            assert result.returncode == expected, message
+            assert address not in result.stdout + result.stderr
+            if expected:
+                assert "leak detected (content redacted)" in result.stderr
+            else:
+                assert not result.stdout and not result.stderr
+        for content in (DEPENDABOT_SIGNOFF, WEB_FLOW_EMAIL):
+            sample.write_text(content)
+            commit()
+            result = run()
+            assert result.returncode == 1
+            assert content not in result.stdout + result.stderr
+        sample.write_text("safe synthetic content")
+        commit()
+        for text, event in (
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": DEPENDABOT_SIGNOFF, "body": ""}}),
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": "safe", "body": DEPENDABOT_SIGNOFF}}),
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": "safe", "body": "Bump synthetic\n\n" + DEPENDABOT_SIGNOFF}}),
+            (WEB_FLOW_EMAIL, {"pull_request": {"title": WEB_FLOW_EMAIL, "body": ""}}),
+            (WEB_FLOW_EMAIL, {"pull_request": {"title": "safe", "body": "Bump synthetic\n\n" + WEB_FLOW_EMAIL}}),
+        ):
+            result = run(event=event)
+            assert result.returncode == 1
+            assert text not in result.stdout + result.stderr
+        Path(directory, "event.json").unlink()
 
     def tree_and_history_checks():
         sample.write_text(noreply)
@@ -441,11 +511,27 @@ def self_test():
         result = run()
         assert result.returncode == 0 and not result.stdout and not result.stderr
         identity_checks()
+        signoff_checks()
         tree_and_history_checks()
         fixture_checks()
         email_exception_checks()
         ip_exception_checks()
         event_text_checks()
+
+
+def scan_history(base, head, owner, denylist, seen):
+    failed = 0
+    for commit in git("rev-list", f"{base}..{head}").split():
+        failed |= scan_tree(commit, denylist, seen)
+    messages = git("log", "--format=%B%x00", f"{base}..{head}").split("\0")
+    failed |= report("\n".join(message_candidate(message) for message in messages), denylist)
+    identities = set()
+    for line in git("log", "--format=%an%x00%ae%x00%cn%x00%ce", f"{base}..{head}").splitlines():
+        author_name, author_email, committer_name, committer_email = line.split("\0")
+        identities.update(((author_name, False), (author_email, False), (committer_name, False), (committer_email, True)))
+    for identity, committer_email in identities:
+        failed |= identity_leaks(identity, owner, denylist, committer_email)
+    return failed
 
 
 def main():
@@ -468,11 +554,7 @@ def main():
     seen = set()
     failed = scan_tree(args.tree, denylist, seen) if args.tree else scan_worktree(denylist)
     if args.base:
-        for commit in git("rev-list", f"{args.base}..{args.head}").split():
-            failed |= scan_tree(commit, denylist, seen)
-        failed |= report(git("log", "--format=%B", f"{args.base}..{args.head}"), denylist)
-        for identity in set(git("log", "--format=%an%n%ae%n%cn%n%ce", f"{args.base}..{args.head}").splitlines()):
-            failed |= identity_leaks(identity, args.owner_login, denylist)
+        failed |= scan_history(args.base, args.head, args.owner_login, denylist, seen)
     if args.event_file:
         event = json.loads(Path(args.event_file).read_text())
         payloads = [event[key] for key in ("issue", "pull_request") if isinstance(event.get(key), dict)]
