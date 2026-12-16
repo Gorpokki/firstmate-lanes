@@ -124,7 +124,7 @@ export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,dis
   {yard&&<Yardbar shares={board.shares} showing={showing} total={board.rows.length} onClick={state=>setShown(old=>clickShown(old,state,present))}/>}
   <div className="fleet">
    <div className="left">
-    {yard?<Shipyard ref={camera} lanes={yardLanes(board,showing,older)} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
+    {yard?<Shipyard ref={camera} lanes={yardLanes(board,showing,older).map(l=>({...l,name:laneLabel(labels,l)}))} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
      :board.groups.map(group=><React.Fragment key={group.state}><div className="grp"><span className="lab">{group.label} · {group.lanes.length}</span></div><div className="tiles">{group.lanes.map(tile)}</div>
       {group.old.length>0&&<><OlderRow open={older} flip={()=>setOlder(on=>!on)} count={group.old.length}/>{older&&<div className="tiles held">{group.old.map(tile)}</div>}</>}</React.Fragment>)}
     {yard&&showing.includes('done')&&board.old.length>0&&<OlderRow open={older} flip={()=>setOlder(on=>!on)} count={board.old.length}/>}
