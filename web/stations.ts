@@ -24,7 +24,12 @@ export function listTimeWords({lane,ask,age}:ListRow) {
  const words=ageWords(age);
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
-export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?shownText(lane.now):`Blocked: ${shownText(lane.now)||'the crew cannot clear it'}`;
+export const listPreview=({lane,ask}:ListRow)=>{
+ if(ask)return ask.question||ask.topic||ask.key;
+ if(returnedOnly(lane))return plural(lane.invalidAsks??0,'open status-line decision');
+ const t=shownText(lane.now);
+ return /^blocked\b/i.test(t)?t:`Blocked: ${t||'the crew cannot clear it'}`;
+};
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){
