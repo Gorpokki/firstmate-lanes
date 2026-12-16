@@ -111,20 +111,28 @@ def report(text, denylist, name=None):
 
 
 NOREPLY_EMAIL = re.compile(r"\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com")
-# Reason: GitHub's public web-flow committer, which signs commits GitHub creates (Dependabot, web edits).
+# Reason: GitHub's public web-flow committer, which signs commits GitHub creates (Dependabot, web edits);
+# accepted only as a committer email, never as an author.
 WEB_FLOW_EMAIL = "noreply" + "@" + "github.com"
-# Reason: Dependabot's fixed public sign-off trailer; only a message line exactly equal to it is skipped.
+# Reason: Dependabot's fixed public sign-off trailer; skipped only as an exact line in a message's final trailer block.
 DEPENDABOT_SIGNOFF = "Signed-off-by: dependabot[bot] <" + "support" + "@" + "github.com>"
 
 
-def identity_leaks(value, owner, denylist):
-    if value in (owner, WEB_FLOW_EMAIL) or NOREPLY_EMAIL.fullmatch(value):
+TRAILER = re.compile(r"[A-Za-z0-9-]+: \S.*")
+
+
+def identity_leaks(value, owner, denylist, committer_email=False):
+    if value == owner or NOREPLY_EMAIL.fullmatch(value) or (committer_email and value == WEB_FLOW_EMAIL):
         return 0
     return report(value, denylist)
 
 
-def message_candidate(text):
-    return "\n".join(line for line in text.split("\n") if line != DEPENDABOT_SIGNOFF)
+def message_candidate(message):
+    head, separator, block = message.rstrip("\n").rpartition("\n\n")
+    lines = block.split("\n")
+    if not separator or not all(TRAILER.fullmatch(line) for line in lines):
+        return message
+    return head + separator + "\n".join(line for line in lines if line != DEPENDABOT_SIGNOFF)
 
 
 def git(*args, cwd=None):
@@ -148,6 +156,8 @@ def self_test():
             (("Synthetic", noreply), ("GitHub", "x" + WEB_FLOW_EMAIL), None, 1),
             (("Synthetic", noreply), ("GitHub", WEB_FLOW_EMAIL + ".evil"), None, 1),
             (("Synthetic", WEB_FLOW_EMAIL.upper()), None, None, 1),
+            (("Synthetic", WEB_FLOW_EMAIL), ("Synthetic", noreply), None, 1),
+            (("GitHub", WEB_FLOW_EMAIL), ("GitHub", WEB_FLOW_EMAIL), None, 1),
         ):
             start = git("rev-parse", "HEAD", cwd=directory).strip()
             commit(identity=identity, committer=committer)
@@ -171,6 +181,11 @@ def self_test():
             ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\nperson@" + "example.invalid", 1),
             ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\nsynthetic-private-token", 1),
             ("Bump synthetic\n\n" + address, 1),
+            ("Bump synthetic\n\nReviewed-by: Synthetic\n" + DEPENDABOT_SIGNOFF, 0),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\n\nMore synthetic text", 1),
+            ("Bump synthetic\n\n" + DEPENDABOT_SIGNOFF + "\n\nReviewed-by: Synthetic", 1),
+            ("Bump synthetic\n\nsynthetic prose\n" + DEPENDABOT_SIGNOFF, 1),
+            (DEPENDABOT_SIGNOFF + "\n\nBump synthetic", 1),
         ):
             start = git("rev-parse", "HEAD", cwd=directory).strip()
             commit(message)
@@ -520,9 +535,14 @@ def main():
     if args.base:
         for commit in git("rev-list", f"{args.base}..{args.head}").split():
             failed |= scan_tree(commit, denylist, seen)
-        failed |= report(message_candidate(git("log", "--format=%B", f"{args.base}..{args.head}")), denylist)
-        for identity in set(git("log", "--format=%an%n%ae%n%cn%n%ce", f"{args.base}..{args.head}").splitlines()):
-            failed |= identity_leaks(identity, args.owner_login, denylist)
+        messages = git("log", "--format=%B%x00", f"{args.base}..{args.head}").split("\0")
+        failed |= report("\n".join(message_candidate(message) for message in messages), denylist)
+        identities = set()
+        for line in git("log", "--format=%an%x00%ae%x00%cn%x00%ce", f"{args.base}..{args.head}").splitlines():
+            author_name, author_email, committer_name, committer_email = line.split("\0")
+            identities.update(((author_name, False), (author_email, False), (committer_name, False), (committer_email, True)))
+        for identity, committer_email in identities:
+            failed |= identity_leaks(identity, args.owner_login, denylist, committer_email)
     if args.event_file:
         event = json.loads(Path(args.event_file).read_text())
         payloads = [event[key] for key in ("issue", "pull_request") if isinstance(event.get(key), dict)]
