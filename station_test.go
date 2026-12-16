@@ -394,7 +394,10 @@ func TestExpiredAsksRemainVisibleOnlyForCurrentCaptainHolds(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			home := t.TempDir()
+			home, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, dir := range []string{"state", "data"} {
 				if err := os.Mkdir(filepath.Join(home, dir), 0700); err != nil {
 					t.Fatal(err)
