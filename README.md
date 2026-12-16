@@ -73,6 +73,136 @@ xattr -d com.apple.quarantine /usr/local/bin/fmlanes
 If `xattr` reports `No such xattr`, the flag is not set and no change is needed.
 A `curl` download, as in step 1, does not set the flag.
 
+## Run as a service
+
+A service manager can keep the board running with `fmlanes --serve`.
+The examples below use placeholders. Replace the label, the binary path, the fleet home and the address with your own values.
+Keep the address on loopback, or on a private-network address you intend to expose; see [Build and run](#build-and-run).
+
+### macOS: launchd user agent
+
+Save this file as `~/Library/LaunchAgents/io.example.fmlanes.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTD/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.example.fmlanes</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/fmlanes</string>
+    <string>--home</string>
+    <string>/path/to/fleet-home</string>
+    <string>--serve</string>
+    <string>127.0.0.1:7777</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+</dict>
+</plist>
+```
+
+Start it:
+
+```sh
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/io.example.fmlanes.plist
+```
+
+Stop it:
+
+```sh
+launchctl bootout "gui/$(id -u)/io.example.fmlanes"
+```
+
+### Linux: systemd user unit
+
+Save this file as `~/.config/systemd/user/fmlanes.service`:
+
+```ini
+[Unit]
+Description=firstmate-lanes board
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/fmlanes --home /path/to/fleet-home --serve 127.0.0.1:7777
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+Start it, and start it again after each login:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now fmlanes.service
+```
+
+To keep it running when no session is open, run `loginctl enable-linger "$USER"` once.
+Check it with `systemctl --user status fmlanes.service`.
+
+## Upgrade
+
+1. Set `VERSION` to the new release. Download and verify the new archive as in [Install from a release](#install-from-a-release), steps 1 to 3. Extract it into a new empty directory.
+2. Stop the service:
+   - macOS: `launchctl bootout "gui/$(id -u)/io.example.fmlanes"`
+   - Linux: `systemctl --user stop fmlanes.service`
+3. Replace the binary:
+
+   ```sh
+   sudo mv fmlanes /usr/local/bin/
+   ```
+
+4. Start the service:
+   - macOS: `launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/io.example.fmlanes.plist`
+   - Linux: `systemctl --user start fmlanes.service`
+5. Check the version. It must print the new `VERSION`:
+
+   ```sh
+   fmlanes --version
+   ```
+
+If macOS blocks the new binary, see the macOS note in [Install from a release](#install-from-a-release).
+
+## Uninstall
+
+1. Stop the service and remove its service file:
+   - macOS:
+
+     ```sh
+     launchctl bootout "gui/$(id -u)/io.example.fmlanes"
+     rm ~/Library/LaunchAgents/io.example.fmlanes.plist
+     ```
+
+   - Linux:
+
+     ```sh
+     systemctl --user disable --now fmlanes.service
+     rm ~/.config/systemd/user/fmlanes.service
+     systemctl --user daemon-reload
+     ```
+
+2. Remove the binary:
+
+   ```sh
+   sudo rm /usr/local/bin/fmlanes
+   ```
+
+3. Delete the board's own state directory. It is `$XDG_STATE_HOME/fmlanes`, or `~/.local/state/fmlanes` when `XDG_STATE_HOME` is unset. It holds the models, lanes, drop-ins and configuration that the app created, and the answer receipts. Check the path before you delete it:
+
+   ```sh
+   ls "${XDG_STATE_HOME:-$HOME/.local/state}/fmlanes"
+   rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/fmlanes"
+   ```
+
+   A drop-in root or configuration file that you set outside this directory, with `--drop-in` or `FM_LANES_CONFIG`, is not removed.
+
+The reader never writes into fleet homes, so there is nothing to clean up there.
+
 ## Build and run
 
 Requires Go 1.27.5 or later. Bun is needed to rebuild the web bundle or convert models.
