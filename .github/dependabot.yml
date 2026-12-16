@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Go toolchain and module dependencies (go.mod at the repository root).
+  # Go module dependencies only (require lines in go.mod at the repository root).
   - package-ecosystem: gomod
     directory: /
     schedule:
@@ -24,7 +24,7 @@ updates:
           - minor
           - patch
 
-  # Web UI dependencies (web/bun.lock, text lockfile supported by Dependabot).
+  # Web UI npm packages only (web/package.json and web/bun.lock).
   - package-ecosystem: bun
     directory: /web
     schedule:
