@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {ageDays,changedBoxLines,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
 import {createElement} from 'react';
@@ -191,4 +191,13 @@ test('the List labels each column over its own values, groups by second mate and
  expect(sections(off)).toEqual(['design']);
  expect(off).toContain('aria-pressed="false"');
  expect(off).toContain('Showing 1 of 2 lanes');
+});
+
+test('changed box: no last look, saved unchanged, saved changed',()=>{
+ const f={...fleet,changedLanes:[] as string[]};
+ const fmt=(iso:string)=>`at ${iso}`;
+ expect(changedBoxLines(f,fmt)).toEqual({look:'No last look saved yet'});
+ const saved={...f,lastLookAt:'2026-01-10T11:00:00Z'};
+ expect(changedBoxLines(saved,fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:'No lane changed since your last look.'});
+ expect(changedBoxLines({...saved,changedLanes:['work']},fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:undefined});
 });

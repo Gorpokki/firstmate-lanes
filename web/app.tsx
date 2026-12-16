@@ -7,6 +7,7 @@ import {
 	findLanes,
 	fleetOrder,
 	freshness,
+	changedBoxLines,
 	hiddenTicked,
 	isOld,
 	keepNeedingTicks,
@@ -397,19 +398,19 @@ function ChangedBox({
 	const lanes = fleetOrder(fleet).filter((l) =>
 		fleet.changedLanes.includes(l.id),
 	);
+	const look = changedBoxLines(fleet);
 	return (
 		<div className="pop names" role="dialog" aria-label="Changed lanes">
 			<span className="lab">Changed since your last look · esc closes</span>
-			{lanes.length ? (
-				lanes.map((lane) => (
-					<p key={lane.id}>
-						<i style={{ color: stateColors[lane.state] }}>● </i>
-						<b>{lane.name}</b> · now {lane.state}
-					</p>
-				))
-			) : (
-				<p>No lane changed since your last look.</p>
-			)}
+			{lanes.length
+				? lanes.map((lane) => (
+						<p key={lane.id}>
+							<i style={{ color: stateColors[lane.state] }}>● </i>
+							<b>{lane.name}</b> · now {lane.state}
+						</p>
+					))
+				: look.none && <p>{look.none}</p>}
+			<p>{look.look}</p>
 			<button className="link" onClick={saveLook}>
 				save this as your last look
 			</button>
