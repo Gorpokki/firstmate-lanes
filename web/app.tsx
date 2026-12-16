@@ -371,7 +371,7 @@ function FindBox(p: {
 			/>
 			{rows.map((lane, i) => (
 				<button
-					key={`${lane.id}|${lane.secondMate}`}
+					key={lane.id}
 					className={`hit${i === index ? " sel" : ""}`}
 					onClick={() => p.openLane(lane.id)}
 				>

@@ -211,12 +211,11 @@ test('changed box: no last look, saved unchanged, saved changed',()=>{
  expect(changedBoxLines({...saved,changedLanes:['work']},fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:undefined});
 });
 
-test('same shown name: add the lane id, and the second mate when ids repeat too; a unique name stays',()=>{
- const named=(id:string,name:string,mate:string)=>({...lane(id,'working',mate,''),name});
+test('same shown name: add the lane id; a second mate\'s own lane adds its tag; a unique name stays',()=>{
+ const named=(id:string,name:string,mate:string,kind?:string)=>({...lane(id,'working',mate,''),name,kind});
  const label=(lanes:Lane[])=>{const m=laneLabels(lanes);return lanes.map(l=>laneLabel(m,l));};
- expect(label([named('a1','Alpha','m1'),named('b2','Beta','m1')])).toEqual(['Alpha','Beta']);
- expect(label([named('a1','Alpha','m1'),named('a2','Alpha','m1'),named('b2','Beta','m1')])).toEqual(['Alpha · a1','Alpha · a2','Beta']);
- expect(label([named('a1','Alpha','m1'),named('a1','Alpha','m2')])).toEqual(['Alpha · a1 · m1','Alpha · a1 · m2']);
- // a second mate's own lane and a lane inside it share one id
- expect(label([named('m1','m1',''),named('m1','m1','m1')])).toEqual(['m1 · m1 · no second mate','m1 · m1 · m1']);
+ expect(label([named('m1/a','Alpha','m1'),named('m1/b','Beta','m1')])).toEqual(['Alpha','Beta']);
+ expect(label([named('m1/a','Alpha','m1'),named('m1/b','Alpha','m1'),named('m1/c','Alpha','m1'),named('m1/d','Beta','m1')])).toEqual(['Alpha · m1/a','Alpha · m1/b','Alpha · m1/c','Beta']);
+ expect(label([named('m1','Alpha','','secondmate'),named('m1/m1','Alpha','m1')])).toEqual(['Alpha · m1 · second mate','Alpha · m1/m1']);
+ expect(label([named('m1','Alpha','','secondmate')])).toEqual(['Alpha · second mate']);
 });

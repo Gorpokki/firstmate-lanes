@@ -105,7 +105,7 @@ export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,dis
  const board=useMemo(()=>shipping?null:deriveFleet(fleet),[shipping,fleet]);
  const present=board?.shares.map(share=>share.state)??[],showing=shownStates(shown,present);
  const labels=useMemo(()=>laneLabels(fleet.stationLanes),[fleet]),tileProps={selected,motion,flash,onSelect,onOpen};
- const tile=(lane:Lane)=><Tile key={`${lane.id}|${lane.secondMate}`} lane={lane} label={laneLabel(labels,lane)} {...tileProps}/>;
+ const tile=(lane:Lane)=><Tile key={lane.id} lane={lane} label={laneLabel(labels,lane)} {...tileProps}/>;
  useEffect(()=>{
   const keys:Record<string,()=>void>={b:()=>setDisplay(display==='grid'?'yard':'grid'),r:()=>setDisplay('shipping')};
   if(yard)keys.t=()=>setTop(on=>!on);
