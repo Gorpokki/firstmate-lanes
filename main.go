@@ -539,7 +539,7 @@ func (m model) laneView(w, h int) []string {
 	if l.Title != "" {
 		rows = append(rows, dim.Render(oneLine(l.Title)))
 	}
-	if l.ShipState == "paused" {
+	if l.ShipState == "paused" || l.ShipState == "stale" {
 		rows = append(rows, pill(l.ShipState, shipStateColor[l.ShipState])+dim.Render(" not shipping"))
 	}
 	rows = append(rows, shipLines(l, m.tick, max(1, w-4), max(2, h/3))...)
@@ -596,7 +596,7 @@ func (m model) askView(w, h int) []string {
 }
 
 // The ship state pill: a word in its colour, so the colour never carries the state alone.
-var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue}
+var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue, "stale": cGray}
 
 func stateColor(s string) string {
 	switch s {

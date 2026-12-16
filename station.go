@@ -18,7 +18,7 @@ type StationLane struct {
 	State         string          `json:"state"`
 	SourceState   string          `json:"sourceState"`
 	Shipping      bool            `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
-	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready or unknown
+	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready, stale or unknown
 	Bead          string          `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
 	Now           string          `json:"now"`
 	UpdatedAt     time.Time       `json:"updatedAt"`

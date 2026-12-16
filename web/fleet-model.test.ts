@@ -65,7 +65,7 @@ test('shipping follows the reading and selects by the full lane ID',()=>{
 
 test('a ship state pill names the state in words and shows nothing for unknown evidence',()=>{
  const ship=(shipState:string)=>({...lane('s','working'),shipState,bead:'sample-1'});
- expect(['working','paused','blocked','pr ready'].map(state=>shipPill(ship(state))?.label)).toEqual(['working','paused','blocked','pr ready']);
+ expect(['working','paused','blocked','pr ready','stale'].map(state=>shipPill(ship(state))?.label)).toEqual(['working','paused','blocked','pr ready','stale']);
  expect(shipPill(ship('unknown'))).toBeNull();
  expect(shipPill(lane('s','working'))).toBeNull();
 });
