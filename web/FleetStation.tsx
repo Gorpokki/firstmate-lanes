@@ -36,12 +36,12 @@ const Yardbar=({shares,showing,total,onClick}:{shares:Share[];showing:string[];t
  {shares.map(({state,label,count})=><button key={state} type="button" className={showing.includes(state)?'on':''} aria-pressed={showing.includes(state)} style={{flexGrow:count,'--c':stateColors[state]} as React.CSSProperties} onClick={()=>onClick(state)} title={`${count} of ${total} lanes: ${label}. Click: ${showing.includes(state)?'hide':'show'} their ships`}><b>{count}</b> {label}</button>)}
  <span>{YARD_HELP}</span>
 </div>;
-// The holding row, collapsed at first (h): its count, parked and gone quiet, and a dot for each holding lane.
 // The older done lanes' row, folded at first, the same shape as the holding row: a click opens it.
 const OlderRow=({open,flip,count}:{open:boolean;flip:()=>void;count:number})=><div className="hold older">
  <button type="button" className="link" aria-expanded={open} onClick={flip}>{count} older done {count===1?'lane':'lanes'} {open?'▾':'▸'}</button>
  <span>done more than {OLD_DONE_DAYS} days ago</span>
 </div>;
+// The holding row, collapsed at first (h): its count, parked and gone quiet, and a dot for each holding lane.
 const HoldRow=({open,flip,held,parked,quiet}:{open:boolean;flip:()=>void;held:Lane[];parked:number;quiet:number})=><div className="hold">
  <button type="button" className="link" aria-expanded={open} onClick={flip}>Holding · {held.length} {open?'▾':'▸'}<Key k="h"/></button>
  <span>{parked} parked, {quiet} gone quiet{!open&&quiet>0&&`: ${held.filter(goneQuiet).map(lane=>lane.name).join(', ')}`}</span>
