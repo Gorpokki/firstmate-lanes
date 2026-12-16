@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {ageDays,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
 import {createElement} from 'react';
@@ -199,4 +199,13 @@ test('the hidden-by-age words split asks from status-line decisions and leave ou
  expect(hiddenWords(1,1)).toBe('1 ask and 1 status-line decision older than 7 days hidden');
  expect(hiddenWords(3,114)).toBe('3 asks and 114 status-line decisions older than 7 days hidden');
  expect(hiddenWords(0,0)).toBe('');
+});
+
+test('changed box: no last look, saved unchanged, saved changed',()=>{
+ const f={...fleet,changedLanes:[] as string[]};
+ const fmt=(iso:string)=>`at ${iso}`;
+ expect(changedBoxLines(f,fmt)).toEqual({look:'No last look saved yet'});
+ const saved={...f,lastLookAt:'2026-01-10T11:00:00Z'};
+ expect(changedBoxLines(saved,fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:'No lane changed since your last look.'});
+ expect(changedBoxLines({...saved,changedLanes:['work']},fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:undefined});
 });

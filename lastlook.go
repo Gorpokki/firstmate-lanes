@@ -37,6 +37,7 @@ func (s *lastLook) apply(f *Fleet) error {
 		return fmt.Errorf("last look %s: %w", filepath.Base(s.path), err)
 	}
 	f.ChangedLanes = []string{}
+	f.LastLookAt = &old.At
 	for _, l := range f.Stations {
 		if old.States[l.ID] != l.State {
 			f.ChangedLanes = append(f.ChangedLanes, l.ID)
