@@ -1,3 +1,4 @@
+import {shownText} from './display-text';
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
 export type Lane={id:string;name:string;title?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;historyLines?:number;asks:Ask[]};
@@ -23,7 +24,7 @@ export function listTimeWords({lane,ask,age}:ListRow) {
  const words=ageWords(age);
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
-export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
+export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?shownText(lane.now):`Blocked: ${shownText(lane.now)||'the crew cannot clear it'}`;
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){

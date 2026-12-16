@@ -441,7 +441,7 @@ func (m model) listView(w, h int) []string {
 			cursor = "›"
 			focusRow = len(rows)
 		}
-		rows = append(rows, text.Render(cursor+" "+check+" "+l.Name)+dim.Render(" · "+l.SecondMate), dim.Render("    "+oneLine(l.Now)))
+		rows = append(rows, text.Render(cursor+" "+check+" "+l.Name)+dim.Render(" · "+l.SecondMate), dim.Render("    "+oneLine(displayText(l.Now))))
 		for _, ask := range l.Asks {
 			rows = append(rows, "    "+pill(ask.Effort, cGold)+" "+oneLine(askQuestion(ask)))
 		}
@@ -543,7 +543,7 @@ func (m model) laneView(w, h int) []string {
 		rows = append(rows, pill(l.ShipState, shipStateColor[l.ShipState])+dim.Render(" not shipping"))
 	}
 	rows = append(rows, shipLines(l, m.tick, max(1, w-4), max(2, h/3))...)
-	rows = append(rows, text.Render("CREW'S LAST WORD  "+oneLine(l.Now)), lab(cLav).Render("HISTORY"))
+	rows = append(rows, text.Render("CREW'S LAST WORD  "+oneLine(displayText(l.Now))), lab(cLav).Render("HISTORY"))
 	history := make([]StationChange, 0, len(l.History))
 	for _, event := range l.History {
 		if event.State != "captain-hold" {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { shownText } from "./display-text";
 import { createRoot } from "react-dom/client";
 import {
 	boardSummary,
@@ -376,7 +377,7 @@ function FindBox(p: {
 					<span className="lab">{lane.state}</span>
 					<span>{laneWords(lane)}</span>
 					<span className="q2">
-						{lane.asks[0]?.question || lane.asks[0]?.topic || lane.now}
+						{lane.asks[0]?.question || lane.asks[0]?.topic || shownText(lane.now)}
 					</span>
 				</button>
 			))}
