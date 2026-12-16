@@ -9,7 +9,7 @@ List, Fleet and Lane show the board summary. Ask hides the summary, and hides th
 
 Each release on the GitHub releases page has four archives and one checksum file:
 
-- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds one file, `fmlanes`.
+- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds `fmlanes` and `scripts/board-ready.py`.
 - `SHA256SUMS`, which lists the SHA-256 hash of every archive.
 
 Set the placeholders to match your release and machine:
@@ -40,7 +40,7 @@ BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
 
    Do not continue if a line prints `FAILED`. Download the archive again.
 
-3. Extract the archive. It creates `fmlanes` in the current directory:
+3. Extract the archive. It creates `fmlanes` and `scripts/board-ready.py` in the current directory:
 
    ```sh
    tar -xzf "firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
