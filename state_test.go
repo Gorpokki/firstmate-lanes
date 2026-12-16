@@ -54,6 +54,7 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 		"needs-decision [key=disk] corr=abc: key then token":        {Verb: "needs-decision", Key: "disk", Text: "key then token"},
 		"blocked [at=5] host=db:5432: cannot connect":               {Verb: "blocked", Key: "default", Text: "cannot connect"},
 		"blocked [at=5] corr=abc: :smile:":                          {Verb: "blocked", Key: "default", Text: ":smile:"},
+		"needs-decision [key=k] pr=https://github.com/o/r/pull/5":   {Verb: "needs-decision", Key: "k", Text: "pr=https://github.com/o/r/pull/5"},
 	} {
 		e, ok := parseLine(line)
 		if e.At = (time.Time{}); !ok || e != want {
@@ -66,6 +67,7 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 		"blocked [at=5] corr=abc some words: text",
 		"blocked corr=abc: no bracket tag first",
 		"blocked [at=5] url=https://example.com/x",
+		"blocked [at=5] until=12:30",
 	} {
 		if e, ok := parseLine(line); ok {
 			t.Errorf("parseLine(%q) = %+v, want no event", line, e)

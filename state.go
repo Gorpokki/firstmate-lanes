@@ -68,7 +68,7 @@ func parseLine(s string) (Event, bool) {
 	// Bare name=value tokens after the bracket tags (`blocked [at=N] corr=X: text`)
 	// are metadata too: drop them so the line reads as its tags alone.
 	if m := tokenHeadRe.FindStringSubmatch(rest); m != nil {
-		rest = strings.Join(bracketRe.FindAllString(m[1], -1), "") + ":" + rest[len(m[0]):]
+		rest = strings.Join(bracketRe.FindAllString(m[1], -1), "") + rest[len(m[1]):]
 	}
 	tags := func() {
 		for rest = strings.TrimLeft(rest, " "); strings.HasPrefix(rest, "["); rest = strings.TrimLeft(rest, " ") {
@@ -200,7 +200,7 @@ var (
 	slugRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	bracketRe = regexp.MustCompile(`\[[^\]]*\]`)
 	// tokenHeadRe: one or more bracket tags, then at least one bare token, tags and tokens in any order.
-	tokenHeadRe = regexp.MustCompile(`^( *\[[^\]]*\](?: *\[[^\]]*\])*(?: +[A-Za-z][\w.-]*=[^\s\[\]]*[^\s\[\]:](?: *\[[^\]]*\])*)+ *):`)
+	tokenHeadRe = regexp.MustCompile(`^( *\[[^\]]*\](?: *\[[^\]]*\])*(?: +[A-Za-z][\w.-]*=[^\s\[\]]+(?: *\[[^\]]*\])*)+ *):(?: |$)`)
 )
 
 func lines(path string) []string {
