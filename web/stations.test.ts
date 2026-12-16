@@ -24,6 +24,16 @@ test('the List groups by second mate, all shown; each pill hides only its group;
  expect(buildSitting(fleet,[...ticked]).map(item=>item.lane.id).toSorted()).toEqual(['new','old']);
 });
 
+test('a lane with no asks has no tick box and never counts toward Decide',()=>{
+ const noop=()=>{},board={...fleet,stationLanes:[lane('asked','needs you','build','2026-01-10T11:00:00Z'),lane('bare','needs you','build','')]};
+ const html=renderToStaticMarkup(createElement(ListStation,{fleet:board,hidden:new Set<string>(),setHidden:noop,ticked:new Set(['asked']),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
+ expect(html.match(/class="tick"/g)?.length).toBe(1);
+ expect(html).toContain('Tick asked to decide');
+ expect(html).not.toContain('Tick bare');
+ expect([...keepNeedingTicks(board,new Set(['asked','bare']))]).toEqual(['asked']);
+ expect(hiddenTicked(board,new Set(['bare']),new Set(['build']))).toBe(0);
+});
+
 test('a tick survives only while its lane needs you',()=>{
  expect([...keepNeedingTicks(fleet,new Set(['old','new','work','parked','unknown']))].toSorted()).toEqual(['new','old']);
  const answered={...fleet,stationLanes:fleet.stationLanes.map(l=>l.id==='old'?{...l,state:'working'}:l)};
