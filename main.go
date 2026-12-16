@@ -227,8 +227,6 @@ func (m *model) keySaveLook() {
 	m.err = m.look.save(m.fleet)
 	if m.err == nil {
 		m.fleet.ChangedLanes = nil
-		at := m.fleet.UpdatedAt
-		m.fleet.LastLookAt = &at
 	}
 }
 
