@@ -117,7 +117,7 @@ func admitShips(fleet *Fleet, homes map[string]string, err error) {
 	}
 }
 
-func isMate(l StationLane) bool { return l.kind == "secondmate" && l.Home == "main" }
+func isMate(l StationLane) bool { return l.Kind == "secondmate" && l.Home == "main" }
 
 // shipEvidence keys each second mate's live states as "<id>\x00<state>".
 func shipEvidence(lanes []StationLane, homes map[string]string) map[string]bool {

@@ -6,6 +6,7 @@ import {Holo,fieldKey,setShipView,useShipView} from './Holo';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Shipyard,type YardCamera} from './Shipyard';
 import {YARD_HELP,YARD_KEY} from './shipyard-model';
+import {laneLabel,laneLabels} from './lane-labels';
 import {keepsKey,laneWords,stateColors,type Fleet,type Lane} from './stations';
 
 type Props={fleet:Fleet;meshes:ShipMesh[];lane:Lane|undefined;motion:boolean;flash:string[];onSelect:(id:string)=>void;onOpen:(id:string)=>void;display:FleetDisplay;setDisplay:(view:FleetDisplay)=>void;shippingID:string;selectShip:(id:string)=>void};
@@ -14,13 +15,13 @@ const ShipPill=({lane}:{lane:Lane})=>{const pill=shipPill(lane);return pill?<spa
 const Key=({k}:{k:string})=><kbd className="k" aria-hidden="true">{k}</kbd>;
 const keepsFleetKey=(e:KeyboardEvent)=>e.defaultPrevented||e.repeat||e.shiftKey||fieldKey(e)||keepsKey(e.target instanceof HTMLElement?e.target:null,e.key);
 
-type TileProps={lane:Lane;selected:string;motion:boolean;flash:string[];onSelect:(id:string)=>void;onOpen:(id:string)=>void};
+type TileProps={label:string;lane:Lane;selected:string;motion:boolean;flash:string[];onSelect:(id:string)=>void;onOpen:(id:string)=>void};
 // A lane's tile: soft in its state's colour, bright when it needs you, grey when it holds; a working tile pulses while Motion is on.
-const Tile=({lane,selected,motion,flash,onSelect,onOpen}:TileProps)=><button type="button" aria-pressed={lane.id===selected}
+const Tile=({label,lane,selected,motion,flash,onSelect,onOpen}:TileProps)=><button type="button" aria-pressed={lane.id===selected}
  className={`tile${lane.state==='holding'?' grey':lane.state==='needs you'?'':' soft'}${lane.id===selected?' sel':''}${motion&&flash.includes(lane.id)?' flash':''}${lane.state==='working'?motion?' work':' work stop':''}`}
  style={lane.state==='holding'?undefined:{'--c':stateColors[lane.state]} as React.CSSProperties}
- onClick={()=>onSelect(lane.id)} onDoubleClick={()=>onOpen(lane.id)} title={`${lane.name}: ${lane.state}${goneQuiet(lane)?' · gone quiet':''}`}>
- <span>{lane.name}{goneQuiet(lane)?' · gone quiet':''}</span>{lane.asks.length>0&&<b>{lane.asks.length}</b>}
+ onClick={()=>onSelect(lane.id)} onDoubleClick={()=>onOpen(lane.id)} title={`${label}: ${lane.state}${goneQuiet(lane)?' · gone quiet':''}`}>
+ <span>{label}{goneQuiet(lane)?' · gone quiet':''}</span>{lane.asks.length>0&&<b>{lane.asks.length}</b>}
 </button>;
 // The shipyard's tools: the camera angle (t), zoom and fit, and the ship view (v) it shares with the side panel.
 function YardTools({top,setTop,camera}:{top:boolean;setTop:(on:boolean)=>void;camera:React.RefObject<YardCamera|null>}){
@@ -43,17 +44,17 @@ const OlderRow=({open,flip,count}:{open:boolean;flip:()=>void;count:number})=><d
  <span>done more than {OLD_DONE_DAYS} days ago</span>
 </div>;
 // The holding row, collapsed at first (h): its count, parked and gone quiet, and a dot for each holding lane.
-const HoldRow=({open,flip,held,parked,quiet}:{open:boolean;flip:()=>void;held:Lane[];parked:number;quiet:number})=><div className="hold">
+const HoldRow=({open,flip,held,parked,quiet,labels}:{labels:Map<string,string>;open:boolean;flip:()=>void;held:Lane[];parked:number;quiet:number})=><div className="hold">
  <button type="button" className="link" aria-expanded={open} onClick={flip}>Holding · {held.length} {open?'▾':'▸'}<Key k="h"/></button>
- <span>{parked} parked, {quiet} gone quiet{!open&&quiet>0&&`: ${held.filter(goneQuiet).map(lane=>lane.name).join(', ')}`}</span>
+ <span>{parked} parked, {quiet} gone quiet{!open&&quiet>0&&`: ${held.filter(goneQuiet).map(lane=>laneLabel(labels,lane)).join(', ')}`}</span>
  {!open&&<span className="dots" aria-hidden="true">{held.map(lane=><i key={lane.id}/>)}</span>}
 </div>;
 // The side panel: the selected lane's ship turning in the holo, its state, its words and the crew's last word.
-function Panel({sel,meshes,onOpen}:{sel:Lane;meshes:ShipMesh[];onOpen:(id:string)=>void}){
+function Panel({sel,label,meshes,onOpen}:{sel:Lane;label:string;meshes:ShipMesh[];onOpen:(id:string)=>void}){
  const ship=assignedShip(sel.id,meshes);
  return <aside className="panel" aria-label="Selected lane">
   <Holo key={sel.id} mesh={ship?.mesh} state={sel.state} sourceState={sel.sourceState} name={ship?.name||'No admitted ship'}/>
-  <h2>{sel.name}</h2>
+  <h2>{label}</h2>
   <div className="state"><i style={{background:stateColors[sel.state]}}/><b>{sel.state}</b> <ShipPill lane={sel}/></div>
   <p className="sw">{laneWords(sel)}</p>
   {sel.now&&<><span className="nowlab">Crew's last word</span><LastWord text={sel.now}/></>}
@@ -62,7 +63,7 @@ function Panel({sel,meshes,onOpen}:{sel:Lane;meshes:ShipMesh[];onOpen:(id:string
 }
 
 function ShippingCarousel({fleet,meshes,motion,shippingID,selectShip,onOpen}:Pick<Props,'fleet'|'meshes'|'motion'|'shippingID'|'selectShip'|'onOpen'>){
- const lanes=useMemo(()=>shippingLanes(fleet),[fleet]);
+ const lanes=useMemo(()=>shippingLanes(fleet),[fleet]),labels=useMemo(()=>laneLabels(fleet.stationLanes),[fleet]);
  const index=shippingIndex(lanes,shippingID),lane=lanes[index],id=lane?.id??'';
  const many=lanes.length>1,ship=lane&&assignedShip(id,meshes);
  useEffect(()=>{selectShip(id);},[id,selectShip]);
@@ -81,7 +82,7 @@ function ShippingCarousel({fleet,meshes,motion,shippingID,selectShip,onOpen}:Pic
  return <section className="ship-carousel" aria-label="Shipping now" aria-roledescription="carousel">
   {fleet.beadsError&&<p className="beads-error" role="alert">{fleet.beadsError}</p>}
   {lane?<><div className="shipping-heading" aria-live="polite" aria-atomic="true">
-   <h2>{lane.name}</h2>
+   <h2>{laneLabel(labels,lane)}</h2>
    <span><ShipPill lane={lane}/> {lane.home==='main'?'Main home':lane.home}</span>
    <b>{index+1} of {lanes.length}</b>
   </div>
@@ -103,7 +104,8 @@ export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,dis
  const view=useShipView(),camera=useRef<YardCamera>(null);
  const board=useMemo(()=>shipping?null:deriveFleet(fleet),[shipping,fleet]);
  const present=board?.shares.map(share=>share.state)??[],showing=shownStates(shown,present);
- const tileProps={selected,motion,flash,onSelect,onOpen};
+ const labels=useMemo(()=>laneLabels(fleet.stationLanes),[fleet]),tileProps={selected,motion,flash,onSelect,onOpen};
+ const tile=(lane:Lane)=><Tile key={lane.id} lane={lane} label={laneLabel(labels,lane)} {...tileProps}/>;
  useEffect(()=>{
   const keys:Record<string,()=>void>={b:()=>setDisplay(display==='grid'?'yard':'grid'),r:()=>setDisplay('shipping')};
   if(yard)keys.t=()=>setTop(on=>!on);
@@ -122,14 +124,14 @@ export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,dis
   {yard&&<Yardbar shares={board.shares} showing={showing} total={board.rows.length} onClick={state=>setShown(old=>clickShown(old,state,present))}/>}
   <div className="fleet">
    <div className="left">
-    {yard?<Shipyard ref={camera} lanes={yardLanes(board,showing,older)} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
-     :board.groups.map(group=><React.Fragment key={group.state}><div className="grp"><span className="lab">{group.label} · {group.lanes.length}</span></div><div className="tiles">{group.lanes.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>
-      {group.old.length>0&&<><OlderRow open={older} flip={()=>setOlder(on=>!on)} count={group.old.length}/>{older&&<div className="tiles held">{group.old.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>}</>}</React.Fragment>)}
+    {yard?<Shipyard ref={camera} lanes={yardLanes(board,showing,older).map(l=>({...l,name:laneLabel(labels,l)}))} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
+     :board.groups.map(group=><React.Fragment key={group.state}><div className="grp"><span className="lab">{group.label} · {group.lanes.length}</span></div><div className="tiles">{group.lanes.map(tile)}</div>
+      {group.old.length>0&&<><OlderRow open={older} flip={()=>setOlder(on=>!on)} count={group.old.length}/>{older&&<div className="tiles held">{group.old.map(tile)}</div>}</>}</React.Fragment>)}
     {yard&&showing.includes('done')&&board.old.length>0&&<OlderRow open={older} flip={()=>setOlder(on=>!on)} count={board.old.length}/>}
-    {!yard&&<HoldRow open={hold} flip={()=>setHold(on=>!on)} held={board.hold} parked={board.parked} quiet={board.quiet}/>}
-    {!yard&&hold&&<div className="tiles held">{board.hold.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>}
+    {!yard&&<HoldRow labels={labels} open={hold} flip={()=>setHold(on=>!on)} held={board.hold} parked={board.parked} quiet={board.quiet}/>}
+    {!yard&&hold&&<div className="tiles held">{board.hold.map(tile)}</div>}
    </div>
-   {lane&&<Panel sel={lane} meshes={meshes} onOpen={onOpen}/>}
+   {lane&&<Panel sel={lane} label={laneLabel(labels,lane)} meshes={meshes} onOpen={onOpen}/>}
   </div>
   </>:<ShippingCarousel {...{fleet,meshes,motion,shippingID,selectShip,onOpen}}/>}
  </section>;
