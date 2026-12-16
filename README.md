@@ -79,6 +79,11 @@ A service manager can keep the board running with `fmlanes --serve`.
 The examples below use placeholders. Replace the label, the binary path, the fleet home and the address with your own values.
 Keep the address on loopback, or on a private-network address you intend to expose; see [Build and run](#build-and-run).
 
+The service manager does not pass your shell's environment to `fmlanes`.
+If you set `XDG_STATE_HOME`, `FM_LANES_CONFIG`, `FM_LANES_BEADS_COMMAND` or `FM_LANES_ANSWER_COMMAND`, put the same values in the service file: an `EnvironmentVariables` dictionary for launchd, or `Environment=` lines under `[Service]` for systemd.
+launchd also starts agents with a minimal `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`), so give `FM_LANES_BEADS_COMMAND` the full path of `bd`, or add its directory to the `PATH` entry of that dictionary.
+Uninstall step 3 must use the `XDG_STATE_HOME` value that the service uses.
+
 ### macOS: launchd user agent
 
 Save this file as `~/Library/LaunchAgents/io.example.fmlanes.plist`:
@@ -125,11 +130,11 @@ Save this file as `~/.config/systemd/user/fmlanes.service`:
 ```ini
 [Unit]
 Description=firstmate-lanes board
-After=network-online.target
 
 [Service]
 ExecStart=/usr/local/bin/fmlanes --home /path/to/fleet-home --serve 127.0.0.1:7777
 Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=default.target
@@ -192,7 +197,14 @@ If macOS blocks the new binary, see the macOS note in [Install from a release](#
    sudo rm /usr/local/bin/fmlanes
    ```
 
-3. Delete the board's own state directory. It is `$XDG_STATE_HOME/fmlanes`, or `~/.local/state/fmlanes` when `XDG_STATE_HOME` is unset. It holds the models, lanes, drop-ins and configuration that the app created, and the answer receipts. Check the path before you delete it:
+3. Delete the board's state directory, `$XDG_STATE_HOME/fmlanes`, or `~/.local/state/fmlanes` when `XDG_STATE_HOME` is unset. It holds:
+
+   - `dropins/models/`: your own ship models (each a folder with `model.glb` and `manifest.json`) and the converted pool in `dropins/models/converted/`.
+   - `dropins/lanes/`: your own local lane files (`*.lane.json`).
+   - `config.json`: your configuration, if you wrote one.
+   - `last-look.json`, `accepted-asks.json` and `accepted-asks.json.lock`: written by the board, holding the last look and the answer receipts.
+
+   Copy `dropins/` and `config.json` somewhere safe first if you want to keep your models or lanes. Check the path before you delete it:
 
    ```sh
    ls "${XDG_STATE_HOME:-$HOME/.local/state}/fmlanes"
