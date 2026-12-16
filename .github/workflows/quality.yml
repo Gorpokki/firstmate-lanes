@@ -31,6 +31,13 @@ jobs:
         run: go build .
       - name: Go tests
         run: go test ./...
+      - name: Vulnerability scan
+        # Binary mode: govulncheck v1.11.0 (newest release) cannot load the
+        # Go 1.27 standard library in source mode. Exits nonzero on any finding.
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go build -o "$RUNNER_TEMP/fmlanes" .
+          "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/fmlanes"
       - name: Function complexity
         env:
           QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

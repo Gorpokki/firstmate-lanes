@@ -39,6 +39,11 @@ jobs:
           set -euo pipefail
           go vet ./...
           go test ./...
+          # Binary mode: govulncheck v1.11.0 (newest release) cannot load the
+          # Go 1.27 standard library in source mode. Exits nonzero on any finding.
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          go build -o "$RUNNER_TEMP/fmlanes" .
+          "$(go env GOPATH)/bin/govulncheck" -mode=binary "$RUNNER_TEMP/fmlanes"
           (cd web && bun install --frozen-lockfile && bun test && bun run build)
           git diff --exit-code -- web/app.js
       - name: Build and validate platform archives
