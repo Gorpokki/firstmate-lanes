@@ -118,6 +118,11 @@ test('a returned status-line decision takes its age from the decision, not the l
  expect(ageOf(board,'zed')).toBe(5*1440);
 });
 
+test('a blocked preview reads the cleaned line, so a leading token does not add a second Blocked prefix',()=>{
+ const tokened={...lane('tokened','needs you','build',''),now:'corr=abc blocked on CI'} as unknown as Lane;
+ expect(listPreview({lane:tokened,age:NaN})).toBe('blocked on CI');
+});
+
 test('a record block keeps its reason beside its malformed-ask count; a status-line return shows only its count',()=>{
  const block={...lane('blocked','needs you','build',''),invalidAsks:2,now:'Waiting on the owner to pick the route'} as unknown as Lane;
  const returned={...lane('returned','needs you','build',''),invalidAsks:1,returnedSince:'2026-01-10T11:00:00Z'} as unknown as Lane;
