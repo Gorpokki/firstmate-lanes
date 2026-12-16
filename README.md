@@ -516,7 +516,7 @@ PYTHONDONTWRITEBYTECODE=1 uv run --with trimesh --with numpy --with fast-simplif
 node web/perf/simulation-budget.mjs --binary ./fmlanes
 ```
 
-The quality workflow runs on pull requests and pushes to `main`; the no-leak workflow runs on pull request events.
+The quality workflow runs on pull requests and pushes to `main`, and runs `go test ./...` on macOS as well as Ubuntu; the no-leak workflow runs on pull request events.
 
 The function-complexity gate compares all tracked and unignored `.go`, `.js`, `.jsx`, `.py`, `.ts`, and `.tsx` source in the base and current tree, including new files.
 It excludes `vendor/`, `node_modules/`, `web/app.js`, files ending in `_generated.go`, `.gen.go`, or `.generated.go`, and files marked `Code generated ... DO NOT EDIT.`
