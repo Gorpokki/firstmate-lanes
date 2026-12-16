@@ -394,7 +394,11 @@ func (m model) header() []string {
 	if !m.fleet.UpdatedAt.IsZero() {
 		reading = m.fleet.UpdatedAt.Local().Format("15:04")
 	}
-	return []string{fit(top, m.w), fit(strings.Join(tabs, " ")+dim.Render(fmt.Sprintf(" · read %s · %d old hidden", reading, m.fleet.HiddenAsks)), m.w)}
+	line := " · read " + reading
+	if w := hiddenWords(m.fleet.HiddenAsks, m.fleet.HiddenDecisions); w != "" {
+		line += " · " + w
+	}
+	return []string{fit(top, m.w), fit(strings.Join(tabs, " ")+dim.Render(line), m.w)}
 }
 func (m model) footer() string {
 	return fit(fg(cOrange).Render("▀▀▀▀▀▀")+dim.Render(" a Ask · l List · f Fleet · enter Lane · ↑↓ select · m mate · o answer · space select/spin · q quit "), m.w)

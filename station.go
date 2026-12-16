@@ -72,7 +72,10 @@ func readOnlyReason(lane StationLane) string {
 	return "This ask has no verifiable task ID, so it cannot be answered here."
 }
 
-func stationLane(l Lane, at time.Time) (StationLane, int) {
+// Hidden counts what is older than 7 days and so off the board: fixed-form asks and status-line decisions apart.
+type Hidden struct{ Asks, Decisions int }
+
+func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
 	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
@@ -82,7 +85,9 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
-	hidden, returned := returnDecisions(l.Decisions, at, &out)
+	var hidden Hidden
+	var returned int
+	hidden.Decisions, returned = returnDecisions(l.Decisions, at, &out)
 	out.InvalidAsks = l.InvalidAsks + returned
 	if l.Record == nil && l.Title != l.ID {
 		out.Title = l.Title
@@ -93,7 +98,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 		out.Now = l.Record.Now
 		for _, ask := range l.Record.Asks {
 			if !ask.Asked.IsZero() && ask.Asked.Before(at.Add(-7*24*time.Hour)) && !(l.CurrentCaptainHold && ask.Key == l.ID) {
-				hidden++
+				hidden.Asks++
 				continue
 			}
 			ask.Answerable = l.OwnerDir != "" && nativeTaskKey(ask.Key)
@@ -243,12 +248,14 @@ func stationLaneState(l Lane, asks int, at time.Time) string {
 	}
 }
 
-func stationFleet(lanes []Lane, at time.Time) ([]StationLane, int, float64) {
+func stationFleet(lanes []Lane, at time.Time) ([]StationLane, Hidden, float64) {
 	out := make([]StationLane, 0, len(lanes))
-	hidden, autonomous := 0, 0
+	var hidden Hidden
+	autonomous := 0
 	for _, lane := range lanes {
 		row, old := stationLane(lane, at)
-		hidden += old
+		hidden.Asks += old.Asks
+		hidden.Decisions += old.Decisions
 		involved := lane.HadRecordAsks || lane.State == "needs you"
 		for _, e := range lane.Events {
 			if e.Verb == "needs-decision" || e.Verb == "blocked" || e.Verb == "needs you" {
