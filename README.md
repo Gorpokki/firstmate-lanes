@@ -482,7 +482,7 @@ After duplicate, degenerate and winding repair, conversion compares the actual q
 Nine fixed oblique/cardinal views detect newly missing surfaces, added surfaces and inverted normals; mathematical openness alone is diagnostic, not a rejection.
 The checker uses a normalized depth tolerance of 0.02 and a per-view visible-loss limit of 1%, retaining source detail when reduction loses visible surfaces.
 These sampled views do not establish completeness for off-view or subpixel geometry.
-A failed model does not hide healthy models; admission warnings explain rejected entries.
+A failed model does not hide healthy models; admission warnings explain rejected entries. The board shows them in one place only, the Keys box, and a small dot on the Keys control says they are there.
 An outdated or altered certificate cannot serve a mesh.
 Do not edit a certificate to force a model through.
 
