@@ -156,13 +156,24 @@ func OpenDecisions(events []Event, kind string) []Decision {
 	return open
 }
 
+// deliveryMarker reports a pending-reply- key: Firstmate's reserved parent-delivery marker. It is
+// delivery bookkeeping, not a decision for anyone, so lane state and decision counts leave it out.
+func deliveryMarker(d Decision) bool {
+	return strings.HasPrefix(d.Key, "pending-reply-")
+}
+
 func laneState(events []Event, open []Decision) string {
+	blocked := false
 	for _, d := range open {
+		if deliveryMarker(d) {
+			continue
+		}
 		if d.Verb != "blocked" {
 			return "needs-decision"
 		}
+		blocked = true
 	}
-	if len(open) > 0 {
+	if blocked {
 		return "blocked"
 	}
 	if e, ok := latestStateEvent(events); ok {
