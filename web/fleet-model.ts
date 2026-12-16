@@ -21,11 +21,16 @@ export const YARD_SHOWN=['needs you','waiting','working','done'];
 // Gone quiet: a working lane with no word for two hours, which the reader holds; every other holding lane is parked.
 export const goneQuiet=(lane:Lane)=>lane.state==='holding'&&lane.sourceState==='working';
 
-export function deriveFleet(fleet:Fleet){
+// A done lane whose last change is older than this many days folds into one "older done lanes" row.
+export const OLD_DONE_DAYS=14;
+export const isOldDone=(lane:Lane,now=Date.now())=>lane.state==='done'&&now-Date.parse(lane.updatedAt||'')>OLD_DONE_DAYS*864e5; // no or bad time: NaN, never old
+
+export function deriveFleet(fleet:Fleet,now=Date.now()){
  const rows=fleetOrder(fleet),hold=rows.filter(lane=>lane.state==='holding'),quiet=hold.filter(goneQuiet).length;
+ const old=rows.filter(lane=>isOldDone(lane,now));
  return {
-  rows,hold,quiet,parked:hold.length-quiet,
-  groups:GROUPS.map(([state,label])=>({state,label,lanes:rows.filter(lane=>lane.state===state)})).filter(group=>group.lanes.length),
+  rows,hold,quiet,old,parked:hold.length-quiet,
+  groups:GROUPS.map(([state,label])=>({state,label,lanes:rows.filter(lane=>lane.state===state&&!old.includes(lane)),old:state==='done'?old:[]})).filter(group=>group.lanes.length||group.old.length),
   shares:YARD_STATES.map(([state,label])=>({state,label,count:rows.filter(lane=>lane.state===state).length})).filter(share=>share.count),
  };
 }
@@ -36,3 +41,5 @@ export function clickShown(shown:string[],state:string,present:string[]){
  const showing=shownStates(shown,present),next=showing.includes(state)?showing.filter(s=>s!==state):[...showing,state];
  return present.some(s=>next.includes(s))?next:shown;
 }
+// The ships the shipyard draws: the shown states, without the folded older done lanes until their row is opened.
+export const yardLanes=(board:ReturnType<typeof deriveFleet>,showing:string[],older:boolean)=>board.rows.filter(lane=>showing.includes(lane.state)&&(older||!board.old.includes(lane)));

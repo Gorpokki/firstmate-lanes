@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {MODES} from './ascii3d';
-import {clickShown,deriveFleet,goneQuiet,shipPill,shippingIndex,shippingLanes,shownStates,YARD_SHOWN,type FleetDisplay} from './fleet-model';
+import {clickShown,deriveFleet,goneQuiet,OLD_DONE_DAYS,shipPill,shippingIndex,shippingLanes,shownStates,yardLanes,YARD_SHOWN,type FleetDisplay} from './fleet-model';
 import {Holo,fieldKey,setShipView,useShipView} from './Holo';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Shipyard,type YardCamera} from './Shipyard';
@@ -37,6 +37,11 @@ const Yardbar=({shares,showing,total,onClick}:{shares:Share[];showing:string[];t
  <span>{YARD_HELP}</span>
 </div>;
 // The holding row, collapsed at first (h): its count, parked and gone quiet, and a dot for each holding lane.
+// The older done lanes' row, folded at first, the same shape as the holding row: a click opens it.
+const OlderRow=({open,flip,count}:{open:boolean;flip:()=>void;count:number})=><div className="hold older">
+ <button type="button" className="link" aria-expanded={open} onClick={flip}>{count} older done {count===1?'lane':'lanes'} {open?'▾':'▸'}</button>
+ <span>done more than {OLD_DONE_DAYS} days ago</span>
+</div>;
 const HoldRow=({open,flip,held,parked,quiet}:{open:boolean;flip:()=>void;held:Lane[];parked:number;quiet:number})=><div className="hold">
  <button type="button" className="link" aria-expanded={open} onClick={flip}>Holding · {held.length} {open?'▾':'▸'}<Key k="h"/></button>
  <span>{parked} parked, {quiet} gone quiet{!open&&quiet>0&&`: ${held.filter(goneQuiet).map(lane=>lane.name).join(', ')}`}</span>
@@ -93,7 +98,7 @@ const DISPLAYS:[FleetDisplay,string][]=[['grid','Heat grid'],['yard','Shipyard']
 // Fleet keeps the heat grid and shipyard beside the live shipping carousel.
 export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,display,setDisplay,shippingID,selectShip}:Props){
  const selected=lane?.id??'',yard=display==='yard',shipping=display==='shipping';
- const [top,setTop]=useState(true),[hold,setHold]=useState(false),[shown,setShown]=useState(YARD_SHOWN);
+ const [top,setTop]=useState(true),[hold,setHold]=useState(false),[older,setOlder]=useState(false),[shown,setShown]=useState(YARD_SHOWN);
  const view=useShipView(),camera=useRef<YardCamera>(null);
  const board=useMemo(()=>shipping?null:deriveFleet(fleet),[shipping,fleet]);
  const present=board?.shares.map(share=>share.state)??[],showing=shownStates(shown,present);
@@ -116,8 +121,10 @@ export function FleetStation({fleet,meshes,lane,motion,flash,onSelect,onOpen,dis
   {yard&&<Yardbar shares={board.shares} showing={showing} total={board.rows.length} onClick={state=>setShown(old=>clickShown(old,state,present))}/>}
   <div className="fleet">
    <div className="left">
-    {yard?<Shipyard ref={camera} lanes={board.rows.filter(lane=>showing.includes(lane.state))} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
-     :board.groups.map(group=><React.Fragment key={group.state}><div className="grp"><span className="lab">{group.label} · {group.lanes.length}</span></div><div className="tiles">{group.lanes.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div></React.Fragment>)}
+    {yard?<Shipyard ref={camera} lanes={yardLanes(board,showing,older)} meshes={meshes} selected={selected} top={top} mode={view.mode} motion={motion} onPick={onSelect}/>
+     :board.groups.map(group=><React.Fragment key={group.state}><div className="grp"><span className="lab">{group.label} · {group.lanes.length}</span></div><div className="tiles">{group.lanes.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>
+      {group.old.length>0&&<><OlderRow open={older} flip={()=>setOlder(on=>!on)} count={group.old.length}/>{older&&<div className="tiles held">{group.old.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>}</>}</React.Fragment>)}
+    {yard&&showing.includes('done')&&board.old.length>0&&<OlderRow open={older} flip={()=>setOlder(on=>!on)} count={board.old.length}/>}
     {!yard&&<HoldRow open={hold} flip={()=>setHold(on=>!on)} held={board.hold} parked={board.parked} quiet={board.quiet}/>}
     {!yard&&hold&&<div className="tiles held">{board.hold.map(lane=><Tile key={lane.id} lane={lane} {...tileProps}/>)}</div>}
    </div>
