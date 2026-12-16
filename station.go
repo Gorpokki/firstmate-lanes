@@ -29,7 +29,7 @@ type StationLane struct {
 	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
-	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
+	Kind          string          `json:"kind,omitempty"` // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool            // the lane has its own status log
 	live          string          // the state the ship rules read (shipLive)
@@ -78,7 +78,7 @@ type Hidden struct{ Asks, Decisions int }
 func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
-	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
+	out.Home, out.SecondMate, out.Kind = l.Home, l.SecondMate, l.Kind
 	out.blocked = shipBlocked(l)
 	out.logged = l.Logged
 	out.live = shipLive(l, at)
