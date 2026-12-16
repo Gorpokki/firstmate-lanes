@@ -29,6 +29,8 @@ type StationLane struct {
 	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
+	Held          int             `json:"held,omitempty"`     // how many of InvalidAsks are backlog holds, not status-line decisions
+	HoldNote      string          `json:"holdNote,omitempty"` // first line of the first hold note
 	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool            // the lane has its own status log
@@ -194,7 +196,7 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 		if deliveryMarker(d) {
 			continue // delivery bookkeeping, not a decision to return
 		}
-		if !d.At.IsZero() && d.At.Before(at.Add(-7*24*time.Hour)) {
+		if !d.At.IsZero() && d.At.Before(at.Add(-7*24*time.Hour)) && d.Verb != "captain-hold" { // a hold stays until released
 			hidden++
 			continue
 		}
@@ -204,6 +206,10 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 			out.ReturnedSince = &since
 		}
 		if d.Verb == "captain-hold" { // a backlog hold has no status line to keep its text
+			out.Held++
+			if out.HoldNote == "" {
+				out.HoldNote, _, _ = strings.Cut(strings.TrimSpace(d.Text), "\n")
+			}
 			out.History = append(out.History, StationChange{At: d.At, State: d.Verb, Text: d.Text})
 		}
 	}

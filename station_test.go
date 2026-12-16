@@ -455,3 +455,42 @@ func TestDeliveryMarkerIsNotADecision(t *testing.T) {
 		})
 	}
 }
+
+func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
+	now := time.Date(2026, 1, 20, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(dir, "state"), 0o755))
+	must(os.MkdirAll(filepath.Join(dir, "data"), 0o755))
+	backlog := "## In flight\n" +
+		"- [ ] dated - Example one (kind: ship) (since 2026-01-10) (hold: Pick the route) (hold-kind: captain)\n" +
+		"- [ ] undated - Example two (kind: ship) (hold: Wait for the owner) (hold-kind: captain)\n" +
+		"- [ ] both - Example three (kind: ship) (since 2026-01-18) (hold: Pick the bump) (hold-kind: captain)\n"
+	must(os.WriteFile(filepath.Join(dir, "data", "backlog.md"), []byte(backlog), 0o644))
+	must(os.WriteFile(filepath.Join(dir, "state", "both.status"), []byte("needs-decision [at=1768780800]: Which port?\n"), 0o644))
+	lanes, err := NewReader().Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]StationLane{}
+	for _, l := range lanes {
+		s, _ := stationLane(l, now)
+		got[l.ID] = s
+	}
+	if d := got["dated"]; d.Held != 1 || d.InvalidAsks != 1 || d.HoldNote != "Pick the route" || d.ReturnedSince == nil || !d.ReturnedSince.Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("dated hold = %+v", d)
+	}
+	if d := got["undated"]; d.Held != 1 || d.HoldNote != "Wait for the owner" || d.ReturnedSince == nil || !d.ReturnedSince.IsZero() {
+		t.Errorf("undated hold = %+v", d)
+	}
+	if d := got["both"]; d.Held != 1 || d.InvalidAsks != 2 {
+		t.Errorf("hold plus status-line decision = %+v, want 1 held of 2", d)
+	}
+	if w := returnedWords(2, 1); w != "1 open status-line decision and 1 open hold went back to the crew." {
+		t.Errorf("mixed words %q", w)
+	}
+}

@@ -177,3 +177,15 @@ test('the List labels each column over its own values, groups by second mate and
  expect(off).toContain('aria-pressed="false"');
  expect(off).toContain('Showing 1 of 2 lanes');
 });
+
+test('a backlog hold reads as held, with its note and age; no since-date keeps the age unknown; a mixed lane counts both',()=>{
+ const held=(id:string,since:string,extra={})=>({...returnedLane(id,since,'2026-01-10T11:59:00Z'),held:1,holdNote:'Pick the route',...extra}) as unknown as Lane;
+ const board=boardOf(held('dated','2026-01-05T12:00:00Z'),held('undated','0001-01-01T00:00:00Z'),held('mixed','2026-01-08T12:00:00Z',{invalidAsks:2}));
+ const rows=listRows(board,new Set(),Date.parse(board.updatedAt)).groups[0][1];
+ expect(rows.map(r=>[r.lane.id,listTimeWords(r),listPreview(r)])).toEqual([
+  ['dated','Hold age: 5 days','Held: Pick the route'],
+  ['mixed','Decision age: 2 days','1 open status-line decision and 1 open hold'],
+  ['undated','Hold time unknown','Held: Pick the route']]);
+ expect(returnedWords(1,1)).toBe('1 open hold went back to the crew.');
+ expect(returnedWords(3,1)).toBe('2 open status-line decisions and 1 open hold went back to the crew.');
+});

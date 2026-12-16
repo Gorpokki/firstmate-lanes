@@ -200,12 +200,16 @@ func latestStateEvent(events []Event) (Event, bool) {
 
 var stateRank = map[string]int{"needs-decision": 0, "blocked": 1, "working": 2, "paused": 3, "unknown": 4, "failed": 5, "done": 6}
 
-type entry struct{ Section, Title, Kind, Hold, HoldKind string }
+type entry struct {
+	Section, Title, Kind, Hold, HoldKind string
+	Since                                time.Time // the backlog line's (since YYYY-MM-DD); zero when absent
+}
 
 var (
 	backlogRe = regexp.MustCompile(`^- \[[ xX]\] (\S+) - (.*)$`)
 	tagRe     = regexp.MustCompile(`\(([a-z-]+): ([^)]*)\)`)
 	titleEnd  = regexp.MustCompile(` \([a-z-]+: | blocked-by: `)
+	sinceRe   = regexp.MustCompile(`\(since (\d{4}-\d{2}-\d{2})\)`)
 	mateRe    = regexp.MustCompile(`^- (\S+) - (.*)$`)
 	verbRe    = regexp.MustCompile(`^[a-z][a-z0-9-]*`)
 	slugRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -253,6 +257,9 @@ func ReadBacklog(path string) map[string]entry {
 			case "hold-kind":
 				e.HoldKind = t[2]
 			}
+		}
+		if s := sinceRe.FindStringSubmatch(m[2]); s != nil {
+			e.Since, _ = time.Parse("2006-01-02", s[1])
 		}
 		out[m[1]] = e
 	}
@@ -398,7 +405,7 @@ func (r *Reader) lane(home, id string, b, mate entry) Lane {
 	l.Events, l.UpdatedAt = r.events(filepath.Join(home, "state", id+".status"))
 	l.Decisions = OpenDecisions(l.Events, l.Kind)
 	if l.CurrentCaptainHold && !hasHoldAsk(l.Decisions, id) {
-		l.Decisions = append(l.Decisions, Decision{Key: id, Verb: "captain-hold", Text: b.Hold})
+		l.Decisions = append(l.Decisions, Decision{Key: id, Verb: "captain-hold", Text: b.Hold, At: b.Since})
 	}
 	l.State = laneState(l.Events, l.Decisions)
 	if e, ok := l.Latest(); ok && !e.At.IsZero() {

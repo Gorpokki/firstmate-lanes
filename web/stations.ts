@@ -1,6 +1,6 @@
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
-export type Lane={id:string;name:string;title?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;historyLines?:number;asks:Ask[]};
+export type Lane={id:string;name:string;title?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};
 export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;autonomyShare:number;changedLanes:string[]};
 export const states=['needs you','waiting','working','done','holding'];
 export type Station='ask'|'list'|'fleet'|'lane';
@@ -15,15 +15,18 @@ const oldestFirst=(a:Ask,b:Ask)=>(knownTime(a.asked)||Infinity)-(knownTime(b.ask
 const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
 const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(Number.isFinite));
 // Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
-export const returnedWords=(n:number)=>`${plural(n,'open status-line decision')} went back to the crew.`;
+// n open items, held of them backlog holds (shown as "hold", not as status-line decisions).
+export const openWords=(n:number,held=0)=>[n-held>0&&plural(n-held,'open status-line decision'),held>0&&plural(held,'open hold')].filter(Boolean).join(' and ');
+export const returnedWords=(n:number,held=0)=>`${openWords(n,held)} went back to the crew.`;
+const allHeld=(lane:Lane)=>!!lane.held&&lane.held===lane.invalidAsks;
 export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&lane.returnedSince!==undefined;
 export function listTimeWords({lane,ask,age}:ListRow) {
- const subject=ask?'Ask':returnedOnly(lane)?'Decision':undefined;
+ const subject=ask?'Ask':returnedOnly(lane)?allHeld(lane)?'Hold':'Decision':undefined;
  if(!Number.isFinite(age))return `${subject??'Update'} time unknown`;
  const words=ageWords(age);
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
-export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?plural(lane.invalidAsks??0,'open status-line decision'):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
+export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?allHeld(lane)&&lane.holdNote?`Held: ${lane.holdNote}`:openWords(lane.invalidAsks??0,lane.held):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){
