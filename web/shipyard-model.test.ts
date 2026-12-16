@@ -1,6 +1,7 @@
 import {test,expect} from 'bun:test';
 import type {Lane} from './stations';
-import {nameRows,yardOf} from './shipyard-model';
+import {NAME_SPACING_PX,nameRows,startZoom,yardOf} from './shipyard-model';
+import {ISO,fitYard,yardCols,yardLayout} from './scenes';
 
 test('a berth name breaks only between words and ends at a whole word',()=>{
  expect(nameRows('Compare three cache layers',12,3)).toEqual(['Compare','three cache','layers']);
@@ -19,4 +20,18 @@ test('a hyphen-joined name breaks after a hyphen, and inside a piece only when t
  expect(nameRows('infra-repo-architecture-review',16,3)).toEqual(['infra-repo-','architecture-','review']);
  expect(nameRows('api-retry-backoff',20,3)).toEqual(['api-retry-backoff']);
  expect(nameRows('cache-warmup-research',7,4)).toEqual(['cache-','warmup-','resear-','ch']);
+});
+
+const yardOfLanes=(n:number)=>Array.from({length:n},(_,i)=>({id:`l${i}`,name:`lane ${i}`,yard:'hull' as const,color:'#fff',hot:false,failed:false}));
+const startSpacing=(n:number,W:number,H:number,stacked:boolean)=>{
+ const {berths}=yardLayout(yardOfLanes(n),()=>null,yardCols(n),26,27),fit=fitYard(berths,ISO.yaw,ISO.pitch,W,H,26);
+ return 26*fit.fit*startZoom(fit.fit,26,fit.fitW,stacked);
+};
+
+test('a narrow side-by-side field with many lanes keeps every berth name at the start',()=>{
+ expect(startSpacing(20,560,400,false)).toBeGreaterThanOrEqual(NAME_SPACING_PX-1e-6);
+});
+
+test('the stacked phone layout starts about 190 px from berth to berth, whatever the field width',()=>{
+ expect(startSpacing(9,360,420,true)).toBeCloseTo(190,6);
 });

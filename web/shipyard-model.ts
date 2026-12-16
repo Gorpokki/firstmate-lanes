@@ -2,6 +2,15 @@ import type {Scene} from './ascii3d';
 import type {Berth} from './scenes';
 import type {Lane} from './stations';
 
+// the berth spacing, in px, at which every berth's name is drawn; closer berths keep only the selected name
+export const NAME_SPACING_PX=84;
+// The start zoom, relative to the fit: about 190 px from berth to berth. Side by side, it is no wider than the field fits every
+// column, but never so narrow that the names hide. The stacked phone layout keeps the 190 px start.
+export function startZoom(base:number,gx:number,fitW:number,stacked:boolean){
+ const per=Math.max(1,gx*base),spaced=Math.max(1,190/per);
+ return stacked?spaced:Math.max(1,NAME_SPACING_PX/per,Math.min(spaced,fitW/base));
+}
+
 // How far a berth's ship is built, by its lane: a frame only (holding), a hull in work (working: its two drones work it),
 // lit (needs you or waits), launched (done), or stalled (blocked or failed: a steady grey ship).
 export const yardOf=(lane:Lane)=>/blocked|failed/.test(lane.sourceState??'')?'stalled':lane.state==='done'?'launched':lane.state==='working'?'hull':lane.state==='needs you'||lane.state==='waiting'?'lit':'scaffold';
