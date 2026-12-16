@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import type {Fleet} from './stations';
-import {clickShown,deriveFleet,goneQuiet,shipPill,shippingIndex,shippingLanes,shownStates,YARD_SHOWN} from './fleet-model';
+import {clickShown,deriveFleet,goneQuiet,isOldDone,OLD_DONE_DAYS,shipPill,shippingIndex,shippingLanes,shownStates,yardLanes,YARD_SHOWN} from './fleet-model';
 
 const lane=(id:string,state:string,sourceState=state)=>({id,name:id,state,sourceState,secondMate:'',home:'main',now:'',asks:[]});
 const fleet:Fleet={updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,autonomyShare:.5,changedLanes:[],stationLanes:[lane('w','working'),lane('n','needs you'),lane('q','holding','working'),lane('p','holding','parked'),lane('b','holding','blocked'),lane('d','done')]};
@@ -68,4 +68,38 @@ test('a ship state pill names the state in words and shows nothing for unknown e
  expect(['working','paused','blocked','pr ready','stale'].map(state=>shipPill(ship(state))?.label)).toEqual(['working','paused','blocked','pr ready','stale']);
  expect(shipPill(ship('unknown'))).toBeNull();
  expect(shipPill(lane('s','working'))).toBeNull();
+});
+
+const NOW=Date.parse('2026-12-16T00:00:00Z'),ago=(days:number)=>new Date(NOW-days*864e5).toISOString();
+const done=(id:string,days?:number)=>({...lane(id,'done'),updatedAt:days===undefined?undefined:ago(days)});
+
+test('done lanes older than the cutoff fold out of their group; recent and undated ones stay',()=>{
+ const f:Fleet={...fleet,stationLanes:[lane('w','working'),done('new',1),done('edge',OLD_DONE_DAYS-0.01),done('old',OLD_DONE_DAYS+1),done('older',60),done('undated')]};
+ const board=deriveFleet(f,NOW),d=board.groups.find(g=>g.state==='done')!;
+ expect(d.lanes.map(l=>l.id).sort()).toEqual(['edge','new','undated']);
+ expect(d.old.map(l=>l.id).sort()).toEqual(['old','older']);
+ expect(board.old).toHaveLength(2);
+ expect(board.rows).toHaveLength(6); // the shipyard and its share still count every lane
+ expect(board.groups.find(g=>g.state==='working')!.old).toEqual([]);
+ expect(isOldDone({...lane('h','holding'),updatedAt:ago(90)},NOW)).toBe(false);
+});
+
+test('a done lane with Go zero time is unknown, not old',()=>{
+ const f:Fleet={...fleet,stationLanes:[lane('w','working'),{...lane('zero','done'),updatedAt:'0001-01-01T00:00:00Z'}]};
+ const board=deriveFleet(f,NOW),d=board.groups.find(g=>g.state==='done')!;
+ expect(d.lanes.map(l=>l.id)).toEqual(['zero']);
+ expect(board.old).toEqual([]);
+});
+
+test('a done group of only old lanes still shows, with every lane in its fold',()=>{
+ const f:Fleet={...fleet,stationLanes:[lane('w','working'),done('a',20),done('b',30)]};
+ const d=deriveFleet(f,NOW).groups.find(g=>g.state==='done')!;
+ expect([d.lanes.length,d.old.map(l=>l.id).sort()]).toEqual([0,['a','b']]);
+});
+
+test('the shipyard leaves the older done ships out until the row opens',()=>{
+ const board=deriveFleet({...fleet,stationLanes:[lane('w','working'),done('new',1),done('old',40)]},NOW);
+ expect(yardLanes(board,YARD_SHOWN,false).map(l=>l.id).sort()).toEqual(['new','w']);
+ expect(yardLanes(board,YARD_SHOWN,true).map(l=>l.id).sort()).toEqual(['new','old','w']);
+ expect(yardLanes(board,['working'],true).map(l=>l.id)).toEqual(['w']);
 });
