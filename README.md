@@ -5,6 +5,71 @@ The web board, phone board, terminal and `--json` use the same fleet contract.
 On the web every station sits inside the board: a top bar, a station rail and a fleet strip with one mark per lane; a lane that changes state lights its mark once. On a phone the stations sit in a bar at the foot.
 List, Fleet and Lane show the board summary. Ask hides the summary, and hides the rail and the strip until `z` shows them.
 
+## Install from a release
+
+Each release on the GitHub releases page has four archives and one checksum file:
+
+- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds one file, `fmlanes`.
+- `SHA256SUMS`, which lists the SHA-256 hash of every archive.
+
+Set the placeholders to match your release and machine:
+
+```sh
+VERSION=X.Y.Z
+OS=darwin     # or linux
+ARCH=arm64    # or amd64
+BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
+```
+
+1. Download the archive for your OS and architecture, and `SHA256SUMS`, into one empty directory.
+   A `curl` download is shown here:
+
+   ```sh
+   curl -fsSLO "$BASE/firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
+   curl -fsSLO "$BASE/SHA256SUMS"
+   ```
+
+2. Verify the archive against `SHA256SUMS`. The `--ignore-missing` flag skips the archives you did not download. Each downloaded archive must print `OK`:
+
+   ```sh
+   shasum -a 256 -c --ignore-missing SHA256SUMS   # macOS
+   sha256sum -c --ignore-missing SHA256SUMS       # Linux
+   ```
+
+   Do not continue if a line prints `FAILED`. Download the archive again.
+
+3. Extract the archive. It creates `fmlanes` in the current directory:
+
+   ```sh
+   tar -xzf "firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
+   ```
+
+4. Move `fmlanes` into a directory on your `PATH`, such as `/usr/local/bin`:
+
+   ```sh
+   sudo mv fmlanes /usr/local/bin/
+   ```
+
+5. Run it. `fmlanes --help` lists the flags and exits with status 0:
+
+   ```sh
+   fmlanes --help
+   fmlanes --home <fleet-home> --once
+   ```
+
+   `--home` names the fleet home the board reads. See [Build and run](#build-and-run) for the other flags.
+
+**macOS note.** The binary is not signed with an Apple Developer ID; it has only an ad-hoc signature.
+macOS marks a file that a browser downloaded as quarantined, and it can block the first run.
+If macOS blocks `fmlanes`, remove the quarantine flag from the installed file:
+
+```sh
+xattr -d com.apple.quarantine /usr/local/bin/fmlanes
+```
+
+If `xattr` reports `No such xattr`, the flag is not set and no change is needed.
+A `curl` download, as in step 1, does not set the flag.
+
 ## Build and run
 
 Requires Go 1.27.5 or later. Bun is needed to rebuild the web bundle or convert models.
