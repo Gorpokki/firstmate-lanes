@@ -114,14 +114,11 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 	return out, hidden
 }
 
-// shipLive is the state the ship rules read. A pending-reply marker is delivery bookkeeping, not
-// blockage or liveness: when the markers are the only open decisions, the latest state verb
-// decides. A working line older than two hours is stale.
+// shipLive is the state the ship rules read. Lane state already leaves delivery markers out, so
+// a lane whose only open decisions are markers reads its latest state verb. A working line older
+// than two hours is stale.
 func shipLive(l Lane, at time.Time) string {
 	live := l.State
-	if len(l.Decisions) > 0 && !slices.ContainsFunc(l.Decisions, func(d Decision) bool { return !strings.HasPrefix(d.Key, "pending-reply-") }) {
-		live = laneState(l.Events, nil)
-	}
 	if live != "working" {
 		return live
 	}
@@ -184,7 +181,7 @@ func shipBlocked(l Lane) bool {
 		if d.Verb != "blocked" {
 			return false
 		}
-		live = live || !strings.HasPrefix(d.Key, "pending-reply-")
+		live = live || !deliveryMarker(d)
 	}
 	return live
 }
@@ -194,6 +191,9 @@ func shipBlocked(l Lane) bool {
 // lane's status log, and its oldest known time is the lane's wait.
 func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, returned int) {
 	for _, d := range ds {
+		if deliveryMarker(d) {
+			continue // delivery bookkeeping, not a decision to return
+		}
 		if !d.At.IsZero() && d.At.Before(at.Add(-7*24*time.Hour)) {
 			hidden++
 			continue

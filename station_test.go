@@ -432,3 +432,26 @@ func TestExpiredAsksRemainVisibleOnlyForCurrentCaptainHolds(t *testing.T) {
 		})
 	}
 }
+
+// A pending-reply delivery marker is bookkeeping: alone it neither needs you nor counts as a
+// decision, and it does not hide a real decision or a real block on the same lane.
+func TestDeliveryMarkerIsNotADecision(t *testing.T) {
+	now := time.Now()
+	cases := []struct {
+		name, source, state string
+		lines               []string
+		count               int
+	}{
+		{"marker only", "working", "working", []string{statusLine(now, "working", "Ship cargo", 3*time.Minute), pendingMarker(now, time.Minute)}, 0},
+		{"marker and decision", "needs-decision", "needs you", []string{pendingMarker(now, 2*time.Minute), fmt.Sprintf("needs-decision [key=route] [at=%d]: north or south?\n", now.Add(-time.Minute).Unix())}, 1},
+		{"real block", "blocked", "needs you", []string{statusLine(now, "working", "Ship cargo", 3*time.Minute), fmt.Sprintf("blocked [key=host] [at=%d]: no free host\n", now.Add(-time.Minute).Unix())}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			row, _ := stationLane(ledgerEventLane("cargo", "ship", "", c.lines...), now)
+			if row.SourceState != c.source || row.State != c.state || row.InvalidAsks != c.count {
+				t.Fatalf("source=%q state=%q count=%d; want %q %q %d", row.SourceState, row.State, row.InvalidAsks, c.source, c.state, c.count)
+			}
+		})
+	}
+}
