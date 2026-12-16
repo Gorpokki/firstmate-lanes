@@ -217,5 +217,6 @@ test('same shown name: add the lane id; a second mate\'s own lane adds its tag; 
  expect(label([named('m1/a','Alpha','m1'),named('m1/b','Beta','m1')])).toEqual(['Alpha','Beta']);
  expect(label([named('m1/a','Alpha','m1'),named('m1/b','Alpha','m1'),named('m1/c','Alpha','m1'),named('m1/d','Beta','m1')])).toEqual(['Alpha · m1/a','Alpha · m1/b','Alpha · m1/c','Beta']);
  expect(label([named('m1','Alpha','','secondmate'),named('m1/m1','Alpha','m1')])).toEqual(['Alpha · m1 · second mate','Alpha · m1/m1']);
+ expect(label([named('m1/a','Runner farm','m1'),named('m1/b','runner-farm','m1'),named('m1/c','Beta','m1')])).toEqual(['Runner farm · m1/a','runner-farm · m1/b','Beta']);
  expect(label([named('m1','Alpha','','secondmate')])).toEqual(['Alpha · second mate']);
 });
