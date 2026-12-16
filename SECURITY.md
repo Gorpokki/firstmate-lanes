@@ -6,7 +6,7 @@ Only the latest minor release gets security fixes. Older minor releases do not.
 
 ## Threat model
 
-The board has no login and is built for a trusted private network. See the security notes in the [README](README.md) before you report an exposure that this model already states.
+The board has no login. Anyone who can reach it can read fleet data and submit confirmed answers. It is built for a trusted private network. Do not expose it to an untrusted network.
 
 ## Report a vulnerability
 
