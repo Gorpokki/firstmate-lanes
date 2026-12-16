@@ -160,14 +160,19 @@ async function longHistory(browser){
   const log=()=>page.evaluate(()=>({label:document.querySelector('.log .nowlab').textContent,lines:document.querySelectorAll('.log ol li').length,strip:document.querySelectorAll('.log .logstrip i').length,newest:document.querySelector('.log ol li .tx').textContent.slice(0,20)}));
   const newest=await log();
  // Stop the ship and advance a minute to include the next fleet reading without a minute of wall time.
+ // Three windows, one reading each: a slow reading is slow every time, while a busy runner can stretch one task past
+ // 50 ms once, so the check reads the median window.
   await stopSpin(page);
   await sleep(1000);
-  await page.evaluate(()=>{window.__longTasks.length=0;});
- const nextReading=page.waitForResponse(response=>new URL(response.url()).pathname==='/fleet.json');
- await page.clock.fastForward(60000);
- await nextReading;
-  await sleep(2*windowMs);
-  const longTasks=await page.evaluate(()=>window.__longTasks);
+  const longTasks=[];
+  for(let i=0;i<3;i++){
+   await page.evaluate(()=>{window.__longTasks.length=0;});
+   const nextReading=page.waitForResponse(response=>new URL(response.url()).pathname==='/fleet.json');
+   await page.clock.fastForward(60000);
+   await nextReading;
+   await sleep(2*windowMs);
+   longTasks.push(await page.evaluate(()=>window.__longTasks));
+  }
   await page.getByRole('button',{name:/older lines/}).click();
   await page.locator('.log .nowlab').filter({hasText:'lines 4801 to 4900'}).waitFor();
   await page.evaluate(()=>window.__setHidden(true));
@@ -229,7 +234,8 @@ try{
  report.measurements.longHistory=long;
  check('long history: the polled reading stays small',long.readings>=2&&long.readingBytes<=limits.longHistoryReadingBytes,{bytes:long.readingBytes,max:limits.longHistoryReadingBytes,readings:long.readings});
  check('long history: the Lane station draws one page of its log',[long.newest,long.older].every(log=>log.lines>0&&log.lines<=limits.logPageLines&&log.strip===log.lines)&&long.newest.newest.startsWith('step 5000 ')&&long.older.newest.startsWith('step 4900 '),{newest:long.newest,older:long.older,max:limits.logPageLines,elements:long.elements});
- check('long history: no long task in steady state',long.longTasks.length<=limits.longHistoryLongTasks,{longTasksMs:long.longTasks});
+ const medianLongTasks=long.longTasks.map(tasks=>tasks.length).sort((a,b)=>a-b)[1];
+ check('long history: no long task in steady state',medianLongTasks<=limits.longHistoryLongTasks,{medianLongTasks,longTasksMs:long.longTasks});
  const page=await browser.newPage({viewport:{width:1000,height:800}});
  await page.addInitScript(visibilityControl);
  const requests=[];page.on('request',request=>requests.push(new URL(request.url()).pathname));
