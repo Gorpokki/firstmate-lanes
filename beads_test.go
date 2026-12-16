@@ -182,7 +182,7 @@ func pendingResolved(now time.Time, age time.Duration) string {
 // A ledger item in progress makes a second mate a working ship only with fresh evidence: a status line inside the two-hour window or a working crew.
 func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
 	now := time.Now()
-	ledger := map[string]string{"gone": "working", "alive": "working", "crewed": "working", "bare": "working"}
+	ledger := map[string]string{"gone": "working", "alive": "working", "crewed": "working", "bare": "working", "held": "working blocked"}
 	crew := ledgerEventLane("crewed/task", "ship", "", statusLine(now, "working", "Ship task", time.Minute))
 	crew.SecondMate = "crewed"
 	fleet := BuildFleet([]Lane{
@@ -190,13 +190,14 @@ func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
 		ledgerEventLane("alive", "secondmate", "", statusLine(now, "working", "Fresh work", time.Hour)),
 		ledgerEventLane("crewed", "secondmate", ""),
 		{ID: "bare", Kind: "secondmate", Home: "main"},
+		{ID: "held", Kind: "secondmate", Home: "main"},
 		crew,
 	}, now)
 	admitShips(&fleet, ledger, nil)
 	want := map[string]struct {
 		state    string
 		shipping bool
-	}{"gone": {"stale", false}, "bare": {"stale", false}, "alive": {"working", true}, "crewed": {"working", true}}
+	}{"gone": {"stale", false}, "bare": {"stale", false}, "held": {"blocked", true}, "alive": {"working", true}, "crewed": {"working", true}}
 	for _, l := range fleet.Stations {
 		if got, ok := want[l.ID]; ok && (l.ShipState != got.state || l.Shipping != got.shipping) {
 			t.Fatalf("%s: ship state %q shipping %v, want %q shipping %v", l.ID, l.ShipState, l.Shipping, got.state, got.shipping)
