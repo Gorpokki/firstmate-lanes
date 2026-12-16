@@ -39,6 +39,42 @@ func TestParseAndFold(t *testing.T) {
 	}
 }
 
+func TestParseBareTokensAfterTags(t *testing.T) {
+	// The reported shape: a bare token used to glue the blocked line onto "started".
+	events := ParseLog("working [at=1797450000]: started\nblocked [at=1797450100] corr=abc123: runner out of disk")
+	if len(events) != 2 || events[1].Verb != "blocked" || events[1].Text != "runner out of disk" || events[1].At.Unix() != 1797450100 {
+		t.Fatalf("events = %+v", events)
+	}
+	if open := OpenDecisions(events, "ship"); laneState(events, open) != "blocked" {
+		t.Fatalf("state = %q, want blocked", laneState(events, open))
+	}
+	for line, want := range map[string]Event{
+		"blocked [at=5] corr=abc run=7 try=2: two more tokens":      {Verb: "blocked", Key: "default", Text: "two more tokens"},
+		"needs-decision [at=5] corr=abc [key=disk]: token then key": {Verb: "needs-decision", Key: "disk", Text: "token then key"},
+		"needs-decision [key=disk] corr=abc: key then token":        {Verb: "needs-decision", Key: "disk", Text: "key then token"},
+		"blocked [at=5] host=db:5432: cannot connect":               {Verb: "blocked", Key: "default", Text: "cannot connect"},
+		"blocked [at=5] corr=abc: :smile:":                          {Verb: "blocked", Key: "default", Text: ":smile:"},
+		"needs-decision [key=k] pr=https://github.com/o/r/pull/5":   {Verb: "needs-decision", Key: "k", Text: "pr=https://github.com/o/r/pull/5"},
+	} {
+		e, ok := parseLine(line)
+		if e.At = (time.Time{}); !ok || e != want {
+			t.Errorf("parseLine(%q) = %+v, %v; want %+v", line, e, ok, want)
+		}
+	}
+	// Anything else before the colon is still prose that continues the previous event.
+	for _, line := range []string{
+		"blocked [at=5] some words: text",
+		"blocked [at=5] corr=abc some words: text",
+		"blocked corr=abc: no bracket tag first",
+		"blocked [at=5] url=https://example.com/x",
+		"blocked [at=5] until=12:30",
+	} {
+		if e, ok := parseLine(line); ok {
+			t.Errorf("parseLine(%q) = %+v, want no event", line, e)
+		}
+	}
+}
+
 func TestSampleHome(t *testing.T) {
 	lanes, err := NewReader().Load("testdata/sample-home")
 	if err != nil {
