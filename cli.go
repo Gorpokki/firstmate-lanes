@@ -193,8 +193,6 @@ func cliPrintOnce(m *model, home string, reader *Reader, look *lastLook, asJSON 
 // version is set at release build time: -ldflags "-X main.version=<VERSION>".
 var version = "dev"
 
-func versionLine() string { return "fmlanes " + version }
-
 func main() {
 	home := flag.String("home", os.Getenv("FM_HOME"), "main home to read (default $FM_HOME)")
 	view := flag.String("view", "list", "start station: ask, list, fleet, lane")
@@ -213,7 +211,7 @@ func main() {
 	flag.Func("allow-host", "additional accepted Host name (repeatable)", func(value string) error { allow = append(allow, value); return nil })
 	flag.Parse()
 	if *showVersion {
-		fmt.Println(versionLine())
+		fmt.Println("fmlanes " + version)
 		return
 	}
 	if *convert != "" {
