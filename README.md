@@ -527,6 +527,8 @@ A commit identity may only be the GitHub noreply address `<id>+<login>@users.nor
 Identity allowances never apply to file content, paths, messages, or issue and PR text.
 The generic email shape rule skips one exact quoted synthetic credentialed-URL fixture in `lane_record_test.go`; the denylist and every other check still apply to that file.
 The generic private-IP shape rule skips one exact quoted synthetic host string in the Host-guard test `state_test.go`; the denylist and every other check still apply to that file.
+A commit's committer email may also be GitHub's web-flow address, the one GitHub uses to sign commits it creates; it is never allowed as an author email.
+The commit message scan skips Dependabot's exact `Signed-off-by` trailer line only when it is in the message's final trailer block; the denylist and every other check still apply to the message.
 Local prepublication scans can also check an issue's title and body by passing `--event-file` a JSON file shaped `{"issue": {"title": ..., "body": ...}}`.
 A file with no `issue` or `pull_request` object fails the scan.
 CI does not scan issues.
