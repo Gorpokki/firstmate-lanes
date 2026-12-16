@@ -54,7 +54,7 @@ function LaneLog({lane}:{lane:Lane}){
   <ol>{rows.toReversed().map((item,i)=><li key={i} tabIndex={0}><span className="at" title={item.at}>{when(item.at)}</span><b style={{color:logColor(item.state)}}>{item.state}</b><span className="tx">{item.text} <small>· {duration(item.lasted)}</small></span></li>)}</ol>
  </div>;
 }
-type CardProps={lane:Lane;ask:Ask;index:number;count:number;answer?:SittingAnswer;locked:boolean;sent:boolean;save:(kind:SittingAnswer['kind'],choice?:number,text?:string)=>void;defer:()=>void;undo:()=>void;openIndex:()=>void;ownRef:React.RefObject<HTMLInputElement>};
+type CardProps={lane:Lane;ask:Ask;index:number;count:number;answer?:SittingAnswer;locked:boolean;sent:boolean;save:(kind:SittingAnswer['kind'],choice?:number,text?:string)=>void;defer:()=>void;undo:()=>void;openIndex:()=>void;ownRef:React.RefObject<HTMLInputElement|null>};
 function Choices({ask,answer,save}:Pick<CardProps,'ask'|'answer'|'save'>){
  return <div className="opts">
   {ask.must_decide?.length?<ul className="why">{ask.must_decide.map(item=><li key={item}>{item}</li>)}</ul>:null}

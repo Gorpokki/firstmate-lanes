@@ -31,6 +31,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
     groups:
+      # react and react-dom must stay on the same version, so they and their
+      # types move in one PR, majors included. Listed first: the first
+      # matching group wins.
+      react:
+        patterns:
+          - react
+          - react-dom
+          - "@types/react"
+          - "@types/react-dom"
       bun-minor-and-patch:
         update-types:
           - minor

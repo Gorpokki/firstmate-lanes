@@ -47,7 +47,7 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
   </div>
  </details>;
 }
-type CardProps={item:SittingItem;lane:Lane;lead:boolean;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
+type CardProps={item:SittingItem;lane:Lane;lead:boolean;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
 // One ask: its lane, how long it has waited, the question, why it matters, the choices. A choice is kept here; the sitting sends them.
 function Card({item,lane,lead,raw,hinted,meshes,ownRef,onOpenLane,choose,own,skip,defer,grill,flipRaw}:CardProps){
  const {ask}=item,choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
