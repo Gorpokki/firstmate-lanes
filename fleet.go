@@ -12,6 +12,7 @@ type Fleet struct {
 	HiddenAsks    int           `json:"hiddenAsks"`
 	AutonomyShare float64       `json:"autonomyShare"`
 	ChangedLanes  []string      `json:"changedLanes"`
+	LastLookAt    *time.Time    `json:"lastLookAt,omitempty"` // when the last look was saved; absent when none exists
 	BeadsError    string        `json:"beadsError,omitempty"` // the Beads ledger read failed; fleet evidence still counts
 }
 
