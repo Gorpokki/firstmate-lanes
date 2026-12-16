@@ -481,14 +481,15 @@ func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
 		s, _ := stationLane(l, now)
 		got[l.ID] = s
 	}
-	if d := got["dated"]; d.Held != 1 || d.InvalidAsks != 1 || d.HoldNote != "Pick the route" || d.ReturnedSince == nil || !d.ReturnedSince.Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) {
+	holdDated, decisionAt := time.Date(2026, 1, 18, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 19, 0, 0, 0, 0, time.UTC)
+	if d := got["dated"]; d.Held != 1 || d.InvalidAsks != 1 || d.HoldNote != "Pick the route" || d.ReturnedSince != nil || d.HeldSince == nil || !d.HeldSince.Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) || !d.waitSince().Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("dated hold = %+v", d)
 	}
-	if d := got["undated"]; d.Held != 1 || d.HoldNote != "Wait for the owner" || d.ReturnedSince == nil || !d.ReturnedSince.IsZero() {
+	if d := got["undated"]; d.Held != 1 || d.HoldNote != "Wait for the owner" || d.ReturnedSince != nil || d.HeldSince == nil || !d.HeldSince.IsZero() || !d.waitSince().IsZero() {
 		t.Errorf("undated hold = %+v", d)
 	}
-	if d := got["both"]; d.Held != 1 || d.InvalidAsks != 2 {
-		t.Errorf("hold plus status-line decision = %+v, want 1 held of 2", d)
+	if d := got["both"]; d.Held != 1 || d.InvalidAsks != 2 || d.HeldSince == nil || !d.HeldSince.Equal(holdDated) || d.ReturnedSince == nil || !d.ReturnedSince.Equal(decisionAt) || !d.waitSince().Equal(decisionAt) {
+		t.Errorf("hold plus status-line decision = %+v, want 1 held of 2 whose wait is its decision's %v", d, decisionAt)
 	}
 	if w := returnedWords(2, 1); w != "1 open status-line decision and 1 open hold went back to the crew." {
 		t.Errorf("mixed words %q", w)

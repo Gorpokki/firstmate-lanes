@@ -29,8 +29,9 @@ type StationLane struct {
 	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
 	InvalidAsks   int             `json:"invalidAsks"`
 	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
-	Held          int             `json:"held,omitempty"`     // how many of InvalidAsks are backlog holds, not status-line decisions
-	HoldNote      string          `json:"holdNote,omitempty"` // first line of the first hold note
+	HeldSince     *time.Time      `json:"heldSince,omitempty"` // the backlog hold's (since YYYY-MM-DD); zero when the line has none
+	Held          int             `json:"held,omitempty"`      // how many of InvalidAsks are backlog holds, not status-line decisions
+	HoldNote      string          `json:"holdNote,omitempty"`  // first line of the first hold note
 	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool            // the lane has its own status log
@@ -201,9 +202,13 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 			continue
 		}
 		returned++
-		if out.ReturnedSince == nil || out.ReturnedSince.IsZero() || (!d.At.IsZero() && d.At.Before(*out.ReturnedSince)) {
-			since := d.At
-			out.ReturnedSince = &since
+		since := &out.ReturnedSince
+		if d.Verb == "captain-hold" {
+			since = &out.HeldSince
+		}
+		if *since == nil || (*since).IsZero() || (!d.At.IsZero() && d.At.Before(**since)) {
+			when := d.At
+			*since = &when
 		}
 		if d.Verb == "captain-hold" { // a backlog hold has no status line to keep its text
 			out.Held++
@@ -226,6 +231,8 @@ func (l StationLane) waitSince() time.Time {
 	}
 	if len(l.Asks) == 0 && l.ReturnedSince != nil {
 		t = *l.ReturnedSince
+	} else if len(l.Asks) == 0 && l.HeldSince != nil {
+		t = *l.HeldSince
 	} else if len(l.Asks) == 0 && l.State == "needs you" {
 		t = l.UpdatedAt
 	}
