@@ -65,6 +65,11 @@ func parseLine(s string) (Event, bool) {
 	}
 	e := Event{Verb: verb, Key: "default"}
 	rest, keyed := s[len(verb):], false
+	// Bare name=value tokens after the bracket tags (`blocked [at=N] corr=X: text`)
+	// are metadata too: drop them so the line reads as its tags alone.
+	if m := tokenHeadRe.FindStringSubmatch(rest); m != nil {
+		rest = strings.Join(bracketRe.FindAllString(m[1], -1), "") + rest[len(m[1]):]
+	}
 	tags := func() {
 		for rest = strings.TrimLeft(rest, " "); strings.HasPrefix(rest, "["); rest = strings.TrimLeft(rest, " ") {
 			end := strings.IndexByte(rest, ']')
@@ -156,13 +161,24 @@ func OpenDecisions(events []Event, kind string) []Decision {
 	return open
 }
 
+// deliveryMarker reports a pending-reply- key: Firstmate's reserved parent-delivery marker. It is
+// delivery bookkeeping, not a decision for anyone, so lane state and decision counts leave it out.
+func deliveryMarker(d Decision) bool {
+	return strings.HasPrefix(d.Key, "pending-reply-")
+}
+
 func laneState(events []Event, open []Decision) string {
+	blocked := false
 	for _, d := range open {
+		if deliveryMarker(d) {
+			continue
+		}
 		if d.Verb != "blocked" {
 			return "needs-decision"
 		}
+		blocked = true
 	}
-	if len(open) > 0 {
+	if blocked {
 		return "blocked"
 	}
 	if e, ok := latestStateEvent(events); ok {
@@ -193,6 +209,9 @@ var (
 	mateRe    = regexp.MustCompile(`^- (\S+) - (.*)$`)
 	verbRe    = regexp.MustCompile(`^[a-z][a-z0-9-]*`)
 	slugRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	bracketRe = regexp.MustCompile(`\[[^\]]*\]`)
+	// tokenHeadRe: one or more bracket tags, then at least one bare token, tags and tokens in any order.
+	tokenHeadRe = regexp.MustCompile(`^( *\[[^\]]*\](?: *\[[^\]]*\])*(?: +[A-Za-z][\w.-]*=[^\s\[\]]+(?: *\[[^\]]*\])*)+ *):(?: |$)`)
 )
 
 func lines(path string) []string {
