@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {LastWord} from './display-text';
 import {MODES} from './ascii3d';
 import {clickShown,deriveFleet,goneQuiet,OLD_DONE_DAYS,shipPill,shippingIndex,shippingLanes,shownStates,yardLanes,YARD_SHOWN,type FleetDisplay} from './fleet-model';
 import {Holo,fieldKey,setShipView,useShipView} from './Holo';
@@ -55,7 +56,7 @@ function Panel({sel,meshes,onOpen}:{sel:Lane;meshes:ShipMesh[];onOpen:(id:string
   <h2>{sel.name}</h2>
   <div className="state"><i style={{background:stateColors[sel.state]}}/><b>{sel.state}</b> <ShipPill lane={sel}/></div>
   <p className="sw">{laneWords(sel)}</p>
-  {sel.now&&<><span className="nowlab">Crew's last word</span><p>{sel.now}</p></>}
+  {sel.now&&<><span className="nowlab">Crew's last word</span><LastWord text={sel.now}/></>}
   <div><button type="button" className="link" onClick={()=>onOpen(sel.id)}>open the lane ▸<Key k="enter"/></button></div>
  </aside>;
 }
