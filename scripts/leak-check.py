@@ -202,13 +202,19 @@ def self_test():
             result = run()
             assert result.returncode == 1
             assert content not in result.stdout + result.stderr
-            for event in ({"pull_request": {"title": content, "body": ""}}, {"pull_request": {"title": "safe", "body": content}}):
-                result = run(event=event)
-                assert result.returncode == 1
-                assert content not in result.stdout + result.stderr
-        Path(directory, "event.json").unlink()
         sample.write_text("safe synthetic content")
         commit()
+        for text, event in (
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": DEPENDABOT_SIGNOFF, "body": ""}}),
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": "safe", "body": DEPENDABOT_SIGNOFF}}),
+            (DEPENDABOT_SIGNOFF, {"pull_request": {"title": "safe", "body": "Bump synthetic\n\n" + DEPENDABOT_SIGNOFF}}),
+            (WEB_FLOW_EMAIL, {"pull_request": {"title": WEB_FLOW_EMAIL, "body": ""}}),
+            (WEB_FLOW_EMAIL, {"pull_request": {"title": "safe", "body": "Bump synthetic\n\n" + WEB_FLOW_EMAIL}}),
+        ):
+            result = run(event=event)
+            assert result.returncode == 1
+            assert text not in result.stdout + result.stderr
+        Path(directory, "event.json").unlink()
 
     def tree_and_history_checks():
         sample.write_text(noreply)
