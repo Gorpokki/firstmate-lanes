@@ -190,6 +190,11 @@ func cliPrintOnce(m *model, home string, reader *Reader, look *lastLook, asJSON 
 	return nil
 }
 
+// version is set at release build time: -ldflags "-X main.version=<VERSION>".
+var version = "dev"
+
+func versionLine() string { return "fmlanes " + version }
+
 func main() {
 	home := flag.String("home", os.Getenv("FM_HOME"), "main home to read (default $FM_HOME)")
 	view := flag.String("view", "list", "start station: ask, list, fleet, lane")
@@ -203,9 +208,14 @@ func main() {
 	convert := flag.String("convert-ships", "", "convert GLB models from this source root")
 	output := flag.String("output", "", "conversion output directory (default <source>/converted)")
 	recordings := flag.String("recordings", "", "directory of lane recordings for /playback (default: the built-in samples)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	var allow []string
 	flag.Func("allow-host", "additional accepted Host name (repeatable)", func(value string) error { allow = append(allow, value); return nil })
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(versionLine())
+		return
+	}
 	if *convert != "" {
 		if err := cliConvertShips(*home, *convert, *output); err != nil {
 			cliFail(err)
