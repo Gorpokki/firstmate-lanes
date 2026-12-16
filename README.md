@@ -21,6 +21,8 @@ ARCH=arm64    # or amd64
 BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
 ```
 
+`OWNER` is the GitHub account that hosts this repository; replace it before you run the `curl` commands.
+
 1. Download the archive for your OS and architecture, and `SHA256SUMS`, into one empty directory.
    A `curl` download is shown here:
 
@@ -44,9 +46,10 @@ BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
    tar -xzf "firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
    ```
 
-4. Move `fmlanes` into a directory on your `PATH`, such as `/usr/local/bin`:
+4. Move `fmlanes` into a directory on your `PATH`, such as `/usr/local/bin`. Create the directory first if it does not exist:
 
    ```sh
+   sudo mkdir -p /usr/local/bin
    sudo mv fmlanes /usr/local/bin/
    ```
 
