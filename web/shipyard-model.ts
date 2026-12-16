@@ -8,16 +8,18 @@ export const yardOf=(lane:Lane)=>/blocked|failed/.test(lane.sourceState??'')?'st
 export const YARD_KEY=['How far built · frame: holding · hull: working · launched: done','Its state · lit: needs you or waiting · grey ship: blocked'];
 export const YARD_HELP='drag moves the yard · shift + drag or two fingers turn it · the wheel or a pinch zooms · double click or double tap: the start';
 
-// A name in rows of at most w letters, cut only between words; a word longer than a row is hyphenated. Past `rows`
-// rows the name ends at its last whole word, with "…".
+// A name in rows of at most w letters, cut only between words and after a hyphen; a piece longer than a row is hyphenated.
+// Past `rows` rows the name ends at its last whole word, with "…".
 export function nameRows(t:string,w:number,rows=2):string[]{
- const words=t.trim().split(/\s+/),out:{t:string;n:number}[]=[]; // n: whole words that end in this row
+ const pieces=t.trim().split(/\s+/).flatMap(word=>word.split(/(?<=-)/).map((s,i,all)=>({s,sp:i===0,end:i===all.length-1}))),out:{t:string;n:number}[]=[]; // n: whole words that end in this row
  let line='',n=0;
  const push=()=>{out.push({t:line,n});line='';n=0;};
- for(let word of words){
-  if(line&&line.length+1+word.length>w)push();
+ for(const piece of pieces){
+  let word=piece.s;
+  const gap=line?(piece.sp?1:0):0;
+  if(line&&line.length+gap+word.length>w)push();
   while(word.length>w){if(line)push();line=word.slice(0,w-1)+'-';word=word.slice(w-1);push();}
-  line=line?`${line} ${word}`:word;n++;
+  line=line?`${line}${piece.sp?' ':''}${word}`:word;if(piece.end)n++;
  }
  if(line)push();
  if(out.length<=rows)return out.map(o=>o.t);
