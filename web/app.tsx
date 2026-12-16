@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { laneLabel, laneLabels } from "./lane-labels";
 import { shownText } from "./display-text";
 import { createRoot } from "react-dom/client";
 import {
@@ -339,7 +340,8 @@ function FindBox(p: {
 }) {
 	const [query, setQuery] = useState(""),
 		[index, setIndex] = useState(0);
-	const { rows, n } = findLanes(p.fleet, query);
+	const { rows, n } = findLanes(p.fleet, query),
+		labels = laneLabels(p.fleet.stationLanes);
 	const move = (step: number) =>
 		setIndex((i) => Math.max(0, Math.min(rows.length - 1, i + step)));
 	const key = (e: React.KeyboardEvent) => {
@@ -369,12 +371,12 @@ function FindBox(p: {
 			/>
 			{rows.map((lane, i) => (
 				<button
-					key={lane.id}
+					key={`${lane.id}|${lane.secondMate}`}
 					className={`hit${i === index ? " sel" : ""}`}
 					onClick={() => p.openLane(lane.id)}
 				>
 					<i style={{ background: stateColors[lane.state] }} />
-					<b>{lane.name}</b>
+					<b>{laneLabel(labels, lane)}</b>
 					<span className="lab">{lane.state}</span>
 					<span>{laneWords(lane)}</span>
 					<span className="q2">

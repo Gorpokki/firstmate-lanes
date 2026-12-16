@@ -466,7 +466,8 @@ func (m model) fleetView(w, h int) []string {
 	lanes := m.listLanes()
 	selected, _ := m.selectedLane()
 	sel := m.selIndex()
-	rows := []string{dim.Render("1 needs you · 2 waiting · 3 working · 4 holding · 5 done"), dim.Render("r Shipping now · s heat / shipyard · ↑↓ select"), dim.Render("filter " + m.fleetFilter + " · " + selected.Name)}
+	labels := laneLabels(m.fleet.Stations)
+	rows := []string{dim.Render("1 needs you · 2 waiting · 3 working · 4 holding · 5 done"), dim.Render("r Shipping now · s heat / shipyard · ↑↓ select"), dim.Render("filter " + m.fleetFilter + " · " + labels[laneKey(selected)])}
 	if m.fleetDisplay == fleetShipyard {
 		cellWidth := min(32, max(24, w/2))
 		cols := max(1, w/cellWidth)
@@ -479,7 +480,7 @@ func (m model) fleetView(w, h int) []string {
 			cells := []string{}
 			for i := first; i < min(first+cols, len(lanes)); i++ {
 				lane := lanes[i]
-				title := lane.Name
+				title := labels[laneKey(lane)]
 				if i == sel {
 					title = "› " + title
 				}
@@ -507,7 +508,7 @@ func (m model) fleetView(w, h int) []string {
 				if lane.State == "working" && m.tick%2 == 0 {
 					mark = "*"
 				}
-				names = append(names, fit(fg(stateColor(lane.State)).Render(mark+" "+lane.Name), cellWidth))
+				names = append(names, fit(fg(stateColor(lane.State)).Render(mark+" "+labels[laneKey(lane)]), cellWidth))
 				states = append(states, fit(dim.Render("  "+lane.State), cellWidth))
 			}
 			rows = append(rows, strings.Join(names, ""), strings.Join(states, ""))
@@ -516,7 +517,7 @@ func (m model) fleetView(w, h int) []string {
 	if len(lanes) == 0 {
 		rows = append(rows, dim.Render("NO LANES MATCH"))
 	}
-	return frame("Fleet", cOrange, selected.Name, rows, w, h)
+	return frame("Fleet", cOrange, labels[laneKey(selected)], rows, w, h)
 }
 
 func (m model) shippingView(w, h int) []string {
@@ -530,7 +531,7 @@ func (m model) shippingView(w, h int) []string {
 		return frame(title, cOrange, "", append(rows, "No lanes are shipping now."), w, h)
 	}
 	lane := m.fleet.Stations[m.shipping[m.shipIndex]]
-	rows = append(rows, fg(stateColor(lane.State)).Render(lane.Name), pill(lane.ShipState, shipStateColor[lane.ShipState])+dim.Render(" "+strings.Join(slices.DeleteFunc([]string{lane.Bead, lane.Home, shipFor(lane.ID)}, func(s string) bool { return s == "" }), " · ")))
+	rows = append(rows, fg(stateColor(lane.State)).Render(laneLabels(m.fleet.Stations)[laneKey(lane)]), pill(lane.ShipState, shipStateColor[lane.ShipState])+dim.Render(" "+strings.Join(slices.DeleteFunc([]string{lane.Bead, lane.Home, shipFor(lane.ID)}, func(s string) bool { return s == "" }), " · ")))
 	rows = append(rows, shipLines(lane, m.tick, min(w-4, 80), min(h-4, 18))...)
 	return frame(title, cOrange, fmt.Sprintf("%d of %d", m.shipIndex+1, n), rows, w, h)
 }
