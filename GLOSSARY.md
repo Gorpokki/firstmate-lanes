@@ -117,7 +117,7 @@ The third display of the Fleet station: one ship at a time, which the user steps
 _Avoid_: ship carousel
 
 **Ship state**:
-The live state of one task: working, paused, blocked or pr ready. Only working, blocked and pr ready ship; paused is shown in the lane's detail and does not ship. Stale or missing evidence, and a lane with no status log of its own, makes it unknown. The task's `bead=` is shown beside it and does not decide it.
+The live state of one task or second mate: working, paused, blocked, pr ready or stale. Only working, blocked and pr ready ship; paused is shown in the lane's detail and does not ship. Stale is a second mate whose only evidence is an in-progress Beads item, with no working line from the last two hours and no working crew; it is shown in the lane's detail and does not ship. Stale or missing evidence, and a lane with no status log of its own, makes it unknown. The task's `bead=` is shown beside it and does not decide it.
 _Avoid_: ship status, PR state
 
 **Holo view**:
