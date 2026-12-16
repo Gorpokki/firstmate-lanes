@@ -20,6 +20,8 @@ test('a hyphen-joined name breaks after a hyphen, and inside a piece only when t
  expect(nameRows('infra-repo-architecture-review',16,3)).toEqual(['infra-repo-','architecture-','review']);
  expect(nameRows('api-retry-backoff',20,3)).toEqual(['api-retry-backoff']);
  expect(nameRows('cache-warmup-research',7,4)).toEqual(['cache-','warmup-','resear-','ch']);
+ expect(nameRows('cache-warmup-research-plan-update',11,3)).toEqual(['cache-','warmup-','research-…']);
+ expect(nameRows('infra-repo-architecture-review-notes',11,2)).toEqual(['infra-…']);
 });
 
 const yardOfLanes=(n:number)=>Array.from({length:n},(_,i)=>({id:`l${i}`,name:`lane ${i}`,yard:'hull' as const,color:'#fff',hot:false,failed:false}));

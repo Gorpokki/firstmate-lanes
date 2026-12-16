@@ -21,25 +21,25 @@ export const YARD_HELP='drag moves the yard · shift + drag or two fingers turn 
 // A name in rows of at most w letters, cut only between words and after a hyphen; a piece longer than a row is hyphenated.
 // Past `rows` rows the name ends at its last whole word, with "…".
 export function nameRows(t:string,w:number,rows=2):string[]{
- const pieces=t.trim().split(/\s+/).flatMap(word=>word.split(/(?<=-)/).map((s,i,all)=>({s,sp:i===0,end:i===all.length-1}))),out:{t:string;n:number}[]=[]; // n: whole words that end in this row
- let line='',n=0;
- const push=()=>{out.push({t:line,n});line='';n=0;};
+ const pieces=t.trim().split(/\s+/).flatMap(word=>word.split(/(?<=-)/).map((s,i)=>({s,sp:i===0}))),out:{t:string;stops:number[]}[]=[]; // stops: where each whole piece of the row ends
+ let line='',stops:number[]=[];
+ const push=()=>{out.push({t:line,stops});line='';stops=[];};
  for(const piece of pieces){
   let word=piece.s;
   const gap=line?(piece.sp?1:0):0;
   if(line&&line.length+gap+word.length>w)push();
   while(word.length>w){if(line)push();line=word.slice(0,w-1)+'-';word=word.slice(w-1);push();}
-  line=line?`${line}${piece.sp?' ':''}${word}`:word;if(piece.end)n++;
+  line=line?`${line}${piece.sp?' ':''}${word}`:word;stops.push(line.length);
  }
  if(line)push();
  if(out.length<=rows)return out.map(o=>o.t);
  const keep=out.slice(0,rows);
  for(;;){
-  while(keep.length&&!keep.at(-1)!.n)keep.pop(); // a row that ends inside a word goes, with the rows that led to it
+  while(keep.length&&keep.at(-1)!.stops.at(-1)!==keep.at(-1)!.t.length)keep.pop(); // a row that ends inside a word goes, with the rows that led to it
   const last=keep.at(-1);
   if(!last)return [t.slice(0,w-1)+'…'];
   if(last.t.length+1<=w)return [...keep.slice(0,-1).map(o=>o.t),last.t+'…'];
-  if(last.n>1)keep[keep.length-1]={t:last.t.slice(0,last.t.lastIndexOf(' ')),n:last.n-1}; // no room for the "…": the row gives up a word
+  if(last.stops.length>1)keep[keep.length-1]={t:last.t.slice(0,last.stops.at(-2)!),stops:last.stops.slice(0,-1)}; // no room for the "…": the row gives up a piece
   else if(keep.length<rows)return [...keep.map(o=>o.t),'…'];
   else keep.pop();
  }
