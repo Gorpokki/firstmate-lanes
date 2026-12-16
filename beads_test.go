@@ -179,6 +179,31 @@ func pendingResolved(now time.Time, age time.Duration) string {
 	return fmt.Sprintf("resolved [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-resolved: host back\n", now.Add(-age).Unix())
 }
 
+// A ledger item in progress makes a second mate a working ship only with fresh evidence: a status line inside the two-hour window or a working crew.
+func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
+	now := time.Now()
+	ledger := map[string]string{"gone": "working", "alive": "working", "crewed": "working", "bare": "working"}
+	crew := ledgerEventLane("crewed/task", "ship", "", statusLine(now, "working", "Ship task", time.Minute))
+	crew.SecondMate = "crewed"
+	fleet := BuildFleet([]Lane{
+		ledgerEventLane("gone", "secondmate", "", statusLine(now, "working", "Old work", now.Sub(time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)))),
+		ledgerEventLane("alive", "secondmate", "", statusLine(now, "working", "Fresh work", time.Hour)),
+		ledgerEventLane("crewed", "secondmate", ""),
+		{ID: "bare", Kind: "secondmate", Home: "main"},
+		crew,
+	}, now)
+	admitShips(&fleet, ledger, nil)
+	want := map[string]struct {
+		state    string
+		shipping bool
+	}{"gone": {"stale", false}, "bare": {"stale", false}, "alive": {"working", true}, "crewed": {"working", true}}
+	for _, l := range fleet.Stations {
+		if got, ok := want[l.ID]; ok && (l.ShipState != got.state || l.Shipping != got.shipping) {
+			t.Fatalf("%s: ship state %q shipping %v, want %q shipping %v", l.ID, l.ShipState, l.Shipping, got.state, got.shipping)
+		}
+	}
+}
+
 // A ledger child that keeps the output pipe open cannot hold the board past the read's bound.
 func TestBeadsReadIsBoundedWhenChildHoldsPipe(t *testing.T) {
 	dir := t.TempDir()

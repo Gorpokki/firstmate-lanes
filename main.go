@@ -596,7 +596,7 @@ func (m model) askView(w, h int) []string {
 }
 
 // The ship state pill: a word in its colour, so the colour never carries the state alone.
-var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue}
+var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue, "stale": cGray}
 
 func stateColor(s string) string {
 	switch s {

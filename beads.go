@@ -86,7 +86,9 @@ func beadsHomes(data []byte) (map[string]string, error) {
 // id, which is the ledger's exact home label, and one per main-home task. A
 // second mate's ship state is the first of working, pr ready and blocked that its
 // Beads items, its own status log or its tasks show; its tasks then ship only
-// through it, so two sources never make two ships. A ledger error is reported as
+// through it, so two sources never make two ships. An in-progress Beads item is
+// working only with fresh evidence, a live crew or a status line inside the
+// two-hour window; without it the mate reads stale and does not ship. A ledger error is reported as
 // such, and the fleet's own evidence still counts.
 func admitShips(fleet *Fleet, homes map[string]string, err error) {
 	if err != nil {
@@ -104,6 +106,9 @@ func admitShips(fleet *Fleet, homes map[string]string, err error) {
 					break
 				}
 			}
+			if l.ShipState == "unknown" && homes[l.ID] == "working" {
+				l.ShipState = "stale" // in progress in the ledger, with no fresh evidence
+			}
 			l.Shipping = shipsNow(l.ShipState)
 		case l.SecondMate != "":
 			l.Shipping = false // it ships through its second mate
@@ -117,7 +122,9 @@ func isMate(l StationLane) bool { return l.kind == "secondmate" && l.Home == "ma
 func shipEvidence(lanes []StationLane, homes map[string]string) map[string]bool {
 	evidence := map[string]bool{}
 	for mate, state := range homes {
-		evidence[mate+"\x00"+state] = true
+		if state != "working" { // an in-progress item alone is not fresh: a status line or a crew must show it
+			evidence[mate+"\x00"+state] = true
+		}
 	}
 	for _, l := range lanes {
 		switch {
