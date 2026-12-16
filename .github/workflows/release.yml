@@ -51,6 +51,9 @@ jobs:
             arch="${target#*/}"
             archive="firstmate-lanes_${version}_${os}_${arch}.tar.gz"
             CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-X main.version=$version" -o dist/fmlanes .
+            # Binary mode: govulncheck v1.11.0 (newest release) cannot load the
+            # Go 1.27 standard library in source mode. Exits nonzero on any finding.
+            go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary dist/fmlanes
             tar -czf "dist/$archive" -C dist fmlanes
             rm dist/fmlanes
           done
