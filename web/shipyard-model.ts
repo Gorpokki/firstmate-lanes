@@ -3,7 +3,8 @@ import type {Berth} from './scenes';
 import type {Lane} from './stations';
 
 // the berth spacing, in px, at which every berth's name is drawn; closer berths keep only the selected name
-export const NAME_SPACING_PX=84;
+const NAME_SPACING_PX=84;
+export const namesShown=(spacingPx:number)=>spacingPx>=NAME_SPACING_PX-1e-9; // the floating-point rounding of a spacing set to the floor
 // The start zoom, relative to the fit: about 190 px from berth to berth. Side by side, it is no wider than the field fits every
 // column, but never so narrow that the names hide. The stacked phone layout keeps the 190 px start.
 export function startZoom(base:number,gx:number,fitW:number,stacked:boolean){

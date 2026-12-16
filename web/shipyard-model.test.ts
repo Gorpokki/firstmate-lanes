@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import type {Lane} from './stations';
-import {NAME_SPACING_PX,nameRows,startZoom,yardOf} from './shipyard-model';
+import {nameRows,namesShown,startZoom,yardOf} from './shipyard-model';
 import {ISO,fitYard,yardCols,yardLayout} from './scenes';
 
 test('a berth name breaks only between words and ends at a whole word',()=>{
@@ -29,7 +29,8 @@ const startSpacing=(n:number,W:number,H:number,stacked:boolean)=>{
 };
 
 test('a narrow side-by-side field with many lanes keeps every berth name at the start',()=>{
- expect(startSpacing(20,560,400,false)).toBeGreaterThanOrEqual(NAME_SPACING_PX-1e-6);
+ expect(namesShown(startSpacing(20,560,400,false))).toBe(true);
+ expect(namesShown(startSpacing(12,421,300,false))).toBe(true);
 });
 
 test('the stacked phone layout starts about 190 px from berth to berth, whatever the field width',()=>{
