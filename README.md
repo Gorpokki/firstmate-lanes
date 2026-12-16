@@ -17,8 +17,10 @@ go build -o fmlanes .
 ./fmlanes --home "$FM_HOME" --serve 127.0.0.1:7777
 ./fmlanes --home testdata/sample-home --json
 ./fmlanes --home testdata/sample-home --once --view lane --size 120x34
+./fmlanes --version
 ```
 
+A source build reports `fmlanes dev`; release archives report their release number.
 `--view` accepts `ask`, `list`, `fleet` or `lane`; List is the default.
 After a service manager starts `--serve`, wait for it before any other check:
 
