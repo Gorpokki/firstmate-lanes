@@ -182,7 +182,17 @@ func pendingResolved(now time.Time, age time.Duration) string {
 // A ledger item in progress makes a second mate a working ship only with fresh evidence: a status line inside the two-hour window or a working crew.
 func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
 	now := time.Now()
-	ledger := map[string]string{"gone": "working", "alive": "working", "crewed": "working", "bare": "working", "held": "working blocked"}
+	ledger, err := beadsHomes([]byte(`[
+		{"status":"in_progress","labels":["home:gone"]},
+		{"status":"in_progress","labels":["home:alive"]},
+		{"status":"in_progress","labels":["home:crewed"]},
+		{"status":"in_progress","labels":["home:bare"]},
+		{"status":"in_progress","labels":["home:held"]},
+		{"status":"blocked","labels":["home:held"]}
+	]`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	crew := ledgerEventLane("crewed/task", "ship", "", statusLine(now, "working", "Ship task", time.Minute))
 	crew.SecondMate = "crewed"
 	fleet := BuildFleet([]Lane{
