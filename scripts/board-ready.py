@@ -81,6 +81,8 @@ def check(probe, status, body, app_sha256):
         return {"category": "content_mismatch"}
     if probe == "root":
         return {"category": "ok" if ROOT_MARKER in body else "mount_marker_missing"}
+    if app_sha256 is None:
+        return {"category": "ok"}
     digest = hashlib.sha256(body).hexdigest()
     if digest != app_sha256:
         return {"category": "content_mismatch", "observed_sha256": digest}
@@ -142,7 +144,9 @@ def free_port():
 
 
 def run_cli(port, digest, deadline):
-    args = [sys.executable, __file__, "--origin", f"http://127.0.0.1:{port}", "--app-sha256", digest, "--deadline", str(deadline)]
+    args = [sys.executable, __file__, "--origin", f"http://127.0.0.1:{port}", "--deadline", str(deadline)]
+    if digest:
+        args += ["--app-sha256", digest]
     done = subprocess.run(args, capture_output=True, text=True, timeout=30)
     return done.returncode, json.loads(done.stdout)
 
@@ -183,6 +187,16 @@ def self_test():
     assert out["probe"] == "asset" and out["http"] == 503, out
     assert out["category"] == "http_status" and not out["deadline_reached"], out
     assert out["elapsed_ms"] < 1000, out
+    unhashed = serve(free_port(), root, b"another bundle", 0)
+    code, out = run_cli(unhashed.server_address[1], None, 3)
+    unhashed.shutdown()
+    unhashed.server_close()
+    assert code == 0 and out["ready"] and "observed_sha256" not in out, out
+    broken = serve(free_port(), root, None, 0)
+    code, out = run_cli(broken.server_address[1], None, 3)
+    broken.shutdown()
+    broken.server_close()
+    assert code == 1 and out["probe"] == "asset" and out["category"] == "http_status", out
     code, out = run_cli(free_port(), good, 0.3)
     assert code == 1, out
     assert out["probe"] == "root" and out["http"] is None, out
@@ -200,14 +214,14 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--origin", type=loopback_origin, help="board origin, for example http://127.0.0.1:7777")
-    parser.add_argument("--app-sha256", type=sha256_hex, help="SHA-256 of the app.js bytes the board must serve")
+    parser.add_argument("--app-sha256", type=sha256_hex, help="SHA-256 of the app.js bytes the board must serve; without it the bundle hash is not compared")
     parser.add_argument("--deadline", type=float, default=3.0, help="total seconds to wait (default 3)")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
-    if not args.origin or not args.app_sha256 or not 0 < args.deadline <= 60:
-        parser.error("--origin, --app-sha256 and a deadline in (0, 60] are required")
+    if not args.origin or not 0 < args.deadline <= 60:
+        parser.error("--origin and a deadline in (0, 60] are required")
     result = wait_ready(args.origin, args.app_sha256, args.deadline)
     print(json.dumps(result, sort_keys=True), flush=True)
     return 0 if result["ready"] else 1
