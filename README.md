@@ -20,6 +20,7 @@ go build -o fmlanes .
 ./fmlanes --version
 ```
 
+A source build reports `fmlanes dev`; release archives report their release number.
 `--view` accepts `ask`, `list`, `fleet` or `lane`; List is the default.
 After a service manager starts `--serve`, wait for it before any other check:
 
