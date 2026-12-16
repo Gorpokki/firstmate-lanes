@@ -56,6 +56,11 @@ export function keepsKey(el:Focused,key:string){
 export const AGE_DAYS=7,OVERDUE_DAYS=5.5;
 export const overdue=(minutes:number)=>minutes>=OVERDUE_DAYS*1440;
 export const ageDays=(minutes:number)=>Number.isFinite(minutes)?Math.max(1,Math.min(AGE_DAYS,Math.round(minutes/1440))):0;
+// What the board hides for age, by kind, a zero part left out; fleet.go words the same sentence.
+export function hiddenWords(asks=0,decisions=0){
+ const parts=[asks&&plural(asks,'ask'),decisions&&plural(decisions,'status-line decision')].filter(Boolean);
+ return parts.length?`${parts.join(' and ')} older than 7 days hidden`:'';
+}
 export const ageTone=(minutes:number)=>minutes<1440?'#7E7468':minutes<3*1440?'#A8906E':overdue(minutes)?'#E6CDA2':'#BF9862'; // tan, never needs-you red
 export const ageWords=(minutes:number)=>!Number.isFinite(minutes)?'unknown':minutes<60?`${Math.max(1,Math.round(minutes))} min`:minutes<1440?`${Math.round(minutes/60)} h`:Math.round(minutes/1440)===1?'1 day':`${Math.round(minutes/1440)} days`;
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
@@ -80,11 +85,6 @@ function needPart(lanes:number,asks:number):SummaryPart {
 }
 // The Shipping now ships, in the carousel's order.
 export const shippingLanes=(fleet:Fleet)=>fleet.stationLanes.filter(lane=>lane.shipping);
-// What the board hides for age, by kind, a zero part left out; fleet.go words the same sentence.
-export function hiddenWords(asks=0,decisions=0){
- const parts=[asks&&plural(asks,'ask'),decisions&&plural(decisions,'status-line decision')].filter(Boolean);
- return parts.length?`${parts.join(' and ')} older than 7 days hidden`:'';
-}
 export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const count=(state:string)=>fleet.stationLanes.filter(l=>l.state===state).length,needing=fleet.stationLanes.filter(l=>l.state==='needs you');
  const groups:[string,string][]=[['waiting',' waiting, not on you'],['holding',' holding']];
