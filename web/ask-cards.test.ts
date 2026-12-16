@@ -8,7 +8,7 @@ import type {Ask,Fleet,Lane} from './stations';
 const choice:Ask={key:'pick-store',form:'choice',question:'Which store keeps the example notes?',reason:'The notes move next week.',choices:[{label:'Files',effect:'One file per note'},{label:'Database',effect:'One table'}],pick:1,pick_reason:'Search is faster.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true};
 const discussion:Ask={key:'plan-scope',form:'discussion',topic:'How far the example plan goes',must_decide:['The first step','Who reviews it'],reason:'The plan blocks the next build.',effort:'read',asked:'2026-01-08T12:00:00Z',answerable:true};
 const lane=(id:string,secondMate:string,asks:Ask[],extra:Partial<Lane>={}):Lane=>({id,name:id,home:'main',secondMate,state:asks.length?'needs you':'working',now:'Example',asks,...extra});
-const fleet=(lanes:Lane[]):Fleet=>({updatedAt:new Date().toISOString(),stationLanes:lanes,hiddenAsks:0,autonomyShare:0,changedLanes:[]});
+const fleet=(lanes:Lane[]):Fleet=>({updatedAt:new Date().toISOString(),stationLanes:lanes,hiddenAsks:0,hiddenDecisions:0,autonomyShare:0,changedLanes:[]});
 
 test('cards group by second mate, oldest ask first; returned decisions count without cards',()=>{
  const contexts=askContexts(fleet([lane('a','build',[choice]),lane('b','build',[discussion]),lane('c','',[]),lane('d','design',[],{invalidAsks:2})]));
