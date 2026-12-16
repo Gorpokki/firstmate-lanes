@@ -513,6 +513,21 @@ def self_test():
         event_text_checks()
 
 
+def scan_history(base, head, owner, denylist, seen):
+    failed = 0
+    for commit in git("rev-list", f"{base}..{head}").split():
+        failed |= scan_tree(commit, denylist, seen)
+    messages = git("log", "--format=%B%x00", f"{base}..{head}").split("\0")
+    failed |= report("\n".join(message_candidate(message) for message in messages), denylist)
+    identities = set()
+    for line in git("log", "--format=%an%x00%ae%x00%cn%x00%ce", f"{base}..{head}").splitlines():
+        author_name, author_email, committer_name, committer_email = line.split("\0")
+        identities.update(((author_name, False), (author_email, False), (committer_name, False), (committer_email, True)))
+    for identity, committer_email in identities:
+        failed |= identity_leaks(identity, owner, denylist, committer_email)
+    return failed
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--self-test", action="store_true")
@@ -533,16 +548,7 @@ def main():
     seen = set()
     failed = scan_tree(args.tree, denylist, seen) if args.tree else scan_worktree(denylist)
     if args.base:
-        for commit in git("rev-list", f"{args.base}..{args.head}").split():
-            failed |= scan_tree(commit, denylist, seen)
-        messages = git("log", "--format=%B%x00", f"{args.base}..{args.head}").split("\0")
-        failed |= report("\n".join(message_candidate(message) for message in messages), denylist)
-        identities = set()
-        for line in git("log", "--format=%an%x00%ae%x00%cn%x00%ce", f"{args.base}..{args.head}").splitlines():
-            author_name, author_email, committer_name, committer_email = line.split("\0")
-            identities.update(((author_name, False), (author_email, False), (committer_name, False), (committer_email, True)))
-        for identity, committer_email in identities:
-            failed |= identity_leaks(identity, args.owner_login, denylist, committer_email)
+        failed |= scan_history(args.base, args.head, args.owner_login, denylist, seen)
     if args.event_file:
         event = json.loads(Path(args.event_file).read_text())
         payloads = [event[key] for key in ("issue", "pull_request") if isinstance(event.get(key), dict)]
