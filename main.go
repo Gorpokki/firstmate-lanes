@@ -585,12 +585,16 @@ func (m model) laneView(w, h int) []string {
 func returnedWords(n, held int) string {
 	var parts []string
 	if s := n - held; s > 0 {
-		parts = append(parts, plural(s, "open status-line decision"))
+		parts = append(parts, plural(s, "open status-line decision")+" went back to the crew")
 	}
 	if held > 0 {
-		parts = append(parts, plural(held, "open hold"))
+		verb := "wait"
+		if held == 1 {
+			verb = "waits"
+		}
+		parts = append(parts, plural(held, "open hold")+" "+verb+" on you")
 	}
-	return strings.Join(parts, " and ") + " went back to the crew."
+	return strings.Join(parts, " and ") + "."
 }
 
 func (m model) askView(w, h int) []string {

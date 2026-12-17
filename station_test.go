@@ -491,8 +491,19 @@ func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
 	if d := got["both"]; d.Held != 1 || d.InvalidAsks != 2 || d.HeldSince == nil || !d.HeldSince.Equal(holdDated) || d.ReturnedSince == nil || !d.ReturnedSince.Equal(decisionAt) || !d.waitSince().Equal(decisionAt) {
 		t.Errorf("hold plus status-line decision = %+v, want 1 held of 2 whose wait is its decision's %v", d, decisionAt)
 	}
-	if w := returnedWords(2, 1); w != "1 open status-line decision and 1 open hold went back to the crew." {
-		t.Errorf("mixed words %q", w)
+	for _, c := range []struct {
+		n, held int
+		want    string
+	}{
+		{1, 0, "1 open status-line decision went back to the crew."},
+		{2, 0, "2 open status-line decisions went back to the crew."},
+		{1, 1, "1 open hold waits on you."},
+		{2, 2, "2 open holds wait on you."},
+		{2, 1, "1 open status-line decision went back to the crew and 1 open hold waits on you."},
+	} {
+		if w := returnedWords(c.n, c.held); w != c.want {
+			t.Errorf("returnedWords(%d, %d) = %q, want %q", c.n, c.held, w, c.want)
+		}
 	}
 }
 

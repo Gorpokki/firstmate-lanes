@@ -22,7 +22,12 @@ const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(N
 // Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
 // n open items, held of them backlog holds (shown as "hold", not as status-line decisions).
 export const openWords=(n:number,held=0)=>[n-held>0&&plural(n-held,'open status-line decision'),held>0&&plural(held,'open hold')].filter(Boolean).join(' and ');
-export const returnedWords=(n:number,held=0)=>`${openWords(n,held)} went back to the crew.`;
+export const returnedWords=(n:number,held=0)=>{
+ const parts:string[]=[];
+ if(n-held>0)parts.push(`${plural(n-held,'open status-line decision')} went back to the crew`);
+ if(held>0)parts.push(`${plural(held,'open hold')} ${held===1?'waits':'wait'} on you`);
+ return `${parts.join(' and ')}.`;
+};
 const allHeld=(lane:Lane)=>!!lane.held&&lane.held===lane.invalidAsks;
 export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&(lane.returnedSince!==undefined||lane.heldSince!==undefined);
 export function listTimeWords({lane,ask,age}:ListRow) {

@@ -202,8 +202,9 @@ test('a backlog hold reads as held, with its note and age; no since-date keeps t
   ['dated','Hold age: 5 days','Held: Pick the route'],
   ['mixed','Decision age: 1 day','1 open status-line decision and 1 open hold'],
   ['undated','Hold time unknown','Held: Pick the route']]);
- expect(returnedWords(1,1)).toBe('1 open hold went back to the crew.');
- expect(returnedWords(3,1)).toBe('2 open status-line decisions and 1 open hold went back to the crew.');
+ expect(returnedWords(1,1)).toBe('1 open hold waits on you.');
+ expect(returnedWords(2,2)).toBe('2 open holds wait on you.');
+ expect(returnedWords(3,1)).toBe('2 open status-line decisions went back to the crew and 1 open hold waits on you.');
 });
 
 test('the hidden-by-age words split asks from status-line decisions and leave out a zero part',()=>{

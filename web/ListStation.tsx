@@ -112,8 +112,7 @@ export function ListStation(p: ListProps) {
 		hidden = hiddenTicked(p.fleet, p.ticked, p.hidden),
 		total = mates.reduce((n, [, c]) => n + c, 0),
 		shown = groups.reduce((n, [, rows]) => n + rows.length, 0),
-		unlisted = p.fleet.stationLanes.filter((l) => l.state !== "needs you").reduce((n, l) => n + (l.invalidAsks || 0), 0),
-		unlistedHeld = p.fleet.stationLanes.filter((l) => l.state !== "needs you").reduce((n, l) => n + (l.held || 0), 0);
+		unlisted = p.fleet.stationLanes.filter((l) => l.state !== "needs you").reduce((n, l) => n + (l.invalidAsks || 0), 0);
 	const flip = (mate: string) => {
 		const next = new Set(p.hidden);
 		if (!next.delete(mate)) next.add(mate);
@@ -126,7 +125,7 @@ export function ListStation(p: ListProps) {
 				<h2 className="lab">Every lane that needs you</h2>
 				<span className="sp" />
 				<span className="key">Ask squares: one per day · orange: overdue</span>
-				{!!unlisted && <span>{openWords(unlisted, unlistedHeld)} in other lanes</span>}
+				{!!unlisted && <span>{openWords(unlisted)} in other lanes</span>}
 			</div>
 			<div className="lfilter" role="group" aria-label="Second mate">
 				<span className="lab">Second mate</span>
