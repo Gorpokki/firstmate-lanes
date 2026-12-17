@@ -56,11 +56,11 @@ func (s *sitting) load(lanes []StationLane) {
 		if a.ask.Effort != b.ask.Effort {
 			return a.ask.Effort == "quick"
 		}
+		if (a.lane.SecondMate == "") != (b.lane.SecondMate == "") {
+			return b.lane.SecondMate == ""
+		}
 		if a.lane.SecondMate != b.lane.SecondMate {
 			return a.lane.SecondMate < b.lane.SecondMate
-		}
-		if a.round != b.round {
-			return a.round < b.round
 		}
 		if !a.ask.Asked.Equal(b.ask.Asked) {
 			return a.ask.Asked.Before(b.ask.Asked)
@@ -458,7 +458,7 @@ func (s sitting) viewAskRows() ([]string, string) {
 		return []string{text.Render("All asks deferred. n starts another sitting; l opens List.")}, "deferred"
 	}
 	a := it.ask
-	rows := []string{pill(a.Effort, cGold) + " " + lab(cPeach).Render(it.lane.Name) + dim.Render(" · "+it.lane.SecondMate), "", text.Render(oneLine(askQuestion(a))), dim.Render(oneLine(a.Reason)), ""}
+	rows := []string{pill(a.Effort, cGold) + " " + lab(cPeach).Render(it.lane.Name) + dim.Render(mateSuffix(it.lane.SecondMate)), "", text.Render(oneLine(askQuestion(a))), dim.Render(oneLine(a.Reason)), ""}
 	if a.Form == "discussion" {
 		rows = append(rows, lab(cGold).Render("g ASK FOR GRILL"))
 		for _, item := range a.MustDecide {

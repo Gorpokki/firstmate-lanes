@@ -12,14 +12,9 @@ export const readOnlyReason=(lane:Fleet['stationLanes'][number],ask:Ask)=>ask.an
 
 export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set()):SittingItem[]{
  const selected=selectedLaneIds?new Set(selectedLaneIds):undefined;
- const lanes=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).toSorted((a,b)=>a.secondMate.localeCompare(b.secondMate)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
- const ordered=lanes.map(lane=>({lane,asks:lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b))}));
- const result:SittingItem[]=[];
- for(let round=0;round<4;round++)for(const {lane,asks} of ordered){
-  const ask=asks[round];
-  if(ask)result.push({lane,ask,ref:refFor(lane.id,ask.key),round});
- }
- return result.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
+ const items=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).map(ask=>({lane,ask,ref:refFor(lane.id,ask.key),round:0})));
+ // Quick first; within quick and within the rest, grouped by second mate (lanes without one last); within a group, oldest first.
+ return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
 }
 
 export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:number,text?:string):SittingAnswer{

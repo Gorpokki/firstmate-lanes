@@ -26,6 +26,13 @@ test('sitting starts with each lane next ask, quick first, groups by mate, and r
  expect(buildSitting(data,['a']).map(item=>item.ask.key)).toEqual(['a2','a1']);
 });
 
+test('within quick and within the rest, asks group by second mate (none last) and then run oldest first',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('a1','A',[ask('a1','read','choice',t(1)),ask('a1q','quick','choice',t(5))]),lane('b1','B',[ask('b1','quick','choice',t(2))]),lane('a2','A',[ask('a2','quick','choice',t(3)),ask('a2r','read','choice',t(2))]),lane('n1','',[ask('n1','quick','choice',t(1))]));
+ expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['a2','a1q','b1','n1']);
+ expect(buildSitting(data,undefined,new Set([`a2\0a2`,`a1\0a1q`,`b1\0b1`])).map(item=>item.ask.key)).toEqual(['n1','a1','a2r']);
+});
+
 test('read-only asks never take sitting slots and drop-in lanes get their own reason',()=>{
  const data=fleet(lane('a','Mate',[{...ask('a1'),answerable:false},ask('a2')]));
  expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['a2']);
@@ -68,7 +75,7 @@ test('a sitting is sendable only when every ask still in it is answered, skipped
 
 test('a lane is hollow only when each of its asks has an answer',()=>{
  const data=fleet(lane('a','Mate',[ask('a1'),ask('a2')]),lane('b','Mate',[ask('b1')]),lane('c','Mate',[]));
- const [a1,b1,a2]=buildSitting(data);
+ const [a1,a2,b1]=buildSitting(data);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[b1.ref]:answerFor(b1,'skip')})).toEqual(['b']);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[a2.ref]:answerFor(a2,'own',undefined,'Mine')})).toEqual(['a']);
 });
