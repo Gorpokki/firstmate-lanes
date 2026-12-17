@@ -1,6 +1,6 @@
 import {expect,test} from 'bun:test';
 import {frame,render,toMesh} from './ascii3d';
-import {BLAST,blastFrame,blastPhase,carouselCam,carouselScene,pullback,startBlast} from './scenes';
+import {BLAST,blastFrame,blastPhase,carouselCam,carouselScene,fitYard,pullback,startBlast,yardCols,yardLayout} from './scenes';
 
 // synthetic geometry: nine small triangles on a 3 x 3 grid over x and z
 const tri=(x:number,z:number,d:number)=>[x-d,0,z,x+d,0,z,x,d,z+d];
@@ -47,4 +47,12 @@ test('the renderer draws a built hull in lit glyphs, an unbuilt one as wire, and
  expect(glyphs(bars).every(g=>' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'.includes(g))).toBe(true);
  expect(glyphs(wire).length).toBeLessThan(glyphs(lit).length);
  expect(glyphs(wire).every(g=>'─│╲╱┼·'.includes(g))).toBe(true);
+});
+
+test('the yard fit keeps the outer names inside the field width',()=>{
+ const lanes=Array.from({length:14},(_,i)=>({id:`l${i}`,name:`lane ${i}`,yard:'hull',color:'#fff',hot:false,failed:false}));
+ const cols=yardCols(lanes.length),{berths}=yardLayout(lanes,()=>null,cols,26,27),W=560;
+ const fit=fitYard(berths,0,Math.PI/2,W,400,26);
+ expect(cols*26*fit.fitW/.96).toBeLessThanOrEqual(W+1e-6); // every column is a name wide, and they all fit
+ expect(fit.fitW).toBeGreaterThanOrEqual(fit.fit);
 });
