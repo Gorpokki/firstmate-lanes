@@ -4,6 +4,7 @@ import {
 	ageDays,
 	ageTone,
 	hiddenTicked,
+	tickable,
 	listPreview,
 	listRows,
 	listTimeWords,
@@ -67,7 +68,7 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 	return (
 		<div className={`lrow${lane.id === p.selected ? " sel" : ""}`}>
 			<label className="tk">
-				{lane.asks.length > 0 && (
+				{tickable(lane) && (
 					<input
 						type="checkbox"
 						className="tick"
