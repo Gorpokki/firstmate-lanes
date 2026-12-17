@@ -1,5 +1,5 @@
 import {shownText} from './display-text';
-export type Decision={key:string;at:string;text:string};
+export type Decision={key:string;at:string;text:string;hold?:boolean};
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
 export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};

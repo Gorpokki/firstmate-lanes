@@ -57,9 +57,9 @@ export const openDecisions=(lane:Lane)=>Math.max(lane.invalidAsks??0,lane.decisi
 export const unreadAsks=(lane:Lane)=>openDecisions(lane)-(lane.decisions?.length??0);
 /** The blurb's words, or undefined when nothing is open. */
 export function blurbWords(lane:Lane):string|undefined{
- const a=lane.asks.length,d=openDecisions(lane),u=unreadAsks(lane);
+ const a=lane.asks.length,d=openDecisions(lane),u=unreadAsks(lane),h=(lane.decisions??[]).filter(x=>x.hold).length;
  if(!a&&!d)return undefined;
- return `${[a&&plural(a,'open ask'),d-u&&plural(d-u,'open decision'),u&&plural(u,'unreadable ask')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
+ return `${[a&&plural(a,'open ask'),d-u-h&&plural(d-u-h,'open decision'),h&&plural(h,'open hold'),u&&plural(u,'unreadable ask')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
 }
 /** Only answerable asks open: the Ask station on this lane. Any decision, or any read-only ask, opens the in-lane open-issues view. */
 export const blurbTarget=(lane:Lane):'ask'|'issues'=>(openDecisions(lane)||lane.asks.some(ask=>!ask.answerable))?'issues':'ask';
@@ -70,15 +70,20 @@ export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
 export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
- const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],unread=unreadAsks(lane);
+ const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],decs=list.filter(x=>!x.hold),holds=list.filter(x=>x.hold),unread=unreadAsks(lane);
+ const rows=(xs:Decision[])=><ol className="decs">{oldestFirst(xs).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>;
  return <section className="attn" aria-label={`Open issues of ${lane.name}`}>
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>
   {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · {answerable?'yours to answer':'none can be answered here'}</span>
    <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}{!k.answerable&&<span className="ra"> · {readOnlyReason(lane,k)}</span>}</li>)}</ul>
    {answerable&&<button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button>}</div>}
-  {list.length>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(list.length,'open hold')} · waiting on you`:`${plural(list.length,'open decision')} · the crew holds these`}</span>
-   <p className="now">{allHeld(lane)?'These are backlog holds. They wait on you, and the board cannot answer them.':`These are free-text status-line decisions, held by the crew. The board cannot answer them.${!!lane.held?` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`:''}`}</p>
-   <ol className="decs">{oldestFirst(list).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>
+  {decs.length>0&&<div className="ablock"><span className="lab">{plural(decs.length,'open decision')} · the crew holds these</span>
+   <p className="now">These are free-text status-line decisions, held by the crew. The board cannot answer them.</p>
+   {rows(decs)}
+  </div>}
+  {holds.length>0&&<div className="ablock"><span className="lab">{plural(holds.length,'open hold')} · waiting on you</span>
+   <p className="now">These are backlog holds. They wait on you, and the board cannot answer them.</p>
+   {rows(holds)}
   </div>}
   {unread>0&&<div className="ablock"><span className="lab">{plural(unread,'ask')} in the lane record could not be read</span><p className="now">The crew must fix them. The board cannot show or answer them.</p></div>}
  </section>;

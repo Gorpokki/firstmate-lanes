@@ -245,7 +245,7 @@ test('same shown name: add the lane id; a second mate\'s own lane adds its tag; 
  expect(label([named('m1','Alpha','','secondmate')])).toEqual(['Alpha · second mate']);
 });
 
-const dec=(key:string,at:string)=>({key,at,text:`Decision ${key}. More words follow.`});
+const dec=(key:string,at:string,hold=false)=>({key,at,text:`Decision ${key}. More words follow.`,hold});
 const openLane=(asks:number,decisions:ReturnType<typeof dec>[],invalid=decisions.length)=>({...returnedLane('x','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),asks:Array.from({length:asks},(_,i)=>({key:`a${i}`,question:`Q${i}`,answerable:true})),decisions,invalidAsks:invalid}) as unknown as Lane;
 
 test('the blurb counts asks and decisions in plain words, and hides when nothing is open',()=>{
@@ -295,13 +295,21 @@ test('asks in a lane record that the board could not read are counted without te
  expect(blurbWords(record)).toBe('2 unreadable asks need attention');
  const view=renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{}}));
  expect(view).toContain('2 asks in the lane record could not be read');
- expect(view).not.toContain('full status log');
+ expect(view.match(/<button/g)).toHaveLength(1);
 });
 
-test('a lane whose only open items are backlog holds says they wait on you',()=>{
- const holds={...openLane(0,[dec('h','2026-01-10T11:00:00Z')]),held:1} as Lane;
+test('a lane whose only open items are backlog holds says they wait on you; holds are counted apart from decisions',()=>{
+ const holds={...openLane(0,[dec('h','2026-01-10T11:00:00Z',true)]),held:1} as Lane;
+ expect(blurbWords(holds)).toBe('1 open hold needs attention');
  expect(renderToStaticMarkup(createElement(Blurb,{lane:holds,onOpen:()=>{}}))).toContain('see what waits on you');
- expect(renderToStaticMarkup(createElement(Attention,{lane:holds,askHere:()=>{},back:()=>{}}))).toContain('waiting on you');
+ const view=renderToStaticMarkup(createElement(Attention,{lane:holds,askHere:()=>{},back:()=>{}}));
+ expect(view).toContain('1 open hold · waiting on you');
+ expect(view).not.toContain('the crew holds these');
+ const mixed={...openLane(0,[dec('d','2026-01-10T11:00:00Z'),dec('h','2026-01-10T11:00:00Z',true)]),held:1} as Lane;
+ expect(blurbWords(mixed)).toBe('1 open decision and 1 open hold need attention');
+ const mixedView=renderToStaticMarkup(createElement(Attention,{lane:mixed,askHere:()=>{},back:()=>{}}));
+ expect(mixedView).toContain('1 open decision · the crew holds these');
+ expect(mixedView).toContain('1 open hold · waiting on you');
 });
 
 test('recent activity counts the whole status log and reports a failed read',()=>{

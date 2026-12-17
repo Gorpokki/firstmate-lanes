@@ -559,4 +559,8 @@ func TestStationLaneListsOpenDecisionsWithTheirText(t *testing.T) {
 	if encoded, _ := json.Marshal(quiet); strings.Contains(string(encoded), `"decisions"`) {
 		t.Fatalf("a lane with no decision carries the field: %s", encoded)
 	}
+	held, _ := stationLane(Lane{ID: "example", State: "holding", Decisions: []Decision{{Key: "bump", Verb: "captain-hold", At: now, Text: "Pick the bump"}}}, now)
+	if len(held.Decisions) != 1 || !held.Decisions[0].Hold || row.Decisions[0].Hold {
+		t.Fatalf("hold flag wrong: held=%+v needs=%+v", held.Decisions, row.Decisions)
+	}
 }

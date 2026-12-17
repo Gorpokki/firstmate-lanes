@@ -44,6 +44,7 @@ type StationDecision struct {
 	Key  string    `json:"key"`
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
+	Hold bool      `json:"hold,omitempty"`
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -215,7 +216,7 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 			continue
 		}
 		returned++
-		out.Decisions = append(out.Decisions, StationDecision{Key: d.Key, At: d.At, Text: d.Text})
+		out.Decisions = append(out.Decisions, StationDecision{Key: d.Key, At: d.At, Text: d.Text, Hold: d.Verb == "captain-hold"})
 		since := &out.ReturnedSince
 		if d.Verb == "captain-hold" {
 			since = &out.HeldSince
