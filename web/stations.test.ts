@@ -35,6 +35,16 @@ test('a lane with no asks has no tick box and never counts toward Decide',()=>{
  expect(hiddenTicked(board,new Set(['bare']),new Set(['build']))).toBe(0);
 });
 
+test('a lane with only read-only asks has no tick; a mixed lane still does',()=>{
+ const ro=(id:string)=>{const l=lane(id,'needs you','build','2026-01-10T11:00:00Z');return {...l,asks:l.asks.map(a=>({...a,answerable:false}))};};
+ const mixed=lane('mixed','needs you','build','2026-01-10T11:00:00Z'),board={...fleet,stationLanes:[ro('ro'),{...mixed,asks:[...ro('x').asks,...mixed.asks]}]};
+ const noop=()=>{},html=renderToStaticMarkup(createElement(ListStation,{fleet:board,hidden:new Set<string>(),setHidden:noop,ticked:new Set<string>(),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
+ expect(html).not.toContain('Tick ro ');
+ expect(html).toContain('Tick mixed ');
+ expect([...keepNeedingTicks(board,new Set(['ro','mixed']))]).toEqual(['mixed']);
+ expect(hiddenTicked(board,new Set(['ro']),new Set(['build']))).toBe(0);
+});
+
 test('a tick survives only while its lane needs you',()=>{
  expect([...keepNeedingTicks(fleet,new Set(['old','new','work','parked','unknown']))].toSorted()).toEqual(['new','old']);
  const answered={...fleet,stationLanes:fleet.stationLanes.map(l=>l.id==='old'?{...l,state:'working'}:l)};

@@ -53,10 +53,11 @@ export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Da
  const groups=[...byMate].toSorted((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
  return {groups:groups.filter(([m])=>!hidden.has(m)),mates:groups.map(([m,rows]):[string,number]=>[m,rows.length])};
 }
-// A lane is tickable only while it needs you and holds at least one fixed-form ask: a lane with none has nothing to decide in the Ask station.
+// A lane is tickable only while it needs you and holds at least one ask answerable here: a lane with none (or only read-only asks) has nothing to decide in the Ask station.
+export const tickable=(l:Lane)=>l.state==='needs you'&&l.asks.some(a=>a.answerable);
 // Ticked lanes that the mate filter hides from the List: they stay ticked and go into the sitting.
-export const hiddenTicked=(fleet:Fleet,ticked:ReadonlySet<string>,hidden:ReadonlySet<string>)=>fleet.stationLanes.filter(l=>ticked.has(l.id)&&l.state==='needs you'&&l.asks.length>0&&hidden.has(mateOf(l))).length;
-export const keepNeedingTicks=(fleet:Fleet,ticked:ReadonlySet<string>)=>new Set([...ticked].filter(id=>fleet.stationLanes.some(l=>l.id===id&&l.state==='needs you'&&l.asks.length>0)));
+export const hiddenTicked=(fleet:Fleet,ticked:ReadonlySet<string>,hidden:ReadonlySet<string>)=>fleet.stationLanes.filter(l=>ticked.has(l.id)&&tickable(l)&&hidden.has(mateOf(l))).length;
+export const keepNeedingTicks=(fleet:Fleet,ticked:ReadonlySet<string>)=>new Set([...ticked].filter(id=>fleet.stationLanes.some(l=>l.id===id&&tickable(l))));
 // The keys a focused control keeps: a text field all of them, a tick box space, a button, link or summary enter and space.
 type Focused={tagName?:string;type?:string;isContentEditable?:boolean}|null;
 export function keepsKey(el:Focused,key:string){
