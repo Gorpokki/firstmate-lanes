@@ -12,23 +12,12 @@ export const readOnlyReason=(lane:Fleet['stationLanes'][number],ask:Ask)=>ask.an
 
 export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set()):SittingItem[]{
  const selected=selectedLaneIds?new Set(selectedLaneIds):undefined;
- const lanes=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).toSorted((a,b)=>a.secondMate.localeCompare(b.secondMate)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
- const ordered=lanes.map(lane=>({lane,asks:lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b))}));
- const result:SittingItem[]=[];
- for(let round=0;round<4;round++)for(const {lane,asks} of ordered){
-  const ask=asks[round];
-  if(ask)result.push({lane,ask,ref:refFor(lane.id,ask.key),round});
- }
- return result.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
+ const items:SittingItem[]=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b)).map((ask,round)=>({lane,ask,ref:refFor(lane.id,ask.key),round})));
+ return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
 }
 
 export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:number,text?:string):SittingAnswer{
  return {lane:item.lane.id,key:item.ask.key,kind,asked:item.ask.asked,...(kind==='choice'&&choice!==undefined?{choice}:{}),...(kind==='own'&&text!==undefined?{text}:{})};
-}
-
-export function deferForLater(fleet:Fleet,refs:readonly string[]):SittingItem[]{
- const deferred=new Set(refs);
- return fleet.stationLanes.flatMap(lane=>lane.asks.filter(ask=>deferred.has(refFor(lane.id,ask.key))).map(ask=>({lane,ask,ref:refFor(lane.id,ask.key),round:0})));
 }
 
 // The next sitting leaves out deferred and sent asks, even while the fleet read still shows them; once nothing else waits, the deferred asks come back.
@@ -36,7 +25,7 @@ export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,w
  const open:Fleet={...fleet,stationLanes:fleet.stationLanes.map(lane=>({...lane,asks:lane.asks.filter(ask=>!sent.has(askInstance(lane.id,ask.key,ask.asked)))}))};
  const next=buildSitting(open,selectedLaneIds,waiting);
  if(quick)return next.filter(item=>item.ask.effort==='quick');
- return next.length?next:deferForLater(open,[...waiting]).filter(item=>item.ask.answerable).slice(0,4);
+ return next.length?next:buildSitting(open,selectedLaneIds);
 }
 
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.

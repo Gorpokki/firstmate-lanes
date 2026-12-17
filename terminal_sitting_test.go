@@ -405,3 +405,51 @@ func TestTerminalShippingShowsMateShipsAndBeadsSourceErrors(t *testing.T) {
 		t.Fatalf("want the mate's blocked ship and the ledger error:\n%s", frame)
 	}
 }
+
+func TestTerminalSittingGroupsByMateWithNoMateLast(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	ask := func(key, effort string, d int) []StationAsk {
+		return []StationAsk{{Form: "discussion", Key: key, Topic: key, MustDecide: []string{"Plan"}, Effort: effort, Asked: at(d), Answerable: true}}
+	}
+	lanes := []StationLane{
+		{ID: "n", Name: "N", State: "needs you", Asks: ask("n", "quick", 1)},
+		{ID: "b", Name: "B", SecondMate: "B", State: "needs you", Asks: ask("b", "quick", 2)},
+		{ID: "a2", Name: "A2", SecondMate: "A", State: "needs you", Asks: ask("a2", "quick", 3)},
+		{ID: "a1", Name: "A1", SecondMate: "A", State: "needs you", Asks: ask("a1", "read", 1)},
+	}
+	m := model{fleet: Fleet{Stations: lanes}, view: 1, w: 120, h: 40, selected: map[string]bool{}}
+	m.openSitting()
+	var got []string
+	for _, it := range m.sitting.items {
+		got = append(got, it.ask.Key)
+	}
+	if strings.Join(got, ",") != "a2,b,n,a1" {
+		t.Fatalf("sitting order %v", got)
+	}
+}
+
+func TestTerminalSittingGivesEachLaneNextAskBeforeItsSecond(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	read := func(key string, d int) StationAsk {
+		return StationAsk{Form: "discussion", Key: key, Topic: key, MustDecide: []string{"Plan"}, Effort: "read", Asked: at(d), Answerable: true}
+	}
+	lanes := []StationLane{
+		{ID: "x", Name: "X", SecondMate: "M", State: "needs you", Asks: []StationAsk{read("x1", 1), read("x2", 2), read("x3", 3), read("x4", 4)}},
+		{ID: "y", Name: "Y", SecondMate: "M", State: "needs you", Asks: []StationAsk{read("y1", 5)}},
+	}
+	m := model{fleet: Fleet{Stations: lanes}, view: 1, w: 120, h: 40, selected: map[string]bool{}}
+	m.openSitting()
+	var got []string
+	for _, it := range m.sitting.items {
+		got = append(got, it.ask.Key)
+	}
+	if strings.Join(got, ",") != "x1,y1,x2,x3" {
+		t.Fatalf("sitting order %v", got)
+	}
+}
+
+func TestMateSuffixDropsSeparatorWithoutMate(t *testing.T) {
+	if mateSuffix("") != "" || mateSuffix("build") != " · build" {
+		t.Fatal("mateSuffix wrong")
+	}
+}
