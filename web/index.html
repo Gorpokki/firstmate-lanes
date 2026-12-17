@@ -84,7 +84,7 @@ kbd { font:500 16px/1 Menlo,'SF Mono',Consolas,monospace; color:var(--dim); text
 .tabs { display:none; }
 
 @media (max-width:760px) {
-  .frame { display:flex; flex-direction:column; height:auto; min-height:100vh; padding:8px 8px 84px; }
+  .frame { --tabs-h:calc(73px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; height:auto; min-height:100vh; padding:8px 8px 84px; }
   .top { height:16px; } .top .elbow { width:46px; border-top-left-radius:16px; } .top .bar { font-size:0; } .top i { width:40px; } .frame .fresh { font-size:13px; }
   .rail, .bot, .main::before, .main::after, .boardtog.tb, .barnav, .pulse .p-auto { display:none; }
   .main { padding:8px 6px 0; overflow:visible; } .frame.focus .main { padding-left:6px; } .frame.focus .tabs .strip { display:none; }
