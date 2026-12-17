@@ -481,16 +481,30 @@ func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
 		s, _ := stationLane(l, now)
 		got[l.ID] = s
 	}
-	holdDated, decisionAt := time.Date(2026, 1, 18, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 19, 0, 0, 0, 0, time.UTC)
-	if d := got["dated"]; d.Held != 1 || d.InvalidAsks != 1 || d.HoldNote != "Pick the route" || d.ReturnedSince != nil || d.HeldSince == nil || !d.HeldSince.Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) || !d.waitSince().Equal(time.Date(2026, 1, 10, 0, 0, 0, 0, time.UTC)) {
-		t.Errorf("dated hold = %+v", d)
+	day := func(p *time.Time) string {
+		switch {
+		case p == nil:
+			return "none"
+		case p.IsZero():
+			return "unknown"
+		}
+		return p.UTC().Format("2006-01-02")
 	}
-	if d := got["undated"]; d.Held != 1 || d.HoldNote != "Wait for the owner" || d.ReturnedSince != nil || d.HeldSince == nil || !d.HeldSince.IsZero() || !d.waitSince().IsZero() {
-		t.Errorf("undated hold = %+v", d)
+	view := func(d StationLane) string {
+		return fmt.Sprintf("held=%d asks=%d note=%q heldSince=%s returnedSince=%s wait=%s", d.Held, d.InvalidAsks, d.HoldNote, day(d.HeldSince), day(d.ReturnedSince), day(&[]time.Time{d.waitSince()}[0]))
 	}
-	if d := got["both"]; d.Held != 1 || d.InvalidAsks != 2 || d.HeldSince == nil || !d.HeldSince.Equal(holdDated) || d.ReturnedSince == nil || !d.ReturnedSince.Equal(decisionAt) || !d.waitSince().Equal(decisionAt) {
-		t.Errorf("hold plus status-line decision = %+v, want 1 held of 2 whose wait is its decision's %v", d, decisionAt)
+	for id, want := range map[string]string{
+		"dated":   `held=1 asks=1 note="Pick the route" heldSince=2026-01-10 returnedSince=none wait=2026-01-10`,
+		"undated": `held=1 asks=1 note="Wait for the owner" heldSince=unknown returnedSince=none wait=unknown`,
+		"both":    `held=1 asks=2 note="Pick the bump" heldSince=2026-01-18 returnedSince=2026-01-19 wait=2026-01-19`,
+	} {
+		if got := view(got[id]); got != want {
+			t.Errorf("%s: %s, want %s", id, got, want)
+		}
 	}
+}
+
+func TestReturnedWordsNameHoldsApart(t *testing.T) {
 	for _, c := range []struct {
 		n, held int
 		want    string
