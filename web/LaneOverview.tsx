@@ -55,22 +55,23 @@ export function RecentActivity({recent,failed,openLog}:{recent:LogPage|null;fail
 export const oldestFirst=(ds:Decision[])=>ds.toSorted((x,y)=>(knownTime(x.at)||Infinity)-(knownTime(y.at)||Infinity));
 export const openDecisions=(lane:Lane)=>Math.max(lane.invalidAsks??0,lane.decisions?.length??0);
 export const unreadAsks=(lane:Lane)=>openDecisions(lane)-(lane.decisions?.length??0);
+export const holdsOf=(lane:Lane)=>(lane.decisions??[]).filter(x=>x.hold);
 /** The blurb's words, or undefined when nothing is open. */
 export function blurbWords(lane:Lane):string|undefined{
- const a=lane.asks.length,d=openDecisions(lane),u=unreadAsks(lane),h=(lane.decisions??[]).filter(x=>x.hold).length;
+ const a=lane.asks.length,d=openDecisions(lane),u=unreadAsks(lane),h=holdsOf(lane).length;
  if(!a&&!d)return undefined;
  return `${[a&&plural(a,'open ask'),d-u-h&&plural(d-u-h,'open decision'),h&&plural(h,'open hold'),u&&plural(u,'unreadable ask')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
 }
 /** Only answerable asks open: the Ask station on this lane. Any decision, or any read-only ask, opens the in-lane open-issues view. */
 export const blurbTarget=(lane:Lane):'ask'|'issues'=>(openDecisions(lane)||lane.asks.some(ask=>!ask.answerable))?'issues':'ask';
 export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
- const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane);
+ const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane),h=holdsOf(lane).length,rows=(lane.decisions??[]).length;
  if(!words)return null;
- return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':a&&d?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':unreadAsks(lane)===d?'see what the record needs ▸':'see what the crew holds ▸'}</span></button>;
+ return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':(a&&d||h&&rows>h)?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':unreadAsks(lane)===d?'see what the record needs ▸':'see what the crew holds ▸'}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
 export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
- const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],decs=list.filter(x=>!x.hold),holds=list.filter(x=>x.hold),unread=unreadAsks(lane);
+ const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],decs=list.filter(x=>!x.hold),holds=holdsOf(lane),unread=unreadAsks(lane);
  const rows=(xs:Decision[])=><ol className="decs">{oldestFirst(xs).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>;
  return <section className="attn" aria-label={`Open issues of ${lane.name}`}>
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>

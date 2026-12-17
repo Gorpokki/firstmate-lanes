@@ -20,7 +20,7 @@ export const knownTime=(iso:string|undefined)=>{const t=Date.parse(iso||'');retu
 const oldestFirst=(a:Ask,b:Ask)=>(knownTime(a.asked)||Infinity)-(knownTime(b.asked)||Infinity);
 const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??lane.heldSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
 const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(Number.isFinite));
-// Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
+// Asks not in a fixed form (ADR 0003) are no cards: the crew holds them, and the Lane station lists each one's key, age and text.
 // n open items, held of them backlog holds (shown as "hold", not as status-line decisions).
 export const openWords=(n:number,held=0)=>[n-held>0&&plural(n-held,'open status-line decision'),held>0&&plural(held,'open hold')].filter(Boolean).join(' and ');
 export const returnedWords=(n:number,held=0)=>{
@@ -59,6 +59,7 @@ export const tickable=(l:Lane)=>l.state==='needs you'&&l.asks.some(a=>a.answerab
 // Ticked lanes that the mate filter hides from the List: they stay ticked and go into the sitting.
 export const hiddenTicked=(fleet:Fleet,ticked:ReadonlySet<string>,hidden:ReadonlySet<string>)=>fleet.stationLanes.filter(l=>ticked.has(l.id)&&tickable(l)&&hidden.has(mateOf(l))).length;
 export const keepNeedingTicks=(fleet:Fleet,ticked:ReadonlySet<string>)=>new Set([...ticked].filter(id=>fleet.stationLanes.some(l=>l.id===id&&tickable(l))));
+export const askScopeIds=(ticked:ReadonlySet<string>,lane?:string):ReadonlySet<string>=>lane?new Set([lane]):ticked;
 // The keys a focused control keeps: a text field all of them, a tick box space, a button, link or summary enter and space.
 type Focused={tagName?:string;type?:string;isContentEditable?:boolean}|null;
 export function keepsKey(el:Focused,key:string){

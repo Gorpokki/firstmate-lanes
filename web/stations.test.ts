@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {ageDays,askScopeIds,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
 import {Attention,Blurb,CAP,RecentActivity,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
 import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
@@ -310,6 +310,14 @@ test('a lane whose only open items are backlog holds says they wait on you; hold
  const mixedView=renderToStaticMarkup(createElement(Attention,{lane:mixed,askHere:()=>{},back:()=>{}}));
  expect(mixedView).toContain('1 open decision · the crew holds these');
  expect(mixedView).toContain('1 open hold · waiting on you');
+ expect(renderToStaticMarkup(createElement(Blurb,{lane:mixed,onOpen:()=>{}}))).toContain('open the list');
+});
+
+test('opening one lane from the blurb scopes the Ask station to that lane and leaves the List ticks alone',()=>{
+ const ticked=new Set(['A','B']);
+ expect([...askScopeIds(ticked,'C')]).toEqual(['C']);
+ expect([...askScopeIds(ticked)]).toEqual(['A','B']);
+ expect([...ticked]).toEqual(['A','B']);
 });
 
 test('recent activity counts the whole status log and reports a failed read',()=>{

@@ -12,6 +12,7 @@ import {
 	changedBoxLines,
 	hiddenTicked,
 	isOld,
+	askScopeIds,
 	keepNeedingTicks,
 	keepsKey,
 	laneWords,
@@ -713,6 +714,10 @@ function App() {
 	const [fleetDisplay, setFleetDisplay] = useState<FleetDisplay>("grid"),
 		[shippingID, selectShip] = useState("");
 	const [checked, setChecked] = useState<Set<string>>(new Set());
+	const [askLane, setAskLane] = useState<string>();
+	useEffect(() => {
+		if (station !== "ask") setAskLane(undefined);
+	}, [station]);
 	const [have, setHave] = useState<string[]>([]);
 	const [meshes, setMeshes] = useState<ShipMesh[]>([]),
 		[modelWarnings, setModelWarnings] = useState<string[]>([]);
@@ -801,6 +806,7 @@ function App() {
 		go("lane");
 	};
 	const ship = lane ? assignedShip(lane.id, meshes) : undefined;
+	const askIds = askScopeIds(checked, askLane);
 	// One batch of answers, from the Ask station's sitting or from one lane, through the answer command.
 	const sendAnswers = async (answers: SittingAnswer[]) => {
 		const response = await fetch("/answers", {
@@ -866,7 +872,7 @@ function App() {
 							shipName={ship?.name}
 							onBack={() => setStation(back)}
 							onAskLane={(id) => {
-								setChecked(new Set([id]));
+								setAskLane(id);
 								setStation("ask");
 							}}
 						/>
@@ -892,8 +898,8 @@ function App() {
 					active={station === "ask"}
 					fleet={fleet}
 					meshes={meshes}
-					selectedLaneIds={checked.size ? [...checked] : undefined}
-					hiddenSelected={hiddenTicked(fleet, checked, hiddenMates)}
+					selectedLaneIds={askIds.size ? [...askIds] : undefined}
+					hiddenSelected={hiddenTicked(fleet, askIds, hiddenMates)}
 					onBack={() => setStation("list")}
 					onOpenLane={openLane}
 					onAnswered={(ids) =>
