@@ -25,7 +25,7 @@ type ListProps = {
 	openLane: (id: string) => void;
 	decide: () => void;
 };
-const AGE_KEY = "Age of the oldest ask or open status-line decision, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
+const AGE_KEY = "Age of the oldest ask, open status-line decision or backlog hold, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
 const COLS: [string, string?][] = [["Time", AGE_KEY], ["Lane"], ["Asks", "Open asks on the lane"], ["Ask or status"]];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // One segment per day; an overdue day is bright and tall. The List and the Ask card both draw it.
