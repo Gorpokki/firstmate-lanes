@@ -23,7 +23,7 @@ const age=(at:string)=>{const m=mins(at);return Number.isFinite(m)?`${ageWords(M
 // One page of a lane's status log, as GET /lane-history.json gives it: oldest line first.
 export type LogPage={total:number;from:number;until?:string;lines:Line[]};
 export function useRecent(lane:Lane){
- const [recent,setRecent]=useState<LogPage|null>(null),[failed,setFailed]=useState(false);
+ const [recent,setRecent]=useState<LogPage|null>(null),[failed,setFailed]=useState(false),[attempt,setAttempt]=useState(0);
  useEffect(()=>{
   if(!lane.historyLines){setRecent({total:0,from:0,lines:[]});return;}
   const c=new AbortController();
@@ -33,7 +33,8 @@ export function useRecent(lane:Lane){
    .then((d:LogPage)=>setRecent(d))
    .catch(()=>{if(!c.signal.aborted)setFailed(true);});
   return()=>c.abort();
- },[lane.id,lane.historyLines,lane.updatedAt]);
+ },[lane.id,lane.historyLines,lane.updatedAt,attempt]);
+ useEffect(()=>{if(failed)setAttempt(n=>n+1);},[lane]);
  return {recent,failed};
 }
 export const CAP=6;
