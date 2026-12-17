@@ -285,15 +285,17 @@ test('a lane whose asks cannot be answered here shows why and never sends the ca
  const readOnly={...openLane(0,[]),home:'local',secondMate:'',asks:[{key:'x',question:'Question x?',answerable:false}]} as unknown as Lane;
  expect(blurbTarget(readOnly)).toBe('issues');
  expect(renderToStaticMarkup(createElement(Blurb,{lane:readOnly,onOpen:()=>{}}))).toContain('see why');
- const view=renderToStaticMarkup(createElement(Attention,{lane:readOnly,askHere:()=>{},back:()=>{},openLog:()=>{}}));
+ const view=renderToStaticMarkup(createElement(Attention,{lane:readOnly,askHere:()=>{},back:()=>{}}));
  expect(view).toContain('Local drop-in lanes have no owning home');
  expect(view).not.toContain('answer in the Ask station');
 });
 
-test('a counted decision with no text on the board links to the full status log',()=>{
+test('asks in a lane record that the board could not read are counted without text and link to no log',()=>{
  const record={...openLane(0,[]),invalidAsks:2} as Lane;
- expect(renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{},openLog:()=>{}}))).toContain('2 more are counted, with no text on the board.');
- expect(renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{},openLog:()=>{}}))).toContain('full status log');
+ expect(blurbWords(record)).toBe('2 unreadable asks need attention');
+ const view=renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{}}));
+ expect(view).toContain('2 asks in the lane record could not be read');
+ expect(view).not.toContain('full status log');
 });
 
 test('a lane whose only open items are backlog holds says they wait on you',()=>{
@@ -304,6 +306,6 @@ test('a lane whose only open items are backlog holds says they wait on you',()=>
 
 test('recent activity counts the whole status log and reports a failed read',()=>{
  const page=Array.from({length:100},(_,i)=>({at:'2026-01-10T11:00:00Z',state:'working',text:`step ${i}`}));
- expect(renderToStaticMarkup(createElement(RecentActivity,{recent:{lines:page,total:250},failed:false,openLog:()=>{}}))).toContain('full status log, 250 lines');
+ expect(renderToStaticMarkup(createElement(RecentActivity,{recent:{lines:page,total:250,from:0},failed:false,openLog:()=>{}}))).toContain('full status log, 250 lines');
  expect(renderToStaticMarkup(createElement(RecentActivity,{recent:null,failed:true,openLog:()=>{}}))).toContain('could not be read');
 });

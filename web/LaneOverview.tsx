@@ -20,16 +20,17 @@ export function kindOf(l:Line):string{
 const firstSentence=(t:string)=>{const s=t.replace(/https?:\/\/\S+\/pull\/(\d+)/g,'PR #$1').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();const m=s.match(/^.{12,140}?[.!?](\s|$)/);return m?m[0].trim():s.length>140?s.slice(0,137)+'…':s;};
 const mins=(at:string)=>{const t=Date.parse(at);return t>0?(Date.now()-t)/60000:NaN;};
 const age=(at:string)=>{const m=mins(at);return Number.isFinite(m)?`${ageWords(Math.max(0,m))} ago`:'time unknown';};
-type Recent={lines:Line[];total:number};
+// One page of a lane's status log, as GET /lane-history.json gives it: oldest line first.
+export type LogPage={total:number;from:number;until?:string;lines:Line[]};
 export function useRecent(lane:Lane){
- const [recent,setRecent]=useState<Recent|null>(null),[failed,setFailed]=useState(false);
+ const [recent,setRecent]=useState<LogPage|null>(null),[failed,setFailed]=useState(false);
  useEffect(()=>{
-  if(!lane.historyLines){setRecent({lines:[],total:0});return;}
+  if(!lane.historyLines){setRecent({total:0,from:0,lines:[]});return;}
   const c=new AbortController();
   setFailed(false);
   fetch(`/lane-history.json?lane=${encodeURIComponent(lane.id)}&before=0`,{cache:'no-store',signal:c.signal})
    .then(r=>r.ok?r.json():Promise.reject(Error(r.statusText)))
-   .then((d:{lines:Line[];total:number})=>setRecent({lines:d.lines,total:d.total}))
+   .then((d:LogPage)=>setRecent(d))
    .catch(()=>{if(!c.signal.aborted)setFailed(true);});
   return()=>c.abort();
  },[lane.id,lane.historyLines,lane.updatedAt]);
@@ -38,7 +39,7 @@ export function useRecent(lane:Lane){
 export const CAP=6;
 /** The newest CAP status-log lines, newest first; the page gives them oldest first. */
 export const newest=(lines:Line[])=>lines.toReversed().slice(0,CAP);
-export function RecentActivity({recent,failed,openLog}:{recent:Recent|null;failed:boolean;openLog:()=>void}){
+export function RecentActivity({recent,failed,openLog}:{recent:LogPage|null;failed:boolean;openLog:()=>void}){
  if(failed)return <p className="now">Recent activity could not be read.</p>;
  if(!recent)return <p className="now">Reading recent activity…</p>;
  if(!recent.lines.length)return <p className="now">No activity yet.</p>;
@@ -52,30 +53,32 @@ export function RecentActivity({recent,failed,openLog}:{recent:Recent|null;faile
 /** Decisions oldest first; one with no known time follows the dated ones. */
 export const oldestFirst=(ds:Decision[])=>ds.toSorted((x,y)=>(knownTime(x.at)||Infinity)-(knownTime(y.at)||Infinity));
 export const openDecisions=(lane:Lane)=>Math.max(lane.invalidAsks??0,lane.decisions?.length??0);
+export const unreadAsks=(lane:Lane)=>openDecisions(lane)-(lane.decisions?.length??0);
 /** The blurb's words, or undefined when nothing is open. */
 export function blurbWords(lane:Lane):string|undefined{
- const a=lane.asks.length,d=openDecisions(lane);
+ const a=lane.asks.length,d=openDecisions(lane),u=unreadAsks(lane);
  if(!a&&!d)return undefined;
- return `${[a&&plural(a,'open ask'),d&&plural(d,'open decision')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
+ return `${[a&&plural(a,'open ask'),d-u&&plural(d-u,'open decision'),u&&plural(u,'unreadable ask')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
 }
 /** Only answerable asks open: the Ask station on this lane. Any decision, or any read-only ask, opens the in-lane open-issues view. */
 export const blurbTarget=(lane:Lane):'ask'|'issues'=>(openDecisions(lane)||lane.asks.some(ask=>!ask.answerable))?'issues':'ask';
 export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
  const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane);
  if(!words)return null;
- return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':a&&d?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':'see what the crew holds ▸'}</span></button>;
+ return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':a&&d?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':unreadAsks(lane)===d?'see what the record needs ▸':'see what the crew holds ▸'}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
-export function Attention({lane,askHere,back,openLog}:{lane:Lane;askHere:()=>void;back:()=>void;openLog:()=>void}){
- const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],d=openDecisions(lane);
+export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
+ const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],unread=unreadAsks(lane);
  return <section className="attn" aria-label={`Open issues of ${lane.name}`}>
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>
   {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · {answerable?'yours to answer':'none can be answered here'}</span>
    <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}{!k.answerable&&<span className="ra"> · {readOnlyReason(lane,k)}</span>}</li>)}</ul>
    {answerable&&<button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button>}</div>}
-  {d>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(d,'open hold')} · waiting on you`:`${plural(d,'open decision')} · the crew holds these`}</span>
+  {list.length>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(list.length,'open hold')} · waiting on you`:`${plural(list.length,'open decision')} · the crew holds these`}</span>
    <p className="now">{allHeld(lane)?'These are backlog holds. They wait on you, and the board cannot answer them.':`These are free-text status-line decisions, held by the crew. The board cannot answer them.${!!lane.held?` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`:''}`}</p>
    <ol className="decs">{oldestFirst(list).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>
-   {d>list.length&&<p className="now">{d-list.length} more are counted, with no text on the board. <button type="button" className="link" onClick={openLog}>full status log ▸</button></p>}</div>}
+  </div>}
+  {unread>0&&<div className="ablock"><span className="lab">{plural(unread,'ask')} in the lane record could not be read</span><p className="now">The crew must fix them. The board cannot show or answer them.</p></div>}
  </section>;
 }

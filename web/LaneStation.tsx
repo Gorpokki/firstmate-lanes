@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {LastWord} from './display-text';
 import {laneWords,stateColors,type Lane} from './stations';
 import {Holo} from './Holo';
-import {Attention,Blurb,RecentActivity,blurbTarget,useRecent} from './LaneOverview';
+import {Attention,Blurb,RecentActivity,blurbTarget,useRecent,type LogPage} from './LaneOverview';
 import type {TriangleMesh} from './holo-renderer';
 
 type LaneProps={lane:Lane;mesh?:TriangleMesh;shipName?:string;onBack?:()=>void;onAskLane?:(id:string)=>void};
@@ -14,27 +14,26 @@ const when=(at:string)=>{const t=Date.parse(at);return t>0?stamp.format(t):'time
 // a status line's verb in its state colour; a plain note stays neutral
 const VERB_STATE:Record<string,string>={'needs-decision':'needs you',blocked:'needs you',failed:'needs you','captain-held':'needs you','captain-hold':'needs you',working:'working',paused:'holding',done:'done',resolved:'done',published:'done',ready:'waiting'};
 const logColor=(verb:string)=>stateColors[verb]??stateColors[VERB_STATE[verb]??'']??'#8F8477';
-// One page of a lane's status log, as GET /lane-history.json gives it: oldest line first.
-type LogPage={total:number;from:number;until?:string;lines:{at:string;state:string;text:string}[]};
 // The server gives no more lines than this in one page; "newer" steps by it.
 const LOG_PAGE=100;
 // The lane's status log, folded under the crew's last word, one page at a time: one bar per line in a strip (oldest at the left), then the
 // lines, newest first. The newest page follows the lane; an older page stays as it was read.
-function LaneLog({lane}:{lane:Lane}){
- const [request,setRequest]=useState({before:0}); // the page ends before request.before; 0 is the newest page
- const [page,setPage]=useState<LogPage>();
+function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
+ const [request,setRequest]=useState({before:0}); // the page ends before request.before; 0 is the newest page, which the lane's recent activity already read
+ const [older,setOlder]=useState<LogPage>();
  const [failed,setFailed]=useState(false);
- const {before}=request,count=lane.historyLines??0,follows=before?0:count;
+ const {before}=request,count=lane.historyLines??0;
  useEffect(()=>{
-  if(!count)return;
+  if(!count||!before)return;
   const controller=new AbortController();
   fetch(`/lane-history.json?lane=${encodeURIComponent(lane.id)}&before=${before}`,{cache:'no-store',signal:controller.signal})
    .then(response=>response.ok?response.json():Promise.reject(Error(response.statusText)))
-   .then(data=>{setPage(data);setFailed(false);})
+   .then(data=>{setOlder(data);setFailed(false);})
    .catch(()=>{if(!controller.signal.aborted)setFailed(true);}); // a failed read keeps the page already shown; the frame reports a board that cannot be read
   return ()=>controller.abort();
- },[lane.id,request,follows]);
+ },[lane.id,request]);
  useEffect(()=>{if(failed)setRequest(old=>({before:old.before}));},[lane]);
+ const page=before?older:newest;
  if(!count)return <p className="now">No status line yet.</p>;
  if(!page)return <p className="now">Reading the status log…</p>;
  const now=Date.now(),end=page.from+page.lines.length;
@@ -71,12 +70,12 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
    <h2>{lane.name}</h2>
    {lane.title&&<p className="now">{lane.title}</p>}
    <div className="state"><i style={{background:stateColors[lane.state]}}/><b>{lane.state}</b><span>{laneWords(lane)}</span></div>
-   {issues?<Attention lane={lane} back={()=>setIssues(false)} askHere={()=>onAskLane?.(lane.id)} openLog={openLog}/>:<React.Fragment>
+   {issues?<Attention lane={lane} back={()=>setIssues(false)} askHere={()=>onAskLane?.(lane.id)}/>:<React.Fragment>
     <RecentActivity recent={recent} failed={failed} openLog={openLog}/>
     <Blurb lane={lane} onOpen={open}/>
    </React.Fragment>}
    {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
-   <details className="fold statuslog" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane}/></details>
+   <details className="fold statuslog" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane} newest={recent}/></details>
   </div>
  </div>;
 }
