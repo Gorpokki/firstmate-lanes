@@ -9,9 +9,8 @@ import (
 )
 
 type sittingItem struct {
-	lane  StationLane
-	ask   StationAsk
-	round int
+	lane StationLane
+	ask  StationAsk
 }
 type sitting struct {
 	items                                          []sittingItem
@@ -33,22 +32,12 @@ func (s *sitting) untouched() bool { return len(s.answers) == 0 && len(s.deferre
 func (s *sitting) load(lanes []StationLane) {
 	*s = sitting{deferred: map[string]bool{}}
 	for _, lane := range lanes {
-		var asks []StationAsk
 		for _, ask := range lane.Asks {
 			if ask.Answerable {
-				asks = append(asks, ask)
+				s.items = append(s.items, sittingItem{lane, ask})
 			} else {
 				s.readOnly++
 			}
-		}
-		sort.SliceStable(asks, func(i, j int) bool {
-			if asks[i].Effort != asks[j].Effort {
-				return asks[i].Effort == "quick"
-			}
-			return asks[i].Asked.Before(asks[j].Asked)
-		})
-		for round, ask := range asks {
-			s.items = append(s.items, sittingItem{lane, ask, round})
 		}
 	}
 	sort.SliceStable(s.items, func(i, j int) bool {
