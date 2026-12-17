@@ -6,16 +6,13 @@ type Line={at:string;state:string;text:string};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const PR=/https?:\/\/\S+\/pull\/\d+/;
 // what a status-log line means to a reader; the board has only the verb and the text, so the text decides
+const BY_STATE:Record<string,string>={'needs-decision':'Decision opened',blocked:'Decision opened','needs you':'Decision opened','captain-hold':'Decision opened','captain-held':'Decision held',resolved:'Decision closed'};
+const prKind=(t:string)=>/merged/i.test(t)?'PR merged':/opened|ready/i.test(t)?'PR opened':'PR update';
+const workKind=(l:Line)=>l.state==='working'?(/start|resum/i.test(l.text)?'Worker started':'Progress'):l.state==='done'||l.state==='published'?'Worker finished':'Update';
 export function kindOf(l:Line):string{
- const t=l.text;
- if(l.state==='needs-decision'||l.state==='blocked'||l.state==='needs you'||l.state==='captain-hold')return 'Decision opened';
- if(l.state==='captain-held')return 'Decision held';
- if(l.state==='resolved')return 'Decision closed';
- if(PR.test(t)||/\bPR\b/.test(t))return /merged/i.test(t)?'PR merged':/opened|ready/i.test(t)?'PR opened':'PR update';
- if(/answer/i.test(t))return 'Ask answered';
- if(l.state==='working')return /start|resum/i.test(t)?'Worker started':'Progress';
- if(l.state==='done'||l.state==='published')return 'Worker finished';
- return 'Update';
+ if(BY_STATE[l.state])return BY_STATE[l.state];
+ if(PR.test(l.text)||/\bPR\b/.test(l.text))return prKind(l.text);
+ return /answer/i.test(l.text)?'Ask answered':workKind(l);
 }
 const firstSentence=(t:string)=>{const s=t.replace(/https?:\/\/\S+\/pull\/(\d+)/g,'PR #$1').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();const m=s.match(/^.{12,140}?[.!?](\s|$)/);return m?m[0].trim():s.length>140?s.slice(0,137)+'…':s;};
 const mins=(at:string)=>{const t=Date.parse(at);return t>0?(Date.now()-t)/60000:NaN;};
