@@ -367,7 +367,7 @@ Inputs:
 
 A malformed present lane record fails the whole fleet read, without falling back to conflicting status data. CLI and web errors identify the source file or home and preserve the underlying cause.
 Malformed individual asks are omitted and counted without hiding valid asks in that record.
-An open `needs-decision` or `blocked` status line, or a backlog captain hold, is free text and not a fixed-form ask: it is never an ask card or a sitting slot. It goes back to the crew and counts with the omitted asks; its lane still needs you, and its text stays in the lane's status log.
+An open `needs-decision` or `blocked` status line, or a backlog captain hold, is free text and not a fixed-form ask: it is never an ask card or a sitting slot. A status-line decision goes back to the crew; a hold waits on you. Both count with the omitted asks, each by its own name; the lane still needs you, and its text stays in the lane's status log.
 Text controls are sanitized before terminal rendering; links must be HTTP(S) without embedded credentials.
 
 Five station states:
@@ -380,7 +380,7 @@ Five station states:
 | holding | Parked, silent working, failed, or otherwise inactive |
 | done | Completed without a recent open ask |
 
-Asks exactly seven days old remain visible; older asks are hidden and counted unless their task remains on a current captain hold. Older status-line decisions are hidden and counted too. The header counts the two apart, for example **3 asks and 114 status-line decisions older than 7 days hidden**, and leaves out a zero part. Fleet JSON carries them as `hiddenAsks` and `hiddenDecisions`. Accepted answers remain suppressed.
+Asks exactly seven days old remain visible; older asks are hidden and counted unless their task remains on a current captain hold. Older status-line decisions are hidden and counted too; a backlog hold is never hidden by age. The header counts the two apart, for example **3 asks and 114 status-line decisions older than 7 days hidden**, and leaves out a zero part. Fleet JSON carries them as `hiddenAsks` and `hiddenDecisions`. Accepted answers remain suppressed.
 Working becomes holding at exactly two hours.
 Autonomy share counts lanes without recorded human involvement, including structured asks and history.
 The board also shows freshness and lane-state changes since the explicit last look.
