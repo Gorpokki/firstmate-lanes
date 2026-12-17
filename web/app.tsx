@@ -48,7 +48,10 @@ const stationKeys: [Station, string, string][] = [
 ];
 const KEYS: [string, string][] = [
 	["a  l  f", "stations: ask, list, fleet"],
-	["enter", "open the selected lane: its ship, recent activity and open issues"],
+	[
+		"enter",
+		"open the selected lane: its ship, recent activity and open issues",
+	],
 	["z", "ask station: show or hide the rest of the board"],
 	["/", "find a lane by name, the holding lanes too"],
 	["c", "the lanes that changed since your last look"],
@@ -899,7 +902,9 @@ function App() {
 					fleet={fleet}
 					meshes={meshes}
 					selectedLaneIds={askIds.size ? [...askIds] : undefined}
-					hiddenSelected={askLane ? 0 : hiddenTicked(fleet, checked, hiddenMates)}
+					hiddenSelected={
+						askLane ? 0 : hiddenTicked(fleet, checked, hiddenMates)
+					}
 					onBack={() => setStation("list")}
 					onOpenLane={openLane}
 					onAnswered={(ids) =>

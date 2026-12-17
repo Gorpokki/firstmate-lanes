@@ -367,7 +367,7 @@ Inputs:
 
 A malformed present lane record fails the whole fleet read, without falling back to conflicting status data. CLI and web errors identify the source file or home and preserve the underlying cause.
 Malformed individual asks are omitted and counted without hiding valid asks in that record.
-An open `needs-decision` or `blocked` status line, or a backlog captain hold, is free text and not a fixed-form ask: it is never an ask card or a sitting slot. A status-line decision goes back to the crew; a hold waits on you. Both count with the omitted asks, each by its own name; the lane still needs you, and its text stays in the lane's status log.
+An open `needs-decision` or `blocked` status line, or a backlog captain hold, is free text and not a fixed-form ask: it is never an ask card or a sitting slot. A status-line decision is held by the crew; a hold waits on you. Both count with the omitted asks, each by its own name; the lane still needs you, and its text stays in the lane's status log.
 Text controls are sanitized before terminal rendering; links must be HTTP(S) without embedded credentials.
 
 Five station states:
