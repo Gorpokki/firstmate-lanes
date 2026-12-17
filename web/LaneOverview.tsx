@@ -1,6 +1,7 @@
 // The Lane station's overview: recent activity, then one blurb for what is open.
 import React,{useEffect,useState} from 'react';
 import {ageWords,allHeld,knownTime,type Decision,type Lane} from './stations';
+import {readOnlyReason} from './sitting';
 type Line={at:string;state:string;text:string};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const PR=/https?:\/\/\S+\/pull\/\d+/;
@@ -57,21 +58,21 @@ export function blurbWords(lane:Lane):string|undefined{
  if(!a&&!d)return undefined;
  return `${[a&&plural(a,'open ask'),d&&plural(d,'open decision')].filter(Boolean).join(' and ')} ${a+d===1?'needs':'need'} attention`;
 }
-/** Only asks open: the Ask station on this lane. Any decision open: the in-lane open-issues view. */
-export const blurbTarget=(lane:Lane):'ask'|'issues'=>openDecisions(lane)?'issues':'ask';
+/** Only answerable asks open: the Ask station on this lane. Any decision, or any read-only ask, opens the in-lane open-issues view. */
+export const blurbTarget=(lane:Lane):'ask'|'issues'=>(openDecisions(lane)||lane.asks.some(ask=>!ask.answerable))?'issues':'ask';
 export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
  const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane);
  if(!words)return null;
- return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{a&&d?'open the list ▸':a?'answer them ▸':allHeld(lane)?'see what waits on you ▸':'see what the crew holds ▸'}</span></button>;
+ return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':a&&d?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':'see what the crew holds ▸'}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
 export function Attention({lane,askHere,back,openLog}:{lane:Lane;askHere:()=>void;back:()=>void;openLog:()=>void}){
- const a=lane.asks.length,list=lane.decisions??[],d=openDecisions(lane);
+ const a=lane.asks.length,answerable=lane.asks.some(k=>k.answerable),list=lane.decisions??[],d=openDecisions(lane);
  return <section className="attn" aria-label={`Open issues of ${lane.name}`}>
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>
-  {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · yours to answer</span>
-   <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}</li>)}</ul>
-   <button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button></div>}
+  {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · {answerable?'yours to answer':'none can be answered here'}</span>
+   <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}{!k.answerable&&<span className="ra"> · {readOnlyReason(lane,k)}</span>}</li>)}</ul>
+   {answerable&&<button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button>}</div>}
   {d>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(d,'open hold')} · waiting on you`:`${plural(d,'open decision')} · the crew holds these`}</span>
    <p className="now">{allHeld(lane)?'These are backlog holds. They wait on you, and the board cannot answer them.':`These are free-text status-line decisions, held by the crew. The board cannot answer them.${!!lane.held?` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`:''}`}</p>
    <ol className="decs">{oldestFirst(list).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>

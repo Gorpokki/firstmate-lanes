@@ -246,7 +246,7 @@ test('same shown name: add the lane id; a second mate\'s own lane adds its tag; 
 });
 
 const dec=(key:string,at:string)=>({key,at,text:`Decision ${key}. More words follow.`});
-const openLane=(asks:number,decisions:ReturnType<typeof dec>[],invalid=decisions.length)=>({...returnedLane('x','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),asks:Array.from({length:asks},(_,i)=>({key:`a${i}`,question:`Q${i}`})),decisions,invalidAsks:invalid}) as unknown as Lane;
+const openLane=(asks:number,decisions:ReturnType<typeof dec>[],invalid=decisions.length)=>({...returnedLane('x','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),asks:Array.from({length:asks},(_,i)=>({key:`a${i}`,question:`Q${i}`,answerable:true})),decisions,invalidAsks:invalid}) as unknown as Lane;
 
 test('the blurb counts asks and decisions in plain words, and hides when nothing is open',()=>{
  expect(blurbWords(openLane(3,Array.from({length:22},(_,i)=>dec(`d${i}`,'2026-01-10T11:00:00Z'))))).toBe('3 open asks and 22 open decisions need attention');
@@ -279,6 +279,15 @@ test('a decision verb names the line even when its text mentions an answer or a 
  expect(kindOf({at:'',state:'resolved',text:'Answered the cache question'})).toBe('Decision closed');
  expect(kindOf({at:'',state:'captain-hold',text:'Wait for PR #12 to be merged'})).toBe('Decision opened');
  expect(kindOf({at:'',state:'captain-held',text:'Answered the cache question'})).toBe('Decision held');
+});
+
+test('a lane whose asks cannot be answered here shows why and never sends the captain to an empty Ask station',()=>{
+ const readOnly={...openLane(0,[]),home:'local',secondMate:'',asks:[{key:'x',question:'Question x?',answerable:false}]} as unknown as Lane;
+ expect(blurbTarget(readOnly)).toBe('issues');
+ expect(renderToStaticMarkup(createElement(Blurb,{lane:readOnly,onOpen:()=>{}}))).toContain('see why');
+ const view=renderToStaticMarkup(createElement(Attention,{lane:readOnly,askHere:()=>{},back:()=>{},openLog:()=>{}}));
+ expect(view).toContain('Local drop-in lanes have no owning home');
+ expect(view).not.toContain('answer in the Ask station');
 });
 
 test('a counted decision with no text on the board links to the full status log',()=>{

@@ -116,7 +116,7 @@ details.shiptools > summary::-webkit-details-marker, details.fold > summary::-we
 details.shiptools > summary::after, details.fold > summary::after { content:" ▸"; } details.shiptools[open] > summary::after, details.fold[open] > summary::after { content:" ▾"; }
 details.shiptools > summary:hover, details.fold > summary:hover { color:var(--text); } details.shiptools[open] > summary, details.fold[open] > summary { margin-bottom:8px; }
 .lane .link, .holo-view .link { border:0; border-radius:0; } /* links stay links inside the station, not boxed buttons */
-/* the Lane station: the ship alone on the left; the lane's asks answered beside it, its last word and status log folded under them */
+/* the Lane station: the ship alone on the left; recent activity and one blurb beside it, its last word and status log folded under them */
 .lane { display:flex; gap:34px; margin-top:16px; flex:1 0 auto; }
 .lane .holo { flex:0 1 50%; min-width:0; display:flex; flex-direction:column; gap:10px; } 
 /* the ship fills its column: folding the ship view controls gives their room to the ship, opening them takes it back */
