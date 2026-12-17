@@ -2,7 +2,7 @@ import type {Ask,Fleet} from './stations';
 
 export type SittingAnswer={lane:string;key:string;kind:'choice'|'own'|'skip'|'grill';choice?:number;text?:string;asked:string};
 export type DeliveryResult={lane:string;key:string;accepted:boolean;reason:string};
-export type SittingItem={lane:Fleet['stationLanes'][number];ask:Ask;ref:string};
+export type SittingItem={lane:Fleet['stationLanes'][number];ask:Ask;ref:string;round:number};
 export type ReviewRow={lane:string;key:string;question:string;answer:string};
 
 const refFor=(lane:string,key:string)=>`${lane}\0${key}`;
@@ -12,9 +12,8 @@ export const readOnlyReason=(lane:Fleet['stationLanes'][number],ask:Ask)=>ask.an
 
 export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set()):SittingItem[]{
  const selected=selectedLaneIds?new Set(selectedLaneIds):undefined;
- const items=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).map(ask=>({lane,ask,ref:refFor(lane.id,ask.key)})));
- // Quick first; within quick and within the rest, grouped by second mate (lanes without one last); within a group, oldest first.
- return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
+ const items:SittingItem[]=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b)).map((ask,round)=>({lane,ask,ref:refFor(lane.id,ask.key),round})));
+ return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
 }
 
 export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:number,text?:string):SittingAnswer{

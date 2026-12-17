@@ -20,7 +20,7 @@ test('an accepted ask stays out of the next sitting only as that same ask: a re-
  expect(upcomingSitting(fleet(lane('a','Mate',[ask('a1')])),undefined,new Set(),sent,false)).toEqual([]);
 });
 
-test('sitting is quick first, groups by mate, and restricts selected lanes',()=>{
+test('sitting starts with each lane next ask, quick first, groups by mate, and restricts selected lanes',()=>{
  const data=fleet(lane('a','Zed',[ask('a1','read'),ask('a2')]),lane('b','Alpha',[ask('b1')]),lane('c','Alpha',[ask('c1','read')]));
  expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['b1','a2','c1','a1']);
  expect(buildSitting(data,['a']).map(item=>item.ask.key)).toEqual(['a2','a1']);
@@ -32,6 +32,12 @@ test('once every remaining ask is deferred, they come back in the same quick, ma
  const deferred=new Set([`p\0pa1`,`q\0qa1`,`r\0rb1`,`s\0sa1`]);
  expect(upcomingSitting(data,undefined,deferred,new Set(),false).map(item=>item.ask.key)).toEqual(['qa1','pa1','sa1','rb1']);
  expect(upcomingSitting(data,['p'],deferred,new Set(),false).map(item=>item.ask.key)).toEqual(['pa1']);
+});
+
+test('under one second mate, each lane next ask comes before any lane second ask',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('x','M',[ask('x1','read','choice',t(1)),ask('x2','read','choice',t(2)),ask('x3','read','choice',t(3)),ask('x4','read','choice',t(4))]),lane('y','M',[ask('y1','read','choice',t(5))]));
+ expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['x1','y1','x2','x3']);
 });
 
 test('within quick and within the rest, asks group by second mate (none last) and then run oldest first',()=>{
@@ -82,7 +88,7 @@ test('a sitting is sendable only when every ask still in it is answered, skipped
 
 test('a lane is hollow only when each of its asks has an answer',()=>{
  const data=fleet(lane('a','Mate',[ask('a1'),ask('a2')]),lane('b','Mate',[ask('b1')]),lane('c','Mate',[]));
- const [a1,a2,b1]=buildSitting(data);
+ const [a1,b1,a2]=buildSitting(data);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[b1.ref]:answerFor(b1,'skip')})).toEqual(['b']);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[a2.ref]:answerFor(a2,'own',undefined,'Mine')})).toEqual(['a']);
 });

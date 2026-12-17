@@ -428,6 +428,26 @@ func TestTerminalSittingGroupsByMateWithNoMateLast(t *testing.T) {
 	}
 }
 
+func TestTerminalSittingGivesEachLaneNextAskBeforeItsSecond(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	read := func(key string, d int) StationAsk {
+		return StationAsk{Form: "discussion", Key: key, Topic: key, MustDecide: []string{"Plan"}, Effort: "read", Asked: at(d), Answerable: true}
+	}
+	lanes := []StationLane{
+		{ID: "x", Name: "X", SecondMate: "M", State: "needs you", Asks: []StationAsk{read("x1", 1), read("x2", 2), read("x3", 3), read("x4", 4)}},
+		{ID: "y", Name: "Y", SecondMate: "M", State: "needs you", Asks: []StationAsk{read("y1", 5)}},
+	}
+	m := model{fleet: Fleet{Stations: lanes}, view: 1, w: 120, h: 40, selected: map[string]bool{}}
+	m.openSitting()
+	var got []string
+	for _, it := range m.sitting.items {
+		got = append(got, it.ask.Key)
+	}
+	if strings.Join(got, ",") != "x1,y1,x2,x3" {
+		t.Fatalf("sitting order %v", got)
+	}
+}
+
 func TestMateSuffixDropsSeparatorWithoutMate(t *testing.T) {
 	if mateSuffix("") != "" || mateSuffix("build") != " · build" {
 		t.Fatal("mateSuffix wrong")

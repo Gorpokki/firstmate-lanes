@@ -161,13 +161,13 @@ function useLaneAnswers(lane:Lane,onConfirm:LaneProps['onConfirm']){
  const sent=acceptedKeys(delivery);
  const pending=lane.asks.filter(ask=>ask.answerable&&!deferred.includes(ask.key)&&!sent.has(ask.key)).map(ask=>ask.key);
  useEffect(()=>{setBatch(old=>laneBatch(pending,old));},[lane,deferred,delivery]);
- const items:SittingItem[]=lane.asks.filter(ask=>batch.includes(ask.key)&&pending.includes(ask.key)).map(ask=>({lane,ask,ref:ask.key}));
+ const items:SittingItem[]=lane.asks.filter(ask=>batch.includes(ask.key)&&pending.includes(ask.key)).map(ask=>({lane,ask,ref:ask.key,round:0}));
  const ready=batchReady(items,answers),sentTo=(ask:Ask)=>sent.has(ask.key),isLocked=(ask:Ask)=>sending||sentTo(ask);
  // the same answer again takes it back; an own answer with no words takes his own answer back
  const save=(ask:Ask,kind:SittingAnswer['kind'],choice?:number,text?:string)=>{
   if(isLocked(ask)||!ask.answerable)return;
   const had=answers[ask.key],same=had?.kind===kind&&had.choice===choice&&kind!=='own',empty=kind==='own'&&!text?.trim();
-  setAnswers(old=>same||empty?undoAnswer(old,ask.key):{...old,[ask.key]:answerFor({lane,ask,ref:ask.key},kind,choice,text?.trim())});
+  setAnswers(old=>same||empty?undoAnswer(old,ask.key):{...old,[ask.key]:answerFor({lane,ask,ref:ask.key,round:0},kind,choice,text?.trim())});
   setDeferred(old=>old.filter(key=>key!==ask.key));
  };
  const defer=(ask:Ask)=>{if(isLocked(ask)||!ask.answerable)return;setAnswers(old=>undoAnswer(old,ask.key));setDeferred(old=>old.includes(ask.key)?old:[...old,ask.key]);};
