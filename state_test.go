@@ -75,6 +75,40 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 	}
 }
 
+func TestParseBareTokensBeforeTags(t *testing.T) {
+	// The reported shape: a token before the tags used to glue the decision onto "started".
+	events := ParseLog("working [at=1797450000]: started\nneeds-decision corr=abc123 [key=disk]: pick a runner")
+	if len(events) != 2 || events[1].Verb != "needs-decision" || events[1].Key != "disk" || events[1].Text != "pick a runner" {
+		t.Fatalf("events = %+v", events)
+	}
+	if open := OpenDecisions(events, "ship"); len(open) != 1 || open[0].Key != "disk" {
+		t.Fatalf("open = %+v", open)
+	}
+	for line, want := range map[string]Event{
+		"needs-decision corr=abc [key=k]: token before tags":         {Verb: "needs-decision", Key: "k", Text: "token before tags"},
+		"blocked corr=abc [at=5] run=7: tokens on both sides":        {Verb: "blocked", Key: "default", Text: "tokens on both sides"},
+		"needs-decision [key=k] corr=abc [at=5]: token between tags": {Verb: "needs-decision", Key: "k", Text: "token between tags"},
+		"blocked host=db:5432 [at=5]: colon inside a token value":    {Verb: "blocked", Key: "default", Text: "colon inside a token value"},
+		"blocked corr=abc run=7 [at=5]: two tokens first":            {Verb: "blocked", Key: "default", Text: "two tokens first"},
+	} {
+		e, ok := parseLine(line)
+		if e.At = (time.Time{}); !ok || e != want {
+			t.Errorf("parseLine(%q) = %+v, %v; want %+v", line, e, ok, want)
+		}
+	}
+	// Near-misses still continue the previous event.
+	for _, line := range []string{
+		"blocked corr=abc some words [at=5]: text",
+		"blocked corr=abc run=7: tokens but no tag",
+		"blocked corr= [at=5]: empty value",
+		"blocked corr=abc [at=5] until=12:30",
+	} {
+		if e, ok := parseLine(line); ok {
+			t.Errorf("parseLine(%q) = %+v, want no event", line, e)
+		}
+	}
+}
+
 func TestSampleHome(t *testing.T) {
 	lanes, err := NewReader().Load("testdata/sample-home")
 	if err != nil {

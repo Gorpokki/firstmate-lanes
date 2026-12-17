@@ -65,9 +65,10 @@ func parseLine(s string) (Event, bool) {
 	}
 	e := Event{Verb: verb, Key: "default"}
 	rest, keyed := s[len(verb):], false
-	// Bare name=value tokens after the bracket tags (`blocked [at=N] corr=X: text`)
-	// are metadata too: drop them so the line reads as its tags alone.
-	if m := tokenHeadRe.FindStringSubmatch(rest); m != nil {
+	// Bare name=value tokens before, between or after the bracket tags
+	// (`blocked corr=X [at=N]: text`) are metadata too: drop them so the line
+	// reads as its tags alone. A head of tokens with no tag stays prose.
+	if m := tokenHeadRe.FindStringSubmatch(rest); m != nil && strings.Contains(m[1], "[") {
 		rest = strings.Join(bracketRe.FindAllString(m[1], -1), "") + rest[len(m[1]):]
 	}
 	tags := func() {
@@ -214,8 +215,8 @@ var (
 	verbRe    = regexp.MustCompile(`^[a-z][a-z0-9-]*`)
 	slugRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 	bracketRe = regexp.MustCompile(`\[[^\]]*\]`)
-	// tokenHeadRe: one or more bracket tags, then at least one bare token, tags and tokens in any order.
-	tokenHeadRe = regexp.MustCompile(`^( *\[[^\]]*\](?: *\[[^\]]*\])*(?: +[A-Za-z][\w.-]*=[^\s\[\]]+(?: *\[[^\]]*\])*)+ *):(?: |$)`)
+	// tokenHeadRe: bracket tags and bare tokens in any order up to the colon; parseLine requires one tag.
+	tokenHeadRe = regexp.MustCompile(`^((?: *\[[^\]]*\]| +[A-Za-z][\w.-]*=[^\s\[\]]+)+ *):(?: |$)`)
 )
 
 func lines(path string) []string {
