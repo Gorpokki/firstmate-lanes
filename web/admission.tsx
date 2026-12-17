@@ -1,5 +1,5 @@
 // The model admission diagnostic lives in the Keys box on the board, with a small dot on each Keys control; /simulation shows it collapsed.
-const WARNING_NOTE = "Model admission warnings are in the Keys box";
+const WARNING_NOTE = "Model admission warnings: open this box";
 export function WarnDot({ warnings }: { warnings: string[] }) {
 	return warnings.length > 0 ? (
 		<i
