@@ -9,7 +9,7 @@ List, Fleet and Lane show the board summary. Ask hides the summary, and hides th
 
 Each release on the GitHub releases page has four archives and one checksum file:
 
-- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds `fmlanes` and `scripts/board-ready.py`.
+- `firstmate-lanes_X.Y.Z_<os>_<arch>.tar.gz`, with `<os>` `darwin` or `linux` and `<arch>` `amd64` or `arm64`. Each archive holds `fmlanes`, `scripts/board-ready.py`, `README.md`, and `SECURITY.md`.
 - `SHA256SUMS`, which lists the SHA-256 hash of every archive.
 
 Set the placeholders to match your release and machine:
@@ -40,7 +40,7 @@ BASE=https://github.com/OWNER/firstmate-lanes/releases/download/v$VERSION
 
    Do not continue if a line prints `FAILED`. Download the archive again.
 
-3. Extract the archive. It creates `fmlanes` and `scripts/board-ready.py` in the current directory:
+3. Extract the archive. It creates `fmlanes`, `scripts/board-ready.py`, `README.md`, and `SECURITY.md` in the current directory:
 
    ```sh
    tar -xzf "firstmate-lanes_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -238,7 +238,7 @@ After a service manager starts `--serve`, wait for it before any other check:
 python3 scripts/board-ready.py --origin http://127.0.0.1:7777 --app-sha256 "$(shasum -a 256 web/app.js | cut -d' ' -f1)"
 ```
 
-Each release archive holds `fmlanes` and this script at `scripts/board-ready.py`. An archive has no `web/app.js` to hash, so leave out `--app-sha256` there: the probe then skips only the bundle-hash compare and still needs `/app.js` to answer 200.
+Each release archive holds `fmlanes`, this script at `scripts/board-ready.py`, `README.md`, and `SECURITY.md`. An archive has no `web/app.js` to hash, so leave out `--app-sha256` there: the probe then skips only the bundle-hash compare and still needs `/app.js` to answer 200.
 
 It reads `/` and then `/app.js` on a loopback origin only. It retries only a refused, reset or timed-out connection until the deadline (`--deadline`, 3 seconds by default). Any other transport failure, any HTTP status other than 200, a root page without the app mount, or, when `--app-sha256` is given, a bundle with another SHA-256 fails at once. It prints one JSON line with the last probe, its HTTP status, its error category and whether the deadline ran out, and exits 0 only when both probes pass. A transport failure also names the exception class and its errno; a stale bundle also gives the observed SHA-256. It never prints response bodies, headers, URLs or exception messages.
 Beads is opt-in: set `FM_LANES_BEADS_COMMAND` to a read-only ledger command such as `bd`. The board splits it on spaces, runs it without a shell and appends `list --json --brief --limit 0`. It runs in the board's own working directory, so the command must find its own ledger, for example through `BEADS_DIR`. The output must be a JSON list of items, each with `status` and `labels`. A non-zero exit, a 10-second timeout, or output that is not such a list shows as `beadsError` in the fleet, and the fleet's own evidence still ships. The board runs the command at most once every five seconds however many tabs or terminals poll it. Unset, the board reads no ledger.
@@ -475,14 +475,14 @@ Only use assets you have permission to use; never publish personal, third-party-
 
 4. By default, output goes to `models/converted`. It contains `meshes.json` and little-endian signed-16-bit high/low triangle buffers. The converter excludes its own output from source discovery.
 5. Start the normal full build with the same drop-in configuration. It preloads the admitted pool automatically. `--ships "$CONVERTED_ROOT"` explicitly selects a pool and takes its parent as the models root, so use it only when `CONVERTED_ROOT` sits directly inside `MODEL_ROOT`. For an output folder elsewhere, set both `models` (`MODEL_ROOT`) and `ships` (`CONVERTED_ROOT`) in the configuration file and start without `--ships`. Refresh an already open web page after changing the pool.
-6. Open `/simulation`, choose the model, inspect nose/up orientation, rotate it, switch the ship view, and inspect the blocked and failed states.
+6. Open `/simulation`, choose the model, inspect nose/up orientation, rotate it, switch the ship view, and inspect the blocked and failed states. A rejected model's reason is in the collapsed **Model admission warnings** section there, and in the Keys box on the board.
 
 Admission verifies the current source, manifest, converter, checker, renderer and output hashes, explicit orientation and reference-checked algorithm-2 certificates.
 After duplicate, degenerate and winding repair, conversion compares the actual quantized output against its repaired source through the application's double-sided quadrant depth and triangle buffers.
 Nine fixed oblique/cardinal views detect newly missing surfaces, added surfaces and inverted normals; mathematical openness alone is diagnostic, not a rejection.
 The checker uses a normalized depth tolerance of 0.02 and a per-view visible-loss limit of 1%, retaining source detail when reduction loses visible surfaces.
 These sampled views do not establish completeness for off-view or subpixel geometry.
-A failed model does not hide healthy models; admission warnings explain rejected entries.
+A failed model does not hide healthy models; admission warnings explain rejected entries. The board shows them in the Keys box, and a small dot on each Keys control says they are there. `/simulation` shows them in a collapsed section.
 An outdated or altered certificate cannot serve a mesh.
 Do not edit a certificate to force a model through.
 

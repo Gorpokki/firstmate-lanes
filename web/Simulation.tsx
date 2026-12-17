@@ -34,10 +34,10 @@ function useSimulationClock(running:boolean,done:boolean,setStep:React.Dispatch<
  const hidden=usePageHidden();
  useEffect(()=>{if(!simulationTicks({hidden,running,settled:done}))return;const timer=window.setInterval(()=>setStep(n=>Math.min(LAST,n+1)),budget.simulationStepMs);return()=>window.clearInterval(timer);},[hidden,running,done]);
 }
-function ShipPicker({meshes,selected,setMeshId}:{meshes:SimulationMesh[];selected?:SimulationMesh;setMeshId:(id:string)=>void}){
+export function ShipPicker({meshes,selected,setMeshId}:{meshes:SimulationMesh[];selected?:SimulationMesh;setMeshId:(id:string)=>void}){
  const index=Math.max(0,meshes.findIndex(mesh=>mesh.id===selected?.id)),pick=(by:number)=>meshes.length&&setMeshId(meshes[(index+by+meshes.length)%meshes.length]!.id);
  return <div className="simrow">
-  <label className="lab">Ship <select aria-label="Ship" value={selected?.id??''} onChange={event=>setMeshId(event.target.value)}>{meshes.map(mesh=><option key={mesh.id} value={mesh.id}>{mesh.name}</option>)}</select></label>
+  <label className="lab">Ship <select name="ship" aria-label="Ship" value={selected?.id??''} onChange={event=>setMeshId(event.target.value)}>{meshes.map(mesh=><option key={mesh.id} value={mesh.id}>{mesh.name}</option>)}</select></label>
   <span className="lab">{meshes.length?`${index+1} of ${meshes.length}`:'No admitted ship'}</span>
   <button type="button" className="btn" onClick={()=>pick(-1)}>‹ previous</button><button type="button" className="btn" onClick={()=>pick(1)}>next ›</button>
  </div>;
