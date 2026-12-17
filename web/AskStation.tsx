@@ -117,7 +117,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  // phone: the sitting bar and the bottom navigation change height (wrapped rows, the strip, the safe area), so the bar's place and the card's bottom padding follow what is measured
  useEffect(()=>{const root=rootRef.current,bar=root?.querySelector('.sitrow'),nav=document.querySelector('nav.tabs');if(!root||!bar||typeof ResizeObserver==='undefined')return;
   const size=()=>{root.style.setProperty('--sit-h',`${Math.ceil(bar.getBoundingClientRect().height)}px`);if(nav)root.style.setProperty('--nav-h',`${Math.ceil(nav.getBoundingClientRect().height)}px`);};
-  const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[!!cur]);
+  const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!cur]);
  const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
  const enterLane=(event:KeyboardEvent)=>{if(cur&&!(event.target instanceof HTMLElement&&event.target.closest('button,a,summary')))onOpenLane?.(cur.lane.id);};
  const keyActions=():Record<string,(()=>void)|false>=>({s:!!cur&&(()=>save(cur,answerFor(cur,'skip'))),w:!!cur&&defer,d:!!cur&&(()=>setRaw(value=>!value)),g:!!cur&&(()=>save(cur,answerFor(cur,'grill'))),o:!!cur&&(()=>ownRef.current?.focus()),u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
