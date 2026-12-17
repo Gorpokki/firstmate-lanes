@@ -69,7 +69,7 @@ function Card({item,lane,lead,raw,hinted,meshes,ownRef,onOpenLane,choose,own,ski
     </button>)}
     {/* the owner's own answer, when no choice fits: on every ask. Enter keeps it; esc leaves the field */}
     <form className="ownans" onSubmit={event=>{event.preventDefault();const text=String(new FormData(event.currentTarget).get('own')??'').trim();if(text){own(text);(document.activeElement as HTMLElement|null)?.blur();}}}>
-     <kbd>o</kbd><input ref={ownRef} name="own" placeholder="Type your own answer, if no choice fits" aria-label="Your own answer" enterKeyHint="done" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}/><button type="submit" className="link">use my answer</button>
+     <kbd>o</kbd><input ref={ownRef} name="own" placeholder={phone()?'Your own answer':'Type your own answer, if no choice fits'} aria-label="Your own answer" enterKeyHint="done" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}/><button type="submit" className="link">use my answer</button>
     </form>
    </div>
    {crewPick(item)&&ask.pick_reason&&<p className="pickwhy">★ {ask.pick_reason}</p>}
@@ -113,6 +113,11 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  const undo=()=>{const ref=trail.at(-1);if(!ref||locked)return;setTrail(old=>old.slice(0,-1));setAnswers(old=>undoAnswer(old,ref));setDeferred(old=>old.filter(entry=>entry!==ref));};
  const keepPicks=()=>{if(locked||!keep.length)return;setAnswers(old=>({...old,...Object.fromEntries(keep.map(item=>[item.ref,answerFor(item,'choice',item.ask.pick)]))}));setTrail(old=>[...old.filter(ref=>!keep.some(item=>item.ref===ref)),...keep.map(item=>item.ref)]);setPaste(true);};
  const confirm=async()=>{if(!onConfirm||locked||!ready||!n)return;setSending(true);setError('');try{const results=await onConfirm(reviewed);setDelivery(results);setSent(old=>new Set([...old,...acceptedAsks(results,reviewed)]));}catch(e){setError(e instanceof Error?e.message:'Could not send answers.');}finally{setSending(false);}};
+ const rootRef=useRef<HTMLElement>(null);
+ // phone: the sitting bar and the bottom navigation change height (wrapped rows, the strip, the safe area), so the bar's place and the card's bottom padding follow what is measured
+ useEffect(()=>{const root=rootRef.current,bar=root?.querySelector('.sitrow'),nav=document.querySelector('nav.tabs');if(!root||!bar||typeof ResizeObserver==='undefined')return;
+  const size=()=>{root.style.setProperty('--sit-h',`${Math.ceil(bar.getBoundingClientRect().height)}px`);if(nav)root.style.setProperty('--nav-h',`${Math.ceil(nav.getBoundingClientRect().height)}px`);};
+  const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!cur]);
  const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
  const enterLane=(event:KeyboardEvent)=>{if(cur&&!(event.target instanceof HTMLElement&&event.target.closest('button,a,summary')))onOpenLane?.(cur.lane.id);};
  const keyActions=():Record<string,(()=>void)|false>=>({s:!!cur&&(()=>save(cur,answerFor(cur,'skip'))),w:!!cur&&defer,d:!!cur&&(()=>setRaw(value=>!value)),g:!!cur&&(()=>save(cur,answerFor(cur,'grill'))),o:!!cur&&(()=>ownRef.current?.focus()),u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
@@ -127,7 +132,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  const readOnly=inSitting.reduce((total,lane)=>total+lane.asks.filter(ask=>!ask.answerable).length,0),returned=inSitting.reduce((total,lane)=>total+(lane.invalidAsks||0),0);
  const pips=<span className="pips" role="img" aria-label={`${sit.filter(item=>answers[item.ref]).length} of ${sit.length} answered`}>{items.map(item=><i key={item.ref} className={answers[item.ref]?'done':deferred.includes(item.ref)?'skip':item===cur?'cur':undefined}/>)}</span>;
  const more=(nextCount>0||quickCount>0)&&<div className="opts more"><span className="lab">More asks</span>{nextCount>0&&<button className="link" onClick={()=>nextSitting()}>next sitting: {plural(nextCount,'ask')}<K k="n"/></button>}{quickCount>0&&<button className="link" onClick={()=>nextSitting(true)}>quick sitting: {plural(quickCount,'ask')}<K k="e"/></button>}</div>;
- return <section className="ask" aria-label="Ask sitting" hidden={!active}>
+ return <section ref={rootRef} className="ask" aria-label="Ask sitting" hidden={!active}>
   <style>{CSS}</style>
   {/* only while it is shown: a hidden station keeps no holo turning */}
   {!active?null:!items.length?<div className="stage"><section className="card calm"><div className="cbar"/><div className="cmain">
@@ -267,7 +272,7 @@ const CSS=`
 .ask .answers li.a-skip .aa,.ask .answers li.a-grill .aa{color:#B8AB9B}
 @media (prefers-reduced-motion:reduce){.ask .card{animation:none}}
 @media (max-width:760px){
-.ask .stage,.frame.v-ask .ask .stage{display:flex;padding:4px 0 180px;gap:8px}
+.ask .stage,.frame.v-ask .ask .stage{display:flex;padding:4px 0 calc(var(--nav-h,var(--tabs-h)) + var(--sit-h,96px) + 20px);gap:8px}
 .ask .card{gap:8px 11px;position:relative;flex-wrap:wrap}
 .ask .cbar{flex-basis:5px}
 .ask .cmain{gap:8px;flex:1 1 0}
@@ -296,7 +301,7 @@ const CSS=`
 .ask .hint .link,.ask .link.act{padding:11px 12px;line-height:1}
 .ask .answers{padding-left:16px}
 .ask .answers li{grid-template-columns:1fr}
-.ask .sitrow{position:fixed;left:0;right:0;bottom:calc(73px + env(safe-area-inset-bottom));z-index:5;background:#000;margin:0;padding:6px 14px 2px;gap:0 12px;align-items:center;justify-content:flex-start}
+.ask .sitrow{position:fixed;left:0;right:0;bottom:var(--nav-h,var(--tabs-h));z-index:5;background:#000;margin:0;padding:6px 14px 2px;gap:0 12px;align-items:center;justify-content:flex-start}
 .ask .sitrow::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% + 1px);height:18px;background:linear-gradient(#0000,#000);pointer-events:none}
 .ask .sit,.ask .sit.out{display:contents}
 .ask .sit .lab{display:none}
