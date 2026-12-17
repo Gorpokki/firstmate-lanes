@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { laneLabel, laneLabels } from "./lane-labels";
-import { AdmissionWarnings, WarnDot, Warnings } from "./admission";
+import { AdmissionWarnings, SimulationWarnings, WarnDot } from "./admission";
 import { shownText } from "./display-text";
 import { createRoot } from "react-dom/client";
 import {
@@ -122,6 +122,7 @@ function TopBar(p: {
 	board: boolean;
 	flipBoard: () => void;
 	toggle: Toggle;
+	warnings: string[];
 }) {
 	const old = isOld(p.fleet.updatedAt);
 	return (
@@ -133,7 +134,7 @@ function TopBar(p: {
 						<button onClick={() => p.toggle("keys")}>
 							Keys
 							<Key k="?" />
-							<WarnDot />
+							<WarnDot warnings={p.warnings} />
 						</button>
 					</span>
 				) : (
@@ -187,6 +188,7 @@ function Rail(p: {
 	toggle: Toggle;
 	motion: boolean;
 	flipMotion: () => void;
+	warnings: string[];
 }) {
 	return (
 		<nav className="rail" aria-label="Stations">
@@ -221,7 +223,7 @@ function Rail(p: {
 					<button className="sm" onClick={() => p.toggle("keys")}>
 						Keys
 						<Key k="?" />
-						<WarnDot />
+						<WarnDot warnings={p.warnings} />
 					</button>
 				</>
 			)}
@@ -428,6 +430,7 @@ function KeysBox(p: {
 	flipBoard: () => void;
 	motion: boolean;
 	flipMotion: () => void;
+	warnings: string[];
 }) {
 	return (
 		<div className="pop" role="dialog" aria-label="Keys">
@@ -463,7 +466,7 @@ function KeysBox(p: {
 					</React.Fragment>
 				))}
 			</div>
-			<AdmissionWarnings />
+			<AdmissionWarnings warnings={p.warnings} />
 		</div>
 	);
 }
@@ -477,7 +480,7 @@ type FrameProps = {
 	openLane: (id: string) => void;
 	saveLook: () => void;
 	have?: string[];
-	warnings?: string[];
+	warnings: string[];
 	children: React.ReactNode;
 };
 function Pops(
@@ -512,6 +515,7 @@ function Pops(
 				flipBoard={p.flipBoard}
 				motion={p.motion}
 				flipMotion={p.flipMotion}
+				warnings={p.warnings}
 			/>
 		);
 	if (p.pop === "save")
@@ -585,79 +589,80 @@ function Frame(p: FrameProps) {
 		quiet = p.station === "ask" || p.station === "list";
 	const openFleet = () => p.go("fleet");
 	return (
-		<Warnings.Provider value={p.warnings ?? []}>
-			<div
-				className={`frame v-${p.station}${quiet ? " quiet" : ""}${focus ? " focus" : ""}`}
-			>
-				<TopBar
-					fleet={p.fleet}
-					station={p.station}
-					focus={focus}
-					board={board}
-					flipBoard={flipBoard}
-					toggle={toggle}
-				/>
-				<Rail
-					station={p.station}
-					focus={focus}
-					go={p.go}
-					toggle={toggle}
-					motion={p.motion}
-					flipMotion={p.flipMotion}
-				/>
-				<main className="main">
-					{/* the Ask and Lane stations show only their ask or lane, not the board's counts */}
-					{p.station !== "ask" && p.station !== "lane" && (
-						<Summary
-							fleet={p.fleet}
-							go={p.go}
-							toggle={toggle}
-							lit={flash.length > 0}
-						/>
-					)}
-					{p.children}
-				</main>
-				<div className="bot">
-					<div className="elbow" />
-					<FleetStrip
+		<div
+			className={`frame v-${p.station}${quiet ? " quiet" : ""}${focus ? " focus" : ""}`}
+		>
+			<TopBar
+				fleet={p.fleet}
+				station={p.station}
+				focus={focus}
+				board={board}
+				flipBoard={flipBoard}
+				toggle={toggle}
+				warnings={p.warnings}
+			/>
+			<Rail
+				station={p.station}
+				focus={focus}
+				go={p.go}
+				toggle={toggle}
+				motion={p.motion}
+				flipMotion={p.flipMotion}
+				warnings={p.warnings}
+			/>
+			<main className="main">
+				{/* the Ask and Lane stations show only their ask or lane, not the board's counts */}
+				{p.station !== "ask" && p.station !== "lane" && (
+					<Summary
 						fleet={p.fleet}
-						open={openFleet}
-						flash={flash}
-						have={p.have ?? []}
+						go={p.go}
+						toggle={toggle}
+						lit={flash.length > 0}
 					/>
-				</div>
-				<nav className="tabs" aria-label="Stations">
-					<FleetStrip
-						fleet={p.fleet}
-						open={openFleet}
-						flash={flash}
-						have={p.have ?? []}
-					/>
-					<div>
-						<StationButtons station={p.station} go={p.go} />
-						<button className="find" onClick={() => toggle("find")}>
-							Find
-						</button>
-						<button className="more" onClick={() => toggle("keys")}>
-							More
-							<WarnDot />
-						</button>
-					</div>
-				</nav>
-				<Pops
+				)}
+				{p.children}
+			</main>
+			<div className="bot">
+				<div className="elbow" />
+				<FleetStrip
 					fleet={p.fleet}
-					station={p.station}
-					motion={p.motion}
-					flipMotion={p.flipMotion}
-					openLane={p.openLane}
-					saveLook={p.saveLook}
-					pop={pop}
-					close={close}
-					board={board}
-					flipBoard={flipBoard}
+					open={openFleet}
+					flash={flash}
+					have={p.have ?? []}
 				/>
 			</div>
-		</Warnings.Provider>
+			<nav className="tabs" aria-label="Stations">
+				<FleetStrip
+					fleet={p.fleet}
+					open={openFleet}
+					flash={flash}
+					have={p.have ?? []}
+				/>
+				<div>
+					<StationButtons station={p.station} go={p.go} />
+					<button className="find" onClick={() => toggle("find")}>
+						Find
+					</button>
+					<button className="more" onClick={() => toggle("keys")}>
+						More
+						<WarnDot warnings={p.warnings} />
+					</button>
+				</div>
+			</nav>
+			<Pops
+				fleet={p.fleet}
+				station={p.station}
+				motion={p.motion}
+				flipMotion={p.flipMotion}
+				openLane={p.openLane}
+				saveLook={p.saveLook}
+				pop={pop}
+				close={close}
+				board={board}
+				flipBoard={flipBoard}
+				warnings={p.warnings}
+			/>
+		</div>
 	);
 }
 // The fleet reading: now, then every minute while the page is shown; off on the simulation. Reads are GET only.
@@ -787,6 +792,7 @@ function App() {
 		return (
 			<main className="sim-page">
 				<Simulation meshes={meshes} />
+				<SimulationWarnings warnings={modelWarnings} />
 			</main>
 		);
 	if (!fleet) return <main role="status">{error || "Reading fleet…"}</main>;

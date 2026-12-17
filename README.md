@@ -475,14 +475,14 @@ Only use assets you have permission to use; never publish personal, third-party-
 
 4. By default, output goes to `models/converted`. It contains `meshes.json` and little-endian signed-16-bit high/low triangle buffers. The converter excludes its own output from source discovery.
 5. Start the normal full build with the same drop-in configuration. It preloads the admitted pool automatically. `--ships "$CONVERTED_ROOT"` explicitly selects a pool and takes its parent as the models root, so use it only when `CONVERTED_ROOT` sits directly inside `MODEL_ROOT`. For an output folder elsewhere, set both `models` (`MODEL_ROOT`) and `ships` (`CONVERTED_ROOT`) in the configuration file and start without `--ships`. Refresh an already open web page after changing the pool.
-6. Open `/simulation`, choose the model, inspect nose/up orientation, rotate it, switch the ship view, and inspect the blocked and failed states.
+6. Open `/simulation`, choose the model, inspect nose/up orientation, rotate it, switch the ship view, and inspect the blocked and failed states. A rejected model's reason is in the collapsed **Model admission warnings** section there, and in the Keys box on the board.
 
 Admission verifies the current source, manifest, converter, checker, renderer and output hashes, explicit orientation and reference-checked algorithm-2 certificates.
 After duplicate, degenerate and winding repair, conversion compares the actual quantized output against its repaired source through the application's double-sided quadrant depth and triangle buffers.
 Nine fixed oblique/cardinal views detect newly missing surfaces, added surfaces and inverted normals; mathematical openness alone is diagnostic, not a rejection.
 The checker uses a normalized depth tolerance of 0.02 and a per-view visible-loss limit of 1%, retaining source detail when reduction loses visible surfaces.
 These sampled views do not establish completeness for off-view or subpixel geometry.
-A failed model does not hide healthy models; admission warnings explain rejected entries. The board shows them in one place only, the Keys box, and a small dot on the Keys control says they are there.
+A failed model does not hide healthy models; admission warnings explain rejected entries. The board shows them in the Keys box, and a small dot on each Keys control says they are there. `/simulation` shows them in a collapsed section.
 An outdated or altered certificate cannot serve a mesh.
 Do not edit a certificate to force a model through.
 
