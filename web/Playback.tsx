@@ -22,21 +22,22 @@ const chip=(e:Event)=>e.kickback?['kick-back','bad']:GOOD.has(e.result)?[e.resul
 const COLOR={blue:'#6FA3FF',green:'#3DBE5A',red:'#E5484D'};
 
 // ---- the settings panel: every field of Config ----
+const slug=(label:string)=>label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); // stable field name from its label
 function Num({label,value,min,step:st,onChange}:{label:string;value:number;min:number;step:number;onChange:(n:number)=>void}){
  const [text,setText]=useState(String(value));
  useEffect(()=>{if(Number(text)!==value)setText(String(value));},[value]);
- return <label className="pb-f">{label}<input type="number" min={min} step={st} value={text} onBlur={()=>setText(String(value))} onChange={e=>{setText(e.currentTarget.value);const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=min)onChange(n);}}/></label>;
+ return <label className="pb-f">{label}<input type="number" name={slug(label)} min={min} step={st} value={text} onBlur={()=>setText(String(value))} onChange={e=>{setText(e.currentTarget.value);const n=e.currentTarget.valueAsNumber;if(Number.isFinite(n)&&n>=min)onChange(n);}}/></label>;
 }
 function Names({label,value,onChange}:{label:string;value:string[];onChange:(names:string[])=>void}){
  const parse=(t:string)=>t.split(',').map(s=>s.trim()).filter(Boolean);
  const [text,setText]=useState(value.join(', '));
  useEffect(()=>{if(parse(text).join()!==value.join())setText(value.join(', '));},[value]);
- return <label className="pb-f">{label}<input type="text" aria-label="Steps that count as waits" value={text} onChange={e=>{setText(e.currentTarget.value);onChange(parse(e.currentTarget.value));}}/></label>;
+ return <label className="pb-f">{label}<input type="text" name={slug(label)} aria-label="Steps that count as waits" value={text} onChange={e=>{setText(e.currentTarget.value);onChange(parse(e.currentTarget.value));}}/></label>;
 }
 function Check({label,on,onChange}:{label:string;on:boolean;onChange:(b:boolean)=>void}){
- return <label className="pb-f"><input type="checkbox" checked={on} onChange={e=>onChange(e.currentTarget.checked)}/>{label}</label>;
+ return <label className="pb-f"><input type="checkbox" name={slug(label)} checked={on} onChange={e=>onChange(e.currentTarget.checked)}/>{label}</label>;
 }
-function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
+export function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
  const W=cfg.waitSpeedUp;
  return <details className="pb-settings"><summary className="lab">Settings</summary>
   <div className="pb-grid">
@@ -47,7 +48,7 @@ function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
    <Names label="Waits before steps" value={W.steps} onChange={steps=>set({...cfg,waitSpeedUp:{...W,steps}})}/>
    <Check label="Show the FAST FORWARD pill" on={cfg.fastForwardMark.on} onChange={on=>set({...cfg,fastForwardMark:{on}})}/>
    <Check label="Repair mark at a kick-back" on={cfg.repairMark.on} onChange={on=>set({...cfg,repairMark:{...cfg.repairMark,on}})}/>
-   <label className="pb-f">Repair mark style<select value={cfg.repairMark.style} onChange={e=>set({...cfg,repairMark:{...cfg.repairMark,style:e.currentTarget.value as 'band'|'patch'}})}><option value="band">collar</option><option value="patch">plate</option></select></label>
+   <label className="pb-f">Repair mark style<select name="repair-mark-style" value={cfg.repairMark.style} onChange={e=>set({...cfg,repairMark:{...cfg.repairMark,style:e.currentTarget.value as 'band'|'patch'}})}><option value="band">collar</option><option value="patch">plate</option></select></label>
    <Check label="Repaired run keeps the mark when green" on={cfg.repairedEndMark.on} onChange={on=>set({...cfg,repairedEndMark:{on}})}/>
   </div>
   <button type="button" className="btn" onClick={()=>set(DEFAULTS)}>Reset to defaults</button>
@@ -114,7 +115,7 @@ export function Playback(){
   <header className="pb-top">
    {!staticDemo()&&<a className="link" href="./">‹ back to the board</a>}
    <h2>Lane playback</h2>
-   <label className="pb-f">Recorded lane<select aria-label="Recorded lane" value={pick} onChange={e=>setPick(+e.currentTarget.value)}>{data.loaded.map((l,i)=><option key={l.file} value={i}>{l.rec.lane.name}</option>)}</select></label>
+   <label className="pb-f">Recorded lane<select name="recorded-lane" aria-label="Recorded lane" value={pick} onChange={e=>setPick(+e.currentTarget.value)}>{data.loaded.map((l,i)=><option key={l.file} value={i}>{l.rec.lane.name}</option>)}</select></label>
   </header>
   {data.errors.map(e=><p role="status" className="pb-err" key={e}>Skipped {e}</p>)}
   <section className="pb-stage" aria-label={`Playback of ${cur.rec.lane.name}`}>
@@ -137,7 +138,7 @@ export function Playback(){
   <div className="pb-bar">
    <button type="button" className="btn" onClick={toggle}>{playing?'Pause':v>=total?'Replay':'Play'}</button>
    <button type="button" className="btn" onClick={restart}>Restart</button>
-   <input type="range" aria-label="Scrub" min={0} max={1000} value={Math.round(total?v/total*1000:0)} aria-valuetext={`${fmt(v)} of ${fmt(total)}`} onChange={e=>seek(+e.currentTarget.value/1000*total)}/>
+   <input type="range" name="scrub" aria-label="Scrub" min={0} max={1000} value={Math.round(total?v/total*1000:0)} aria-valuetext={`${fmt(v)} of ${fmt(total)}`} onChange={e=>seek(+e.currentTarget.value/1000*total)}/>
    <span className="pb-dim">{fmt(v)} / {fmt(total)}</span>
   </div>
   <p className="pb-dim">Runs play at {cfg.normalSpeed}x{fastOn(cfg)?`, long ${cfg.waitSpeedUp.steps.join(' and ')} waits at ${cfg.waitSpeedUp.speed}x`:''}. Space plays or pauses, ← → move 5 s, r restarts.</p>
