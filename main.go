@@ -450,7 +450,7 @@ func (m model) listView(w, h int) []string {
 			rows = append(rows, "    "+pill(ask.Effort, cGold)+" "+oneLine(askQuestion(ask)))
 		}
 		if l.InvalidAsks > 0 {
-			rows = append(rows, dim.Render("    "+returnedWords(l.InvalidAsks)))
+			rows = append(rows, dim.Render("    "+returnedWords(l.InvalidAsks, l.Held)))
 		}
 	}
 	if len(lanes) == 0 {
@@ -576,17 +576,27 @@ func (m model) laneView(w, h int) []string {
 		rows = append(rows, line)
 	}
 	if l.InvalidAsks > 0 {
-		rows = append(rows, dim.Render(returnedWords(l.InvalidAsks)))
+		rows = append(rows, dim.Render(returnedWords(l.InvalidAsks, l.Held)))
 	}
 	return frame("Lane", stateColor(l.State), "space spins / pauses", rows, w, h)
 }
 
-func returnedWords(n int) string {
-	if n == 1 {
-		return "1 open status-line decision went back to the crew."
+// returnedWords counts n open items; held of them are backlog holds, the rest status-line decisions.
+func returnedWords(n, held int) string {
+	var parts []string
+	if s := n - held; s > 0 {
+		parts = append(parts, plural(s, "open status-line decision")+" went back to the crew")
 	}
-	return fmt.Sprintf("%d open status-line decisions went back to the crew.", n)
+	if held > 0 {
+		verb := "wait"
+		if held == 1 {
+			verb = "waits"
+		}
+		parts = append(parts, plural(held, "open hold")+" "+verb+" on you")
+	}
+	return strings.Join(parts, " and ") + "."
 }
+
 func (m model) askView(w, h int) []string {
 	if w < 90 {
 		return m.sitting.view(w, h, m.hiddenSelected())

@@ -32,7 +32,7 @@ function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
 function Context({c}:{c:AskContext}){
  return <section className="ac-ctx" aria-label={c.name}>
   <h2 className="ac-h"><span>{c.name}</span><small>{c.cards.length?plural(c.cards.length,'open ask'):'nothing to answer'}</small></h2>
-  {c.returned>0&&<p className="ac-dim">{returnedWords(c.returned)}</p>}
+  {c.returned>0&&<p className="ac-dim">{returnedWords(c.returned,c.held)}</p>}
   <div className="ac-grid">{c.cards.map(card=><Card key={`${card.lane.id}|${card.ask.key}`} card={card} context={c.name}/>)}</div>
  </section>;
 }

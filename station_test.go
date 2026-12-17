@@ -456,6 +456,71 @@ func TestDeliveryMarkerIsNotADecision(t *testing.T) {
 	}
 }
 
+func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
+	now := time.Date(2026, 1, 20, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(dir, "state"), 0o755))
+	must(os.MkdirAll(filepath.Join(dir, "data"), 0o755))
+	backlog := "## In flight\n" +
+		"- [ ] dated - Example one (kind: ship) (since 2026-01-10) (hold: Pick the route) (hold-kind: captain)\n" +
+		"- [ ] undated - Example two (kind: ship) (hold: Wait for the owner) (hold-kind: captain)\n" +
+		"- [ ] both - Example three (kind: ship) (since 2026-01-18) (hold: Pick the bump) (hold-kind: captain)\n"
+	must(os.WriteFile(filepath.Join(dir, "data", "backlog.md"), []byte(backlog), 0o644))
+	must(os.WriteFile(filepath.Join(dir, "state", "both.status"), []byte("needs-decision [at=1768780800]: Which port?\n"), 0o644))
+	lanes, err := NewReader().Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]StationLane{}
+	for _, l := range lanes {
+		s, _ := stationLane(l, now)
+		got[l.ID] = s
+	}
+	day := func(p *time.Time) string {
+		switch {
+		case p == nil:
+			return "none"
+		case p.IsZero():
+			return "unknown"
+		}
+		return p.UTC().Format("2006-01-02")
+	}
+	view := func(d StationLane) string {
+		return fmt.Sprintf("held=%d asks=%d note=%q heldSince=%s returnedSince=%s wait=%s", d.Held, d.InvalidAsks, d.HoldNote, day(d.HeldSince), day(d.ReturnedSince), day(&[]time.Time{d.waitSince()}[0]))
+	}
+	for id, want := range map[string]string{
+		"dated":   `held=1 asks=1 note="Pick the route" heldSince=2026-01-10 returnedSince=none wait=2026-01-10`,
+		"undated": `held=1 asks=1 note="Wait for the owner" heldSince=unknown returnedSince=none wait=unknown`,
+		"both":    `held=1 asks=2 note="Pick the bump" heldSince=2026-01-18 returnedSince=2026-01-19 wait=2026-01-19`,
+	} {
+		if got := view(got[id]); got != want {
+			t.Errorf("%s: %s, want %s", id, got, want)
+		}
+	}
+}
+
+func TestReturnedWordsNameHoldsApart(t *testing.T) {
+	for _, c := range []struct {
+		n, held int
+		want    string
+	}{
+		{1, 0, "1 open status-line decision went back to the crew."},
+		{2, 0, "2 open status-line decisions went back to the crew."},
+		{1, 1, "1 open hold waits on you."},
+		{2, 2, "2 open holds wait on you."},
+		{2, 1, "1 open status-line decision went back to the crew and 1 open hold waits on you."},
+	} {
+		if w := returnedWords(c.n, c.held); w != c.want {
+			t.Errorf("returnedWords(%d, %d) = %q, want %q", c.n, c.held, w, c.want)
+		}
+	}
+}
+
 func TestHiddenWordsSplitAsksFromDecisions(t *testing.T) {
 	for _, c := range []struct {
 		asks, decisions int

@@ -8,6 +8,7 @@ import {
 	listRows,
 	listTimeWords,
 	overdue,
+	openWords,
 	returnedOnly,
 	type Fleet,
 	type ListRow,
@@ -24,7 +25,7 @@ type ListProps = {
 	openLane: (id: string) => void;
 	decide: () => void;
 };
-const AGE_KEY = "Age of the oldest ask or open status-line decision, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
+const AGE_KEY = "Age of the oldest ask, open status-line decision or backlog hold, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
 const COLS: [string, string?][] = [["Time", AGE_KEY], ["Lane"], ["Asks", "Open asks on the lane"], ["Ask or status"]];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // One segment per day; an overdue day is bright and tall. The List and the Ask card both draw it.
@@ -55,7 +56,7 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 		preview = listPreview(p.row),
 		name = shortName(lane),
 		quick = ask?.effort === "quick",
-		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? plural(lane.invalidAsks, "open status-line decision") : "",
+		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? openWords(lane.invalidAsks, lane.held) : "",
 		full = omitted ? `${omitted} · ${preview}` : preview;
 	// Space ticks the lane from the row as from its box; Enter and a click open the lane.
 	const key = (e: React.KeyboardEvent) => {
@@ -124,7 +125,7 @@ export function ListStation(p: ListProps) {
 				<h2 className="lab">Every lane that needs you</h2>
 				<span className="sp" />
 				<span className="key">Ask squares: one per day · orange: overdue</span>
-				{!!unlisted && <span>{plural(unlisted, "open status-line decision")} in other lanes</span>}
+				{!!unlisted && <span>{openWords(unlisted)} in other lanes</span>}
 			</div>
 			<div className="lfilter" role="group" aria-label="Second mate">
 				<span className="lab">Second mate</span>
