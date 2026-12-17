@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 func loadLaneRecord(home, id string, lane *Lane) error {
@@ -33,11 +32,7 @@ func applyLaneRecord(lane *Lane, record *LaneRecord, invalid int) {
 	lane.State = record.State
 	lane.UpdatedAt = record.Start
 	lane.Events = nil
-	// The status-file decisions stay beside the record, so their text can show. A decision that
-	// carries a record ask's key is that ask, and the record already counts it.
-	lane.Decisions = slices.DeleteFunc(lane.Decisions, func(d Decision) bool {
-		return slices.ContainsFunc(record.Asks, func(a LaneRecordAsk) bool { return a.Key == d.Key })
-	})
+	lane.Decisions = nil
 	for _, change := range record.History {
 		lane.Events = append(lane.Events, Event{Verb: change.State, At: change.At, Text: change.Text})
 		if change.At.After(lane.UpdatedAt) {

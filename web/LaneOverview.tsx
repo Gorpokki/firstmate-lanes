@@ -65,7 +65,7 @@ export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
  return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{a&&d?'open the list ▸':a?'answer them ▸':allHeld(lane)?'see what waits on you ▸':'see what the crew holds ▸'}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
-export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
+export function Attention({lane,askHere,back,openLog}:{lane:Lane;askHere:()=>void;back:()=>void;openLog:()=>void}){
  const a=lane.asks.length,list=lane.decisions??[],d=openDecisions(lane);
  return <section className="attn" aria-label={`Open issues of ${lane.name}`}>
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>
@@ -75,6 +75,6 @@ export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:(
   {d>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(d,'open hold')} · waiting on you`:`${plural(d,'open decision')} · the crew holds these`}</span>
    <p className="now">{allHeld(lane)?'These are backlog holds. They wait on you, and the board cannot answer them.':`These are free-text status-line decisions, held by the crew. The board cannot answer them.${!!lane.held?` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`:''}`}</p>
    <ol className="decs">{oldestFirst(list).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>
-   {d>list.length&&<p className="now">{d-list.length} more are counted, with no text on the board.</p>}</div>}
+   {d>list.length&&<p className="now">{d-list.length} more are counted, with no text on the board. <button type="button" className="link" onClick={openLog}>full status log ▸</button></p>}</div>}
  </section>;
 }

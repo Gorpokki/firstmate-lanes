@@ -281,6 +281,12 @@ test('a decision verb names the line even when its text mentions an answer or a 
  expect(kindOf({at:'',state:'captain-held',text:'Answered the cache question'})).toBe('Decision held');
 });
 
+test('a counted decision with no text on the board links to the full status log',()=>{
+ const record={...openLane(0,[]),invalidAsks:2} as Lane;
+ expect(renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{},openLog:()=>{}}))).toContain('2 more are counted, with no text on the board.');
+ expect(renderToStaticMarkup(createElement(Attention,{lane:record,askHere:()=>{},back:()=>{},openLog:()=>{}}))).toContain('full status log');
+});
+
 test('a lane whose only open items are backlog holds says they wait on you',()=>{
  const holds={...openLane(0,[dec('h','2026-01-10T11:00:00Z')]),held:1} as Lane;
  expect(renderToStaticMarkup(createElement(Blurb,{lane:holds,onOpen:()=>{}}))).toContain('see what waits on you');

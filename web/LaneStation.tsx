@@ -61,6 +61,7 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
  },[issues,onBack]);
  const open=()=>{if(blurbTarget(lane)==='ask')onAskLane?.(lane.id);else setIssues(true);};
+ const openLog=()=>{setLogOpen(true);setTimeout(()=>document.querySelector('.lane details.statuslog')?.scrollIntoView({block:'center'}),0);};
  return <div className="lane" aria-label={`Lane ${lane.name}`}>
   <div className="holo">
    <Holo mesh={mesh} state={lane.state} sourceState={lane.sourceState} name={shipName||'No admitted ship'} turnKeys/>
@@ -70,8 +71,8 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
    <h2>{lane.name}</h2>
    {lane.title&&<p className="now">{lane.title}</p>}
    <div className="state"><i style={{background:stateColors[lane.state]}}/><b>{lane.state}</b><span>{laneWords(lane)}</span></div>
-   {issues?<Attention lane={lane} back={()=>setIssues(false)} askHere={()=>onAskLane?.(lane.id)}/>:<React.Fragment>
-    <RecentActivity recent={recent} failed={failed} openLog={()=>{setLogOpen(true);setTimeout(()=>document.querySelector('.lane details.statuslog')?.scrollIntoView({block:'center'}),0);}}/>
+   {issues?<Attention lane={lane} back={()=>setIssues(false)} askHere={()=>onAskLane?.(lane.id)} openLog={openLog}/>:<React.Fragment>
+    <RecentActivity recent={recent} failed={failed} openLog={openLog}/>
     <Blurb lane={lane} onOpen={open}/>
    </React.Fragment>}
    {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
