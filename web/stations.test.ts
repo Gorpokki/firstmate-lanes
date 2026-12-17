@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
-import {CAP,RecentActivity,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
+import {Attention,Blurb,CAP,RecentActivity,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
 import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
@@ -277,6 +277,14 @@ test('a decision verb names the line even when its text mentions an answer or a 
  expect(kindOf({at:'',state:'needs-decision',text:'Need your answer on the cache size'})).toBe('Decision opened');
  expect(kindOf({at:'',state:'blocked',text:'Should PR #40 be merged first?'})).toBe('Decision opened');
  expect(kindOf({at:'',state:'resolved',text:'Answered the cache question'})).toBe('Decision closed');
+ expect(kindOf({at:'',state:'captain-hold',text:'Wait for PR #12 to be merged'})).toBe('Decision opened');
+ expect(kindOf({at:'',state:'captain-held',text:'Answered the cache question'})).toBe('Decision held');
+});
+
+test('a lane whose only open items are backlog holds says they wait on you',()=>{
+ const holds={...openLane(0,[dec('h','2026-01-10T11:00:00Z')]),held:1} as Lane;
+ expect(renderToStaticMarkup(createElement(Blurb,{lane:holds,onOpen:()=>{}}))).toContain('see what waits on you');
+ expect(renderToStaticMarkup(createElement(Attention,{lane:holds,askHere:()=>{},back:()=>{}}))).toContain('waiting on you');
 });
 
 test('recent activity counts the whole status log and reports a failed read',()=>{

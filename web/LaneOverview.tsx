@@ -1,13 +1,14 @@
 // The Lane station's overview: recent activity, then one blurb for what is open.
 import React,{useEffect,useState} from 'react';
-import {ageWords,knownTime,type Decision,type Lane} from './stations';
+import {ageWords,allHeld,knownTime,type Decision,type Lane} from './stations';
 type Line={at:string;state:string;text:string};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const PR=/https?:\/\/\S+\/pull\/\d+/;
 // what a status-log line means to a reader; the board has only the verb and the text, so the text decides
 export function kindOf(l:Line):string{
  const t=l.text;
- if(l.state==='needs-decision'||l.state==='blocked'||l.state==='needs you'||l.state==='captain-held')return 'Decision opened';
+ if(l.state==='needs-decision'||l.state==='blocked'||l.state==='needs you'||l.state==='captain-hold')return 'Decision opened';
+ if(l.state==='captain-held')return 'Decision held';
  if(l.state==='resolved')return 'Decision closed';
  if(PR.test(t)||/\bPR\b/.test(t))return /merged/i.test(t)?'PR merged':/opened|ready/i.test(t)?'PR opened':'PR update';
  if(/answer/i.test(t))return 'Ask answered';
@@ -61,7 +62,7 @@ export const blurbTarget=(lane:Lane):'ask'|'issues'=>openDecisions(lane)?'issues
 export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
  const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane);
  if(!words)return null;
- return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{a&&d?'open the list ▸':a?'answer them ▸':'see what the crew holds ▸'}</span></button>;
+ return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{a&&d?'open the list ▸':a?'answer them ▸':allHeld(lane)?'see what waits on you ▸':'see what the crew holds ▸'}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
 export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
@@ -71,8 +72,8 @@ export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:(
   {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · yours to answer</span>
    <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}</li>)}</ul>
    <button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button></div>}
-  {d>0&&<div className="ablock"><span className="lab">{plural(d,'open decision')} · the crew holds these</span>
-   <p className="now">These are free-text status-line decisions, held by the crew. The board cannot answer them.{!!lane.held&&` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`}</p>
+  {d>0&&<div className="ablock"><span className="lab">{allHeld(lane)?`${plural(d,'open hold')} · waiting on you`:`${plural(d,'open decision')} · the crew holds these`}</span>
+   <p className="now">{allHeld(lane)?'These are backlog holds. They wait on you, and the board cannot answer them.':`These are free-text status-line decisions, held by the crew. The board cannot answer them.${!!lane.held?` ${lane.held===1?'1 is a backlog hold, which waits':`${lane.held} are backlog holds, which wait`} on you.`:''}`}</p>
    <ol className="decs">{oldestFirst(list).map(x=><li key={x.key}><code>{x.key}</code><span className="ra">{age(x.at)}</span><span className="rt">{firstSentence(x.text)}</span></li>)}</ol>
    {d>list.length&&<p className="now">{d-list.length} more are counted, with no text on the board.</p>}</div>}
  </section>;

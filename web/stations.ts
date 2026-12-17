@@ -29,7 +29,7 @@ export const returnedWords=(n:number,held=0)=>{
  if(held>0)parts.push(`${plural(held,'open hold')} ${held===1?'waits':'wait'} on you`);
  return `${parts.join(' and ')}.`;
 };
-const allHeld=(lane:Lane)=>!!lane.held&&lane.held===lane.invalidAsks;
+export const allHeld=(lane:Lane)=>!!lane.held&&lane.held===lane.invalidAsks;
 export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&(lane.returnedSince!==undefined||lane.heldSince!==undefined);
 export function listTimeWords({lane,ask,age}:ListRow) {
  const subject=ask?'Ask':returnedOnly(lane)?allHeld(lane)?'Hold':'Decision':undefined;

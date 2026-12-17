@@ -12,7 +12,7 @@ const stamp=new Intl.DateTimeFormat([],{month:'short',day:'numeric',hour:'2-digi
 const when=(at:string)=>{const t=Date.parse(at);return t>0?stamp.format(t):'time unknown';};
 
 // a status line's verb in its state colour; a plain note stays neutral
-const VERB_STATE:Record<string,string>={'needs-decision':'needs you',blocked:'needs you',failed:'needs you','captain-held':'needs you',working:'working',paused:'holding',done:'done',resolved:'done',published:'done',ready:'waiting'};
+const VERB_STATE:Record<string,string>={'needs-decision':'needs you',blocked:'needs you',failed:'needs you','captain-held':'needs you','captain-hold':'needs you',working:'working',paused:'holding',done:'done',resolved:'done',published:'done',ready:'waiting'};
 const logColor=(verb:string)=>stateColors[verb]??stateColors[VERB_STATE[verb]??'']??'#8F8477';
 // One page of a lane's status log, as GET /lane-history.json gives it: oldest line first.
 type LogPage={total:number;from:number;until?:string;lines:{at:string;state:string;text:string}[]};
