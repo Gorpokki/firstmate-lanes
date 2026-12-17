@@ -242,14 +242,14 @@ export function yardLayout(lanes:YardLane[],meshOf:(l:YardLane)=>Mesh|null,cols:
 }
 export const yardCols=(n:number)=>Math.max(1,Math.ceil(Math.sqrt(n*1.4)));
 // scale and centre that fit every berth in w x h px from this camera angle
-export function fitYard(berths:Berth[],yaw:number,pitch:number,wPx:number,hPx:number){
+export function fitYard(berths:Berth[],yaw:number,pitch:number,wPx:number,hPx:number,gx=GX){
  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
- for(const b of berths)for(const x of [b.x0,b.x1])for(const z of [b.at[2]-b.zf-1,b.at[2]+b.zf+1])for(const y of [0,b.y1+4]){
+ for(const b of berths)for(const x of [b.x0,b.x1,b.at[0]-gx/2,b.at[0]+gx/2])for(const z of [b.at[2]-b.zf-1,b.at[2]+b.zf+1])for(const y of [0,b.y1+4]){
   const q=view({yaw,pitch,ppu:1,px:0,py:0},x,y,z);
   x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);
  }
  const fit=x1>x0?Math.min(wPx*.96/(x1-x0),hPx*.92/(y1-y0)):0;
- return {fit,bx:-(x0+x1)/2*fit,by:(y0+y1)/2*fit};
+ return {fit,fitW:x1>x0?wPx*.96/(x1-x0):0,bx:-(x0+x1)/2*fit,by:(y0+y1)/2*fit};
 }
 // one berth's ship: its build, glow and colour by its yard state, welding sparks on a hull in work, thrust behind a launched one
 function berthShip(b:Berth,m:Mesh,now:number,rnd:()=>number,objs:Obj[],dots:Dot[]){

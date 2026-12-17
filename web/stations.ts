@@ -1,7 +1,12 @@
+import {shownText} from './display-text';
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
-export type Lane={id:string;name:string;title?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};
-export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;autonomyShare:number;changedLanes:string[]};
+export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};
+export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string};
+export function changedBoxLines(f:Fleet,fmt:(iso:string)=>string=iso=>new Date(iso).toLocaleString()):{look:string;none?:string}{
+ if(!f.lastLookAt)return{look:'No last look saved yet'};
+ return{look:`Last look: ${fmt(f.lastLookAt)}`,none:f.changedLanes.length?undefined:'No lane changed since your last look.'};
+}
 export const states=['needs you','waiting','working','done','holding'];
 export type Station='ask'|'list'|'fleet'|'lane';
 export const stateColors:Record<string,string>={'needs you':'#E5484D',waiting:'#F5C842',working:'#6FA3FF',done:'#3DBE5A',holding:'#8C8C8C'};
@@ -10,7 +15,7 @@ export const stateColors:Record<string,string>={'needs you':'#E5484D',waiting:'#
 export const NO_MATE='no second mate';
 export const mateOf=(lane:Lane)=>lane.secondMate||NO_MATE;
 export type ListRow={lane:Lane;ask?:Ask;age:number};
-const knownTime=(iso:string|undefined)=>{const t=Date.parse(iso||'');return t>0?t:NaN;}; // Go's zero time and a missing time are unknown
+export const knownTime=(iso:string|undefined)=>{const t=Date.parse(iso||'');return t>0?t:NaN;}; // Go's zero time and a missing time are unknown
 const oldestFirst=(a:Ask,b:Ask)=>(knownTime(a.asked)||Infinity)-(knownTime(b.asked)||Infinity);
 const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??lane.heldSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
 const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(Number.isFinite));
@@ -26,7 +31,12 @@ export function listTimeWords({lane,ask,age}:ListRow) {
  const words=ageWords(age);
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
-export const listPreview=({lane,ask}:ListRow)=>ask?ask.question||ask.topic||ask.key:returnedOnly(lane)?allHeld(lane)&&lane.holdNote?`Held: ${lane.holdNote}`:openWords(lane.invalidAsks??0,lane.held):/^blocked\b/i.test(lane.now)?lane.now:`Blocked: ${lane.now||'the crew cannot clear it'}`;
+export const listPreview=({lane,ask}:ListRow)=>{
+ if(ask)return ask.question||ask.topic||ask.key;
+ if(returnedOnly(lane))return allHeld(lane)&&lane.holdNote?`Held: ${lane.holdNote}`:openWords(lane.invalidAsks??0,lane.held);
+ const t=shownText(lane.now);
+ return /^blocked\b/i.test(t)?t:`Blocked: ${t||'the crew cannot clear it'}`;
+};
 export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Date.now()) {
  const byMate=new Map<string,ListRow[]>();
  for(const lane of fleetOrder(fleet).filter(l=>l.state==='needs you')){
@@ -38,9 +48,10 @@ export function listRows(fleet:Fleet,hidden:ReadonlySet<string>=new Set(),now=Da
  const groups=[...byMate].toSorted((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
  return {groups:groups.filter(([m])=>!hidden.has(m)),mates:groups.map(([m,rows]):[string,number]=>[m,rows.length])};
 }
+// A lane is tickable only while it needs you and holds at least one fixed-form ask: a lane with none has nothing to decide in the Ask station.
 // Ticked lanes that the mate filter hides from the List: they stay ticked and go into the sitting.
-export const hiddenTicked=(fleet:Fleet,ticked:ReadonlySet<string>,hidden:ReadonlySet<string>)=>fleet.stationLanes.filter(l=>ticked.has(l.id)&&l.state==='needs you'&&hidden.has(mateOf(l))).length;
-export const keepNeedingTicks=(fleet:Fleet,ticked:ReadonlySet<string>)=>new Set([...ticked].filter(id=>fleet.stationLanes.some(l=>l.id===id&&l.state==='needs you')));
+export const hiddenTicked=(fleet:Fleet,ticked:ReadonlySet<string>,hidden:ReadonlySet<string>)=>fleet.stationLanes.filter(l=>ticked.has(l.id)&&l.state==='needs you'&&l.asks.length>0&&hidden.has(mateOf(l))).length;
+export const keepNeedingTicks=(fleet:Fleet,ticked:ReadonlySet<string>)=>new Set([...ticked].filter(id=>fleet.stationLanes.some(l=>l.id===id&&l.state==='needs you'&&l.asks.length>0)));
 // The keys a focused control keeps: a text field all of them, a tick box space, a button, link or summary enter and space.
 type Focused={tagName?:string;type?:string;isContentEditable?:boolean}|null;
 export function keepsKey(el:Focused,key:string){
@@ -52,6 +63,11 @@ export function keepsKey(el:Focused,key:string){
 export const AGE_DAYS=7,OVERDUE_DAYS=5.5;
 export const overdue=(minutes:number)=>minutes>=OVERDUE_DAYS*1440;
 export const ageDays=(minutes:number)=>Number.isFinite(minutes)?Math.max(1,Math.min(AGE_DAYS,Math.round(minutes/1440))):0;
+// What the board hides for age, by kind, a zero part left out; fleet.go words the same sentence.
+export function hiddenWords(asks=0,decisions=0){
+ const parts=[asks&&plural(asks,'ask'),decisions&&plural(decisions,'status-line decision')].filter(Boolean);
+ return parts.length?`${parts.join(' and ')} older than 7 days hidden`:'';
+}
 export const ageTone=(minutes:number)=>minutes<1440?'#7E7468':minutes<3*1440?'#A8906E':overdue(minutes)?'#E6CDA2':'#BF9862'; // tan, never needs-you red
 export const ageWords=(minutes:number)=>!Number.isFinite(minutes)?'unknown':minutes<60?`${Math.max(1,Math.round(minutes))} min`:minutes<1440?`${Math.round(minutes/60)} h`:Math.round(minutes/1440)===1?'1 day':`${Math.round(minutes/1440)} days`;
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
@@ -88,7 +104,8 @@ export function boardSummary(fleet:Fleet):SummaryPart[][] {
  const changed=fleet.changedLanes?.length||0,since:SummaryPart[]=[];
  if(changed)since.push({k:'changed',go:'changed',t:[[`${plural(changed,'lane')} changed since your last look`,'']]});
  since.push({k:'auto',t:[[`${Math.round(fleet.autonomyShare*100)}% ran without you`,'']]});
- if(fleet.hiddenAsks)since.push({k:'old',t:[[`${plural(fleet.hiddenAsks,'ask')} older than 7 days hidden`,'']]});
+ const old=hiddenWords(fleet.hiddenAsks,fleet.hiddenDecisions);
+ if(old)since.push({k:'old',t:[[old,'']]});
  return [row,since];
 }
 // Find lane: every word typed is a part of the name; the holding lanes are in reach too.

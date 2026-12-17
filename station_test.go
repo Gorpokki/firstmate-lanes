@@ -46,22 +46,22 @@ func TestStationStateBoundaries(t *testing.T) {
 		updated     time.Time
 		decisions   []Decision
 		want        string
-		hidden      int
+		hidden      Hidden
 	}{
-		{"recent work", "working", now.Add(-time.Hour), nil, "working", 0},
-		{"silent work", "working", now.Add(-2 * time.Hour), nil, "holding", 0},
-		{"parked", "paused", now, nil, "holding", 0},
-		{"waiting", "waiting", now, nil, "waiting", 0},
-		{"done", "done", now, nil, "done", 0},
-		{"seven day ask", "needs-decision", now, []Decision{{Key: "choice", At: now.Add(-7 * 24 * time.Hour)}}, "needs you", 0},
-		{"old ask", "needs-decision", now, []Decision{{Key: "choice", At: now.Add(-7*24*time.Hour - time.Second)}}, "holding", 1},
-		{"undated ask stays visible", "needs-decision", now, []Decision{{Key: "choice"}}, "needs you", 0},
+		{"recent work", "working", now.Add(-time.Hour), nil, "working", Hidden{}},
+		{"silent work", "working", now.Add(-2 * time.Hour), nil, "holding", Hidden{}},
+		{"parked", "paused", now, nil, "holding", Hidden{}},
+		{"waiting", "waiting", now, nil, "waiting", Hidden{}},
+		{"done", "done", now, nil, "done", Hidden{}},
+		{"seven day ask", "needs-decision", now, []Decision{{Key: "choice", At: now.Add(-7 * 24 * time.Hour)}}, "needs you", Hidden{}},
+		{"old ask", "needs-decision", now, []Decision{{Key: "choice", At: now.Add(-7*24*time.Hour - time.Second)}}, "holding", Hidden{Decisions: 1}},
+		{"undated ask stays visible", "needs-decision", now, []Decision{{Key: "choice"}}, "needs you", Hidden{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			lane, hidden := stationLane(Lane{ID: "example", State: c.state, UpdatedAt: c.updated, Decisions: c.decisions}, now)
 			if lane.State != c.want || hidden != c.hidden {
-				t.Fatalf("state=%q hidden=%d; want %q %d", lane.State, hidden, c.want, c.hidden)
+				t.Fatalf("state=%q hidden=%+v; want %q %+v", lane.State, hidden, c.want, c.hidden)
 			}
 		})
 	}
@@ -493,5 +493,22 @@ func TestBacklogHoldIsHeldWithItsSinceDateAndNote(t *testing.T) {
 	}
 	if w := returnedWords(2, 1); w != "1 open status-line decision and 1 open hold went back to the crew." {
 		t.Errorf("mixed words %q", w)
+	}
+}
+
+func TestHiddenWordsSplitAsksFromDecisions(t *testing.T) {
+	for _, c := range []struct {
+		asks, decisions int
+		want            string
+	}{
+		{3, 0, "3 asks older than 7 days hidden"},
+		{0, 114, "114 status-line decisions older than 7 days hidden"},
+		{1, 1, "1 ask and 1 status-line decision older than 7 days hidden"},
+		{3, 114, "3 asks and 114 status-line decisions older than 7 days hidden"},
+		{0, 0, ""},
+	} {
+		if got := hiddenWords(c.asks, c.decisions); got != c.want {
+			t.Errorf("hiddenWords(%d, %d) = %q; want %q", c.asks, c.decisions, got, c.want)
+		}
 	}
 }

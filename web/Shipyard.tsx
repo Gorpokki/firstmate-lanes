@@ -5,7 +5,7 @@ import {ISO,STILL,TOP,droneScene,fitYard,yardCols,yardLayout,yardScene,type Bert
 import {shipHex} from './Holo';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {usePageHidden} from './page-visibility';
-import {berthNames,yardOf} from './shipyard-model';
+import {berthNames,namesShown,startZoom,yardOf} from './shipyard-model';
 import {stateColors,type Lane} from './stations';
 
 const MONO="Menlo, 'SF Mono', Consolas, monospace",FONT_PX=9,LABEL_PX=15,GX=26,GZ=27; // berths stand apart, so a name fits between them
@@ -35,11 +35,11 @@ function restore(f:Frame,k:Kept){for(let i=0;i<k.glyph.length;i++){f.glyph[i]=k.
 // The camera for this frame: a preset on a new angle, the fit on a new size, the start or the whole yard, and a new selection brought into sight.
 function aim(c:Cam,berths:Berth[],p:Props,W:number,H:number){
  if(c.key!==`${p.top}`)Object.assign(c,{...(p.top?TOP:ISO),zoom:0,key:`${p.top}`}); // a preset: from the top, or from an angle
- const fit=fitYard(berths,c.yaw,c.pitch,W,H),size=`${W}x${H}x${berths.length}`;
+ const fit=fitYard(berths,c.yaw,c.pitch,W,H,GX),size=`${W}x${H}x${berths.length}`;
  if(!c.zoom||c.size!==size){c.base=fit.fit;c.size=size;}
  const V=(b:Berth)=>view({yaw:c.yaw,pitch:c.pitch,ppu:1,px:0,py:0},b.at[0],b.at[1],b.at[2]),me=berths.find(b=>b.lane.id===p.selected);
  if(c.all){c.zoom=fit.fit/c.base;c.px=fit.bx;c.py=fit.by;c.all=false;c.sel=p.selected;} // the whole yard on one screen
- if(!c.zoom){c.zoom=Math.max(1,190/Math.max(1,GX*c.base));c.sel='';} // the start: large ships, about 190 px from berth to berth
+ if(!c.zoom){c.zoom=startZoom(c.base,GX,fit.fitW,matchMedia('(max-width: 760px)').matches);c.sel='';} // the start: large ships, about 190 px from berth to berth
  const ppu=c.base*c.zoom;
  if(c.sel!==p.selected)centre(c,berths,V,me,ppu,W,H,p.selected);
  return {V,me,ppu,size};
@@ -59,7 +59,7 @@ function drawYard(L:Loop,c:Cam,p:Props,now:number):boolean{
  if(key!==c.drawn){c.drawn=key;c.changed=now;}
  const full=!c.keep||c.keep.f!==f||now-c.changed<700;
  if(!full&&!live)return false; // nothing moved: the canvas keeps its frame
- const cam={yaw:c.yaw,pitch:c.pitch,ppu,px:c.px,py:c.py},ids=new Set(seen.map(b=>b.i)),near=GX*ppu>=84;
+ const cam={yaw:c.yaw,pitch:c.pitch,ppu,px:c.px,py:c.py},ids=new Set(seen.map(b=>b.i)),near=namesShown(GX*ppu);
  if(full){
   const named=berthNames(yardScene(seen,STILL),berths,p.selected,Math.max(8,Math.floor((GX*ppu-12)/6.1)));
   render(f,{...named,labels:named.labels!.filter(l=>near?ids.has(l.id):l.id===me?.i)},cam,p.mode); // from far away only the selected berth keeps its name

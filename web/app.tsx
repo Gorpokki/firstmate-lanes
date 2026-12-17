@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { laneLabel, laneLabels } from "./lane-labels";
+import { shownText } from "./display-text";
 import { createRoot } from "react-dom/client";
 import {
 	boardSummary,
@@ -6,6 +8,7 @@ import {
 	findLanes,
 	fleetOrder,
 	freshness,
+	changedBoxLines,
 	hiddenTicked,
 	isOld,
 	keepNeedingTicks,
@@ -337,7 +340,8 @@ function FindBox(p: {
 }) {
 	const [query, setQuery] = useState(""),
 		[index, setIndex] = useState(0);
-	const { rows, n } = findLanes(p.fleet, query);
+	const { rows, n } = findLanes(p.fleet, query),
+		labels = laneLabels(p.fleet.stationLanes);
 	const move = (step: number) =>
 		setIndex((i) => Math.max(0, Math.min(rows.length - 1, i + step)));
 	const key = (e: React.KeyboardEvent) => {
@@ -372,11 +376,13 @@ function FindBox(p: {
 					onClick={() => p.openLane(lane.id)}
 				>
 					<i style={{ background: stateColors[lane.state] }} />
-					<b>{lane.name}</b>
+					<b>{laneLabel(labels, lane)}</b>
 					<span className="lab">{lane.state}</span>
 					<span>{laneWords(lane)}</span>
 					<span className="q2">
-						{lane.asks[0]?.question || lane.asks[0]?.topic || lane.now}
+						{lane.asks[0]?.question ||
+							lane.asks[0]?.topic ||
+							shownText(lane.now)}
 					</span>
 				</button>
 			))}
@@ -394,19 +400,19 @@ function ChangedBox({
 	const lanes = fleetOrder(fleet).filter((l) =>
 		fleet.changedLanes.includes(l.id),
 	);
+	const look = changedBoxLines(fleet);
 	return (
 		<div className="pop names" role="dialog" aria-label="Changed lanes">
 			<span className="lab">Changed since your last look · esc closes</span>
-			{lanes.length ? (
-				lanes.map((lane) => (
-					<p key={lane.id}>
-						<i style={{ color: stateColors[lane.state] }}>● </i>
-						<b>{lane.name}</b> · now {lane.state}
-					</p>
-				))
-			) : (
-				<p>No lane changed since your last look.</p>
-			)}
+			{lanes.length
+				? lanes.map((lane) => (
+						<p key={lane.id}>
+							<i style={{ color: stateColors[lane.state] }}>● </i>
+							<b>{lane.name}</b> · now {lane.state}
+						</p>
+					))
+				: look.none && <p>{look.none}</p>}
+			<p>{look.look}</p>
 			<button className="link" onClick={saveLook}>
 				save this as your last look
 			</button>

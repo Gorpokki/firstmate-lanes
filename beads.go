@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -27,7 +28,7 @@ func (r *Reader) readLedger() (map[string]string, error) {
 // readBeads runs the configured read-only Beads ledger command as
 // `<command> list --json --brief --limit 0` and keeps only each open item's
 // live state under its one exact `home:<lane>` label: working when any item
-// is in progress, else blocked when any is blocked. An item with no or several
+// is in progress and blocked when any is blocked, both when both are. An item with no or several
 // home labels names no lane and is skipped. An empty command reads nothing.
 func readBeads(command string) (map[string]string, error) {
 	argv := strings.Fields(command)
@@ -70,12 +71,12 @@ func beadsHomes(data []byte) (map[string]string, error) {
 		if home == "" {
 			continue
 		}
+		// A home's value holds every live state its items show, so a blocked item stays visible beside an in-progress one.
 		switch item.Status {
-		case "in_progress":
-			homes[home] = "working"
-		case "blocked":
-			if homes[home] == "" {
-				homes[home] = "blocked"
+		case "in_progress", "blocked":
+			state := map[string]string{"in_progress": "working", "blocked": "blocked"}[item.Status]
+			if !slices.Contains(strings.Fields(homes[home]), state) {
+				homes[home] = strings.TrimSpace(homes[home] + " " + state)
 			}
 		}
 	}
@@ -86,7 +87,9 @@ func beadsHomes(data []byte) (map[string]string, error) {
 // id, which is the ledger's exact home label, and one per main-home task. A
 // second mate's ship state is the first of working, pr ready and blocked that its
 // Beads items, its own status log or its tasks show; its tasks then ship only
-// through it, so two sources never make two ships. A ledger error is reported as
+// through it, so two sources never make two ships. An in-progress Beads item is
+// working only with fresh evidence, a live crew or a status line inside the
+// two-hour window; without it the mate reads stale and does not ship. A ledger error is reported as
 // such, and the fleet's own evidence still counts.
 func admitShips(fleet *Fleet, homes map[string]string, err error) {
 	if err != nil {
@@ -104,6 +107,9 @@ func admitShips(fleet *Fleet, homes map[string]string, err error) {
 					break
 				}
 			}
+			if l.ShipState == "unknown" && slices.Contains(strings.Fields(homes[l.ID]), "working") {
+				l.ShipState = "stale" // in progress in the ledger, with no fresh evidence
+			}
 			l.Shipping = shipsNow(l.ShipState)
 		case l.SecondMate != "":
 			l.Shipping = false // it ships through its second mate
@@ -111,13 +117,17 @@ func admitShips(fleet *Fleet, homes map[string]string, err error) {
 	}
 }
 
-func isMate(l StationLane) bool { return l.kind == "secondmate" && l.Home == "main" }
+func isMate(l StationLane) bool { return l.Kind == "secondmate" && l.Home == "main" }
 
 // shipEvidence keys each second mate's live states as "<id>\x00<state>".
 func shipEvidence(lanes []StationLane, homes map[string]string) map[string]bool {
 	evidence := map[string]bool{}
-	for mate, state := range homes {
-		evidence[mate+"\x00"+state] = true
+	for mate, states := range homes {
+		for _, state := range strings.Fields(states) {
+			if state != "working" { // an in-progress item alone is not fresh: a status line or a crew must show it
+				evidence[mate+"\x00"+state] = true
+			}
+		}
 	}
 	for _, l := range lanes {
 		switch {

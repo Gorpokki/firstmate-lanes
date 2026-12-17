@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {LastWord} from './display-text';
 import {laneWords,returnedWords,stateColors,type Ask,type Lane} from './stations';
 import {Holo} from './Holo';
 import {acceptedKeys,answerFor,batchReady,laneBatch,readOnlyReason,undoAnswer,unansweredCount,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
@@ -192,7 +193,7 @@ export function LaneStation({lane,mesh,shipName,onBack,onConfirm}:LaneProps){
    <div className="state"><i style={{background:stateColors[lane.state]}}/><b>{lane.state}</b><span>{laneWords(lane)}</span></div>
    {ask?<LaneAsk key={ask.key} lane={lane} ask={ask} index={index} count={count} answer={batch.answers[ask.key]} locked={batch.isLocked(ask)} sent={batch.sentTo(ask)} save={save} defer={defer} undo={undo} openIndex={()=>setIdx(true)} ownRef={ownRef}/>:<p className="now big">{lane.invalidAsks?returnedWords(lane.invalidAsks,lane.held):'Nothing needs you on this lane.'}</p>}
    <LaneBatch lane={lane} answers={batch.answers} batchKeys={batch.batchKeys} left={batch.left} after={batch.after} sendCount={batch.sendCount} deferred={batch.deferred.length} ready={batch.ready} sending={batch.sending} delivery={batch.delivery} error={batch.error} canSend={!!onConfirm} send={batch.send}/>
-   {lane.now&&<details className="fold"><summary>crew's last word</summary><p className="now">{lane.now}</p></details>}
+   {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
    <details className="fold"><summary>status log</summary><LaneLog lane={lane}/></details>
   </div>
   {idx&&<LaneIndex lane={lane} current={index} open={i=>{setLa(i);setIdx(false);}} close={()=>setIdx(false)}/>}

@@ -18,7 +18,7 @@ type StationLane struct {
 	State         string          `json:"state"`
 	SourceState   string          `json:"sourceState"`
 	Shipping      bool            `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
-	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready or unknown
+	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready, stale or unknown
 	Bead          string          `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
 	Now           string          `json:"now"`
 	UpdatedAt     time.Time       `json:"updatedAt"`
@@ -32,7 +32,7 @@ type StationLane struct {
 	HeldSince     *time.Time      `json:"heldSince,omitempty"` // the backlog hold's (since YYYY-MM-DD); zero when the line has none
 	Held          int             `json:"held,omitempty"`      // how many of InvalidAsks are backlog holds, not status-line decisions
 	HoldNote      string          `json:"holdNote,omitempty"`  // first line of the first hold note
-	kind          string          // the lane's task kind; admitShips folds tasks into their second mate
+	Kind          string          `json:"kind,omitempty"`      // the lane's task kind; admitShips folds tasks into their second mate
 	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool            // the lane has its own status log
 	live          string          // the state the ship rules read (shipLive)
@@ -75,17 +75,22 @@ func readOnlyReason(lane StationLane) string {
 	return "This ask has no verifiable task ID, so it cannot be answered here."
 }
 
-func stationLane(l Lane, at time.Time) (StationLane, int) {
+// Hidden counts what is older than 7 days and so off the board: fixed-form asks and status-line decisions apart.
+type Hidden struct{ Asks, Decisions int }
+
+func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
-	out.Home, out.SecondMate, out.kind = l.Home, l.SecondMate, l.Kind
+	out.Home, out.SecondMate, out.Kind = l.Home, l.SecondMate, l.Kind
 	out.blocked = shipBlocked(l)
 	out.logged = l.Logged
 	out.live = shipLive(l, at)
 	if e, ok := l.Latest(); ok {
 		out.Now = e.Text
 	}
-	hidden, returned := returnDecisions(l.Decisions, at, &out)
+	var hidden Hidden
+	var returned int
+	hidden.Decisions, returned = returnDecisions(l.Decisions, at, &out)
 	out.InvalidAsks = l.InvalidAsks + returned
 	if l.Record == nil && l.Title != l.ID {
 		out.Title = l.Title
@@ -96,7 +101,7 @@ func stationLane(l Lane, at time.Time) (StationLane, int) {
 		out.Now = l.Record.Now
 		for _, ask := range l.Record.Asks {
 			if !ask.Asked.IsZero() && ask.Asked.Before(at.Add(-7*24*time.Hour)) && !(l.CurrentCaptainHold && ask.Key == l.ID) {
-				hidden++
+				hidden.Asks++
 				continue
 			}
 			ask.Answerable = l.OwnerDir != "" && nativeTaskKey(ask.Key)
@@ -256,12 +261,14 @@ func stationLaneState(l Lane, asks int, at time.Time) string {
 	}
 }
 
-func stationFleet(lanes []Lane, at time.Time) ([]StationLane, int, float64) {
+func stationFleet(lanes []Lane, at time.Time) ([]StationLane, Hidden, float64) {
 	out := make([]StationLane, 0, len(lanes))
-	hidden, autonomous := 0, 0
+	var hidden Hidden
+	autonomous := 0
 	for _, lane := range lanes {
 		row, old := stationLane(lane, at)
-		hidden += old
+		hidden.Asks += old.Asks
+		hidden.Decisions += old.Decisions
 		involved := lane.HadRecordAsks || lane.State == "needs you"
 		for _, e := range lane.Events {
 			if e.Verb == "needs-decision" || e.Verb == "blocked" || e.Verb == "needs you" {

@@ -67,14 +67,16 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 	return (
 		<div className={`lrow${lane.id === p.selected ? " sel" : ""}`}>
 			<label className="tk">
-				<input
-					type="checkbox"
-					className="tick"
-					checked={on}
-					onChange={() => p.tick(lane.id)}
-					onFocus={() => p.select(lane.id)}
-					aria-label={`Tick ${lane.name} to decide it in the Ask station`}
-				/>
+				{lane.asks.length > 0 && (
+					<input
+						type="checkbox"
+						className="tick"
+						checked={on}
+						onChange={() => p.tick(lane.id)}
+						onFocus={() => p.select(lane.id)}
+						aria-label={`Tick ${lane.name} to decide it in the Ask station`}
+					/>
+				)}
 			</label>
 			<button
 				className="cols"

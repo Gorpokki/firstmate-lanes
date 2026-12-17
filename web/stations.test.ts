@@ -1,5 +1,6 @@
 import {test,expect} from 'bun:test';
-import {ageDays,boardSummary,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
 import {createElement} from 'react';
@@ -7,7 +8,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {AgeBar,ListStation} from './ListStation';
 
 const lane=(id:string,state:string,secondMate:string,asked:string)=>({id,name:id,state,secondMate,home:'main',now:'Example',asks:asked?[{key:id,form:'discussion',question:'Example?',reason:'Choose',effort:'quick',asked,answerable:true}]:[]});
-const fleet={updatedAt:'2026-01-10T12:00:00Z',stationLanes:[lane('old','needs you','build','2026-01-09T12:00:00Z'),lane('new','needs you','design','2026-01-10T11:00:00Z'),lane('work','working','design',''),lane('parked','holding','','')],hiddenAsks:2,autonomyShare:0.5,changedLanes:['work']};
+const fleet={updatedAt:'2026-01-10T12:00:00Z',stationLanes:[lane('old','needs you','build','2026-01-09T12:00:00Z'),lane('new','needs you','design','2026-01-10T11:00:00Z'),lane('work','working','design',''),lane('parked','holding','','')],hiddenAsks:2,hiddenDecisions:0,autonomyShare:0.5,changedLanes:['work']};
 const words=(row:{t:[string,string][]}[])=>row.map(part=>part.t.map(([w])=>w).join(''));
 
 test('the List groups by second mate, all shown; each pill hides only its group; a hidden ticked lane stays ticked, is counted and enters the sitting',()=>{
@@ -24,6 +25,16 @@ test('the List groups by second mate, all shown; each pill hides only its group;
  expect(buildSitting(fleet,[...ticked]).map(item=>item.lane.id).toSorted()).toEqual(['new','old']);
 });
 
+test('a lane with no asks has no tick box and never counts toward Decide',()=>{
+ const noop=()=>{},board={...fleet,stationLanes:[lane('asked','needs you','build','2026-01-10T11:00:00Z'),lane('bare','needs you','build','')]};
+ const html=renderToStaticMarkup(createElement(ListStation,{fleet:board,hidden:new Set<string>(),setHidden:noop,ticked:new Set(['asked']),tick:noop,selected:'',select:noop,openLane:noop,decide:noop}));
+ expect(html.match(/class="tick"/g)?.length).toBe(1);
+ expect(html).toContain('Tick asked to decide');
+ expect(html).not.toContain('Tick bare');
+ expect([...keepNeedingTicks(board,new Set(['asked','bare']))]).toEqual(['asked']);
+ expect(hiddenTicked(board,new Set(['bare']),new Set(['build']))).toBe(0);
+});
+
 test('a tick survives only while its lane needs you',()=>{
  expect([...keepNeedingTicks(fleet,new Set(['old','new','work','parked','unknown']))].toSorted()).toEqual(['new','old']);
  const answered={...fleet,stationLanes:fleet.stationLanes.map(l=>l.id==='old'?{...l,state:'working'}:l)};
@@ -35,13 +46,13 @@ test('the summary brightens only the need-you numbers and names what changed',()
  expect(words(state)).toEqual(['2 asks in 2 lanes need you','nothing else needs you','0 ships working','1 holding']);
  expect(state[0].t.filter(([,tone])=>tone==='need').map(([w])=>w)).toEqual(['2','2']);
  expect(words(since)).toEqual(['1 lane changed since your last look','50% ran without you','2 asks older than 7 days hidden']);
- expect(words(boardSummary({...fleet,stationLanes:[{...lane('work','working','',''),shipping:true,shipState:'working'}],changedLanes:[],hiddenAsks:0})[0])).toEqual(['nothing needs you','1 ship working']);
+ expect(words(boardSummary({...fleet,stationLanes:[{...lane('work','working','',''),shipping:true,shipState:'working'}],changedLanes:[],hiddenAsks:0,hiddenDecisions:0})[0])).toEqual(['nothing needs you','1 ship working']);
 });
 
 test('the working count is the carousel\'s working ships, whatever each lane reports',()=>{
  // A second mate can hold while its crews ship, and a crew lane can report working while it ships through its mate.
  const ship=(id:string,state:string,shipState:string)=>({...lane(id,state,'',''),shipping:true,shipState});
- const mixed={...fleet,changedLanes:[],hiddenAsks:0,stationLanes:[ship('mate','holding','working'),ship('ready','done','pr ready'),ship('stuck','holding','blocked'),ship('task','working','working'),lane('crew','working','mate',''),lane('idle','holding','','')]};
+ const mixed={...fleet,changedLanes:[],hiddenAsks:0,hiddenDecisions:0,stationLanes:[ship('mate','holding','working'),ship('ready','done','pr ready'),ship('stuck','holding','blocked'),ship('task','working','working'),lane('crew','working','mate',''),lane('idle','holding','','')]};
  const carousel=shippingLanes(mixed).filter(l=>l.shipState==='working').length;
  expect(carousel).toBe(2);
  expect(words(boardSummary(mixed)[0])).toEqual(['nothing needs you','2 ships working','3 holding']);
@@ -99,13 +110,18 @@ test('a tick box keeps only space; a text field keeps every key; a button keeps 
 });
 
 const returnedLane=(id:string,returnedSince:string,updatedAt:string,asked='')=>({...lane(id,'needs you','build',asked),invalidAsks:1,returnedSince,updatedAt});
-const boardOf=(...stationLanes:Lane[])=>({updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,autonomyShare:0,changedLanes:[],stationLanes}) as unknown as Fleet;
+const boardOf=(...stationLanes:Lane[])=>({updatedAt:'2026-01-10T12:00:00Z',hiddenAsks:0,hiddenDecisions:0,autonomyShare:0,changedLanes:[],stationLanes}) as unknown as Fleet;
 const ageOf=(board:Fleet,id:string)=>listRows(board,new Set(),Date.parse(board.updatedAt)).groups.flatMap(([,rows])=>rows).find(r=>r.lane.id===id)?.age;
 
 test('a returned status-line decision takes its age from the decision, not the latest note',()=>{
  const board=boardOf(returnedLane('ann','2026-01-10T11:00:00Z','2026-01-10T08:00:00Z'),returnedLane('zed','2026-01-05T12:00:00Z','2026-01-10T11:59:00Z'));
  expect(fleetOrder(board).map(l=>l.id)).toEqual(['zed','ann']);
  expect(ageOf(board,'zed')).toBe(5*1440);
+});
+
+test('a blocked preview reads the cleaned line, so a leading token does not add a second Blocked prefix',()=>{
+ const tokened={...lane('tokened','needs you','build',''),now:'corr=abc blocked on CI'} as unknown as Lane;
+ expect(listPreview({lane:tokened,age:NaN})).toBe('blocked on CI');
 });
 
 test('a record block keeps its reason beside its malformed-ask count; a status-line return shows only its count',()=>{
@@ -188,4 +204,31 @@ test('a backlog hold reads as held, with its note and age; no since-date keeps t
   ['undated','Hold time unknown','Held: Pick the route']]);
  expect(returnedWords(1,1)).toBe('1 open hold went back to the crew.');
  expect(returnedWords(3,1)).toBe('2 open status-line decisions and 1 open hold went back to the crew.');
+});
+
+test('the hidden-by-age words split asks from status-line decisions and leave out a zero part',()=>{
+ expect(hiddenWords(3,0)).toBe('3 asks older than 7 days hidden');
+ expect(hiddenWords(0,114)).toBe('114 status-line decisions older than 7 days hidden');
+ expect(hiddenWords(1,1)).toBe('1 ask and 1 status-line decision older than 7 days hidden');
+ expect(hiddenWords(3,114)).toBe('3 asks and 114 status-line decisions older than 7 days hidden');
+ expect(hiddenWords(0,0)).toBe('');
+});
+
+test('changed box: no last look, saved unchanged, saved changed',()=>{
+ const f={...fleet,changedLanes:[] as string[]};
+ const fmt=(iso:string)=>`at ${iso}`;
+ expect(changedBoxLines(f,fmt)).toEqual({look:'No last look saved yet'});
+ const saved={...f,lastLookAt:'2026-01-10T11:00:00Z'};
+ expect(changedBoxLines(saved,fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:'No lane changed since your last look.'});
+ expect(changedBoxLines({...saved,changedLanes:['work']},fmt)).toEqual({look:'Last look: at 2026-01-10T11:00:00Z',none:undefined});
+});
+
+test('same shown name: add the lane id; a second mate\'s own lane adds its tag; a unique name stays',()=>{
+ const named=(id:string,name:string,mate:string,kind?:string)=>({...lane(id,'working',mate,''),name,kind});
+ const label=(lanes:Lane[])=>{const m=laneLabels(lanes);return lanes.map(l=>laneLabel(m,l));};
+ expect(label([named('m1/a','Alpha','m1'),named('m1/b','Beta','m1')])).toEqual(['Alpha','Beta']);
+ expect(label([named('m1/a','Alpha','m1'),named('m1/b','Alpha','m1'),named('m1/c','Alpha','m1'),named('m1/d','Beta','m1')])).toEqual(['Alpha · m1/a','Alpha · m1/b','Alpha · m1/c','Beta']);
+ expect(label([named('m1','Alpha','','secondmate'),named('m1/m1','Alpha','m1')])).toEqual(['Alpha · m1 · second mate','Alpha · m1/m1']);
+ expect(label([named('m1/a','Runner farm','m1'),named('m1/b','runner-farm','m1'),named('m1/c','Beta','m1')])).toEqual(['Runner farm · m1/a','runner-farm · m1/b','Beta']);
+ expect(label([named('m1','Alpha','','secondmate')])).toEqual(['Alpha · second mate']);
 });

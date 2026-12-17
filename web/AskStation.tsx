@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {LastWord} from './display-text';
 import {ageWords,returnedWords,stateColors,type Fleet,type Lane,type Link} from './stations';
 import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
@@ -40,7 +41,7 @@ function ShipBox({lane,meshes}:{lane:Lane;meshes?:ShipMesh[]}){
 function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolean;links:[string,Link][];waits?:string;onOpenLane?:(id:string)=>void;flipRaw:()=>void}){
  const updated=minutesSince(lane.updatedAt||'');
  return <details className="ctx"><summary>{lane.now?`crew's last word${Number.isFinite(updated)?` · ${ageWords(updated)} ago`:''}`:'lane details'}</summary>
-  {lane.now&&<p className="now">{lane.now}</p>}
+  {lane.now&&<LastWord text={lane.now} className="now"/>}
   <div className="lstate"><i style={{background:stateColors[lane.state]}}/>{lane.state!=='needs you'&&<b>{lane.state}</b>}{onOpenLane?<button className="link" onClick={()=>onOpenLane(lane.id)} title="Open the lane: its ship and its asks">{lane.asks.length===1?'open the lane':plural(lane.asks.length,'ask')} ▸<K k="enter"/></button>:<span>{plural(lane.asks.length,'ask')}</span>}
    <button className="link go" aria-expanded={raw} onClick={flipRaw}>crew text {raw?'▾':'▸'}<K k="d"/></button>
    {(links.length>0||!!waits)&&<Links links={links} waits={waits}/>}

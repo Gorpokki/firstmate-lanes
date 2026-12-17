@@ -2,32 +2,44 @@ import type {Scene} from './ascii3d';
 import type {Berth} from './scenes';
 import type {Lane} from './stations';
 
+// the berth spacing, in px, at which every berth's name is drawn; closer berths keep only the selected name
+const NAME_SPACING_PX=84;
+export const namesShown=(spacingPx:number)=>spacingPx>=NAME_SPACING_PX-1e-9; // the floating-point rounding of a spacing set to the floor
+// The start zoom, relative to the fit: about 190 px from berth to berth. Side by side, it is no wider than the field fits every
+// column, but never so narrow that the names hide. The stacked phone layout keeps the 190 px start.
+export function startZoom(base:number,gx:number,fitW:number,stacked:boolean){
+ const per=Math.max(1,gx*base),spaced=Math.max(1,190/per);
+ return stacked?spaced:Math.max(1,NAME_SPACING_PX/per,Math.min(spaced,fitW/base));
+}
+
 // How far a berth's ship is built, by its lane: a frame only (holding), a hull in work (working: its two drones work it),
 // lit (needs you or waits), launched (done), or stalled (blocked or failed: a steady grey ship).
 export const yardOf=(lane:Lane)=>/blocked|failed/.test(lane.sourceState??'')?'stalled':lane.state==='done'?'launched':lane.state==='working'?'hull':lane.state==='needs you'||lane.state==='waiting'?'lit':'scaffold';
 export const YARD_KEY=['How far built · frame: holding · hull: working · launched: done','Its state · lit: needs you or waiting · grey ship: blocked'];
 export const YARD_HELP='drag moves the yard · shift + drag or two fingers turn it · the wheel or a pinch zooms · double click or double tap: the start';
 
-// A name in rows of at most w letters, cut only between words; a word longer than a row is hyphenated. Past `rows`
-// rows the name ends at its last whole word, with "…".
+// A name in rows of at most w letters, cut only between words and after a hyphen; a piece longer than a row is hyphenated.
+// Past `rows` rows the name ends at its last whole word, with "…".
 export function nameRows(t:string,w:number,rows=2):string[]{
- const words=t.trim().split(/\s+/),out:{t:string;n:number}[]=[]; // n: whole words that end in this row
- let line='',n=0;
- const push=()=>{out.push({t:line,n});line='';n=0;};
- for(let word of words){
-  if(line&&line.length+1+word.length>w)push();
+ const pieces=t.trim().split(/\s+/).flatMap(word=>word.split(/(?<=-)/).map((s,i)=>({s,sp:i===0}))),out:{t:string;stops:number[]}[]=[]; // stops: where each whole piece of the row ends
+ let line='',stops:number[]=[];
+ const push=()=>{out.push({t:line,stops});line='';stops=[];};
+ for(const piece of pieces){
+  let word=piece.s;
+  const gap=line?(piece.sp?1:0):0;
+  if(line&&line.length+gap+word.length>w)push();
   while(word.length>w){if(line)push();line=word.slice(0,w-1)+'-';word=word.slice(w-1);push();}
-  line=line?`${line} ${word}`:word;n++;
+  line=line?`${line}${piece.sp?' ':''}${word}`:word;stops.push(line.length);
  }
  if(line)push();
  if(out.length<=rows)return out.map(o=>o.t);
  const keep=out.slice(0,rows);
  for(;;){
-  while(keep.length&&!keep.at(-1)!.n)keep.pop(); // a row that ends inside a word goes, with the rows that led to it
+  while(keep.length&&keep.at(-1)!.stops.at(-1)!==keep.at(-1)!.t.length)keep.pop(); // a row that ends inside a word goes, with the rows that led to it
   const last=keep.at(-1);
   if(!last)return [t.slice(0,w-1)+'…'];
   if(last.t.length+1<=w)return [...keep.slice(0,-1).map(o=>o.t),last.t+'…'];
-  if(last.n>1)keep[keep.length-1]={t:last.t.slice(0,last.t.lastIndexOf(' ')),n:last.n-1}; // no room for the "…": the row gives up a word
+  if(last.stops.length>1)keep[keep.length-1]={t:last.t.slice(0,last.stops.at(-2)!),stops:last.stops.slice(0,-1)}; // no room for the "…": the row gives up a piece
   else if(keep.length<rows)return [...keep.map(o=>o.t),'…'];
   else keep.pop();
  }
