@@ -585,7 +585,7 @@ func (m model) laneView(w, h int) []string {
 func returnedWords(n, held int) string {
 	var parts []string
 	if s := n - held; s > 0 {
-		parts = append(parts, plural(s, "open status-line decision")+" went back to the crew")
+		parts = append(parts, plural(s, "open status-line decision")+" held by the crew")
 	}
 	if held > 0 {
 		verb := "wait"

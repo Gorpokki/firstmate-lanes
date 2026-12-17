@@ -867,7 +867,10 @@ function App() {
 							mesh={ship?.mesh}
 							shipName={ship?.name}
 							onBack={() => setStation(back)}
-							onConfirm={sendAnswers}
+							onAskLane={(id) => {
+								setChecked(new Set([id]));
+								setStation("ask");
+							}}
 						/>
 					) : (
 						<p>No lanes.</p>

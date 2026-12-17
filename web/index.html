@@ -126,6 +126,14 @@ details.shiptools > summary:hover, details.fold > summary:hover { color:var(--te
 .lane .state { display:flex; flex-wrap:wrap; align-items:center; gap:9px; color:var(--dim); font-size:16px; text-transform:none; white-space:normal; } .lane .state i { width:11px; height:11px; border-radius:50%; flex:none; } .lane .state b { color:var(--text); font:600 14px/1 var(--lab); letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
 .nowlab { font:600 14px/1 var(--lab); letter-spacing:.1em; text-transform:uppercase; color:#B8AB9B; }
 .lane p.now { margin:0; color:var(--dim); font-size:16.5px; } .lane p.big { color:var(--text); font-size:22px; }
+.recent { display:flex; flex-direction:column; gap:8px; } .recent ol, .attn ol, .attn ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px; }
+.recent li { display:grid; grid-template-columns:128px 1fr auto; gap:0 12px; font-size:16px; color:var(--text); align-items:baseline; }
+.recent .rk { font:600 13px/1.4 var(--lab); letter-spacing:.08em; text-transform:uppercase; color:#B8AB9B; } .recent .ra, .attn .ra { color:var(--dim); font-size:14px; white-space:nowrap; }
+.blurb { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border:1px solid #6B4A2F; border-left:6px solid var(--peach); border-radius:8px; background:#1d1712; color:var(--text); padding:12px 16px; cursor:pointer; font:inherit; }
+.blurb b { font-size:19px; font-weight:600; } .blurb span { color:var(--dim); font-size:15px; } .blurb:hover { background:#271d15; }
+.attn { display:flex; flex-direction:column; gap:16px; } .attn .ablock { display:flex; flex-direction:column; gap:8px; } .attn li { font-size:16px; color:var(--text); }
+.attn .decs li { display:grid; grid-template-columns:150px 70px 1fr; gap:0 10px; align-items:baseline; font-size:15px; } .attn code { font-size:13px; color:#B8AB9B; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:760px) { .recent li { grid-template-columns:1fr auto; } .recent .rk { grid-column:1/-1; } .attn .decs li { grid-template-columns:1fr auto; } .attn .decs .rt { grid-column:1/-1; } }
 .log { display:flex; flex-direction:column; gap:8px; max-height:188px; overflow-y:auto; margin-top:6px; padding-right:6px; }
 .logstrip { display:flex; gap:2px; height:8px; flex:none; } .logstrip i { flex:1; border-radius:2px; }
 .logpage { display:flex; gap:18px; flex:none; } .logpage button:disabled { opacity:.4; cursor:default; }

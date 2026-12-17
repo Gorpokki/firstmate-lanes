@@ -1,5 +1,6 @@
 import {test,expect} from 'bun:test';
 import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
+import {CAP,blurbTarget,blurbWords,newest,oldestFirst} from './LaneOverview';
 import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
@@ -153,8 +154,8 @@ test('a lane with a real ask sorts before a lane with only returned status-line 
 test('returned status-line decisions are counted in plain words, singular and plural',()=>{
  const two={...returnedLane('two','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),invalidAsks:2} as unknown as Lane;
  expect(listPreview({lane:two,age:NaN})).toBe('2 open status-line decisions');
- expect(returnedWords(1)).toBe('1 open status-line decision went back to the crew.');
- expect(returnedWords(60)).toBe('60 open status-line decisions went back to the crew.');
+ expect(returnedWords(1)).toBe('1 open status-line decision held by the crew.');
+ expect(returnedWords(60)).toBe('60 open status-line decisions held by the crew.');
 });
 
 test('a block shows the latest lane update, and an undated block does not invent an age',()=>{
@@ -204,7 +205,7 @@ test('a backlog hold reads as held, with its note and age; no since-date keeps t
   ['undated','Hold time unknown','Held: Pick the route']]);
  expect(returnedWords(1,1)).toBe('1 open hold waits on you.');
  expect(returnedWords(2,2)).toBe('2 open holds wait on you.');
- expect(returnedWords(3,1)).toBe('2 open status-line decisions went back to the crew and 1 open hold waits on you.');
+ expect(returnedWords(3,1)).toBe('2 open status-line decisions held by the crew and 1 open hold waits on you.');
 });
 
 test('the hidden-by-age words split asks from status-line decisions and leave out a zero part',()=>{
@@ -232,4 +233,32 @@ test('same shown name: add the lane id; a second mate\'s own lane adds its tag; 
  expect(label([named('m1','Alpha','','secondmate'),named('m1/m1','Alpha','m1')])).toEqual(['Alpha · m1 · second mate','Alpha · m1/m1']);
  expect(label([named('m1/a','Runner farm','m1'),named('m1/b','runner-farm','m1'),named('m1/c','Beta','m1')])).toEqual(['Runner farm · m1/a','runner-farm · m1/b','Beta']);
  expect(label([named('m1','Alpha','','secondmate')])).toEqual(['Alpha · second mate']);
+});
+
+const dec=(key:string,at:string)=>({key,at,text:`Decision ${key}. More words follow.`});
+const openLane=(asks:number,decisions:ReturnType<typeof dec>[],invalid=decisions.length)=>({...returnedLane('x','2026-01-10T11:00:00Z','2026-01-10T11:00:00Z'),asks:Array.from({length:asks},(_,i)=>({key:`a${i}`,question:`Q${i}`})),decisions,invalidAsks:invalid}) as unknown as Lane;
+
+test('the blurb counts asks and decisions in plain words, and hides when nothing is open',()=>{
+ expect(blurbWords(openLane(3,Array.from({length:22},(_,i)=>dec(`d${i}`,'2026-01-10T11:00:00Z'))))).toBe('3 open asks and 22 open decisions need attention');
+ expect(blurbWords(openLane(1,[]))).toBe('1 open ask needs attention');
+ expect(blurbWords(openLane(0,[dec('d','2026-01-10T11:00:00Z')]))).toBe('1 open decision needs attention');
+ expect(blurbWords(openLane(0,[]))).toBeUndefined();
+});
+
+test('the blurb goes to the Ask station with only asks open, and to the open-issues view with any decision',()=>{
+ expect(blurbTarget(openLane(2,[]))).toBe('ask');
+ expect(blurbTarget(openLane(2,[dec('d','2026-01-10T11:00:00Z')]))).toBe('issues');
+ expect(blurbTarget(openLane(0,[],4))).toBe('issues'); // counted decisions with no text still open the view
+});
+
+test('open decisions list oldest first, an undated one last',()=>{
+ const list=[dec('c','2026-01-10T12:00:00Z'),dec('undated',''),dec('a','2026-01-10T10:00:00Z')];
+ expect(oldestFirst(list).map(d=>d.key)).toEqual(['a','c','undated']);
+});
+
+test('recent activity shows the newest six lines, newest first',()=>{
+ const lines=Array.from({length:9},(_,i)=>({at:`2026-01-10T1${i}:00:00Z`,state:'working',text:`step ${i}`}));
+ expect(CAP).toBe(6);
+ expect(newest(lines).map(l=>l.text)).toEqual(['step 8','step 7','step 6','step 5','step 4','step 3']);
+ expect(newest(lines.slice(0,2)).map(l=>l.text)).toEqual(['step 1','step 0']);
 });

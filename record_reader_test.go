@@ -131,3 +131,36 @@ func TestSourceFailureIdentifiesFileAndCauseOverHTTP(t *testing.T) {
 		})
 	}
 }
+
+func TestLaneRecordKeepsStatusFileDecisionsBesideItsAsks(t *testing.T) {
+	home := t.TempDir()
+	for _, dir := range []string{"state", "data"} {
+		if err := os.Mkdir(filepath.Join(home, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	files := map[string]string{
+		"example.status": "working [at=1768046400]: Start\n" +
+			"needs-decision [at=1768046460] [key=route]: Pick north or south?\n" +
+			"needs-decision [at=1768046520] [key=held]: The record already asks this\n" +
+			"needs-decision [at=1768046580] [key=pending-reply-x]: delivery marker\n",
+		"example.lane.json": `{"name":"Record example","state":"working","now":"Working","start":"2026-01-10T12:00:00Z","asks":[{"form":"choice","key":"held","question":"Choose a route?","reason":"A route is required","choices":[{"label":"North","effect":"Use northern route"},{"label":"South","effect":"Use southern route"}],"effort":"quick","asked":"2026-01-10T12:00:00Z"}]}`,
+	}
+	for name, data := range files {
+		if err := os.WriteFile(filepath.Join(home, "state", name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lanes, err := NewReader().LoadFleet(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := BuildFleet(lanes, asked.Add(time.Hour)).Stations[0]
+	if len(row.Asks) != 1 || row.InvalidAsks != 1 || row.State != "needs you" || row.ShipState != "working" {
+		t.Fatalf("asks=%d count=%d state=%q ship=%q", len(row.Asks), row.InvalidAsks, row.State, row.ShipState)
+	}
+	if len(row.Decisions) != 1 || row.Decisions[0].Key != "route" || row.Decisions[0].Text != "Pick north or south?" || row.Decisions[0].At.IsZero() {
+		t.Fatalf("decisions beside the record = %+v", row.Decisions)
+	}
+}
