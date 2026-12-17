@@ -47,7 +47,7 @@ const stationKeys: [Station, string, string][] = [
 ];
 const KEYS: [string, string][] = [
 	["a  l  f", "stations: ask, list, fleet"],
-	["enter", "open the selected lane: its ship and its asks"],
+	["enter", "open the selected lane: its ship, recent activity and open issues"],
 	["z", "ask station: show or hide the rest of the board"],
 	["/", "find a lane by name, the holding lanes too"],
 	["c", "the lanes that changed since your last look"],
@@ -61,9 +61,7 @@ const KEYS: [string, string][] = [
 	["t", "shipyard: from an angle or from the top"],
 	["h", "fleet: show or hide the holding lanes"],
 	["m", "motion: the flashes and the drones on or off"],
-	["i", "lane: its list of asks, with find"],
-	["arrows", "lane: ← → turn the ship, ↑ ↓ its asks"],
-	["1-9 s w g u y", "lane: choose, skip, defer, grill, undo, send"],
+	["arrows", "lane: ← → turn the ship"],
 	["1-4", "ask station: choose that answer"],
 	[
 		"s",

@@ -1,11 +1,19 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
 const ask=(key:string,effort='quick',form='choice',asked='2026-01-01T00:00:00Z'):Lane['asks'][number]=>({key,form,question:`Question ${key}?`,topic:`Topic ${key}`,reason:'Reason',choices:[{label:'Yes',effect:'Do it'},{label:'No',effect:'Stop'}],pick:0,pick_reason:'Crew reason',no_pick_reason:'Dashboard reason',effort,asked,answerable:true});
 const fleet=(...stationLanes:Lane[]):Fleet=>({updatedAt:'2026-01-02T00:00:00Z',stationLanes,hiddenAsks:0,hiddenDecisions:0,autonomyShare:0,changedLanes:[]});
 
+
+test('a read-only ask gives its reason: a drop-in lane names its missing home, a lane with a second mate or an answerable ask gives none',()=>{
+ const drop={...lane('local/x','',[]),home:'local'};
+ expect(readOnlyReason(drop,{...ask('x'),answerable:false})).toBe('Local drop-in lanes have no owning home, so this ask cannot be answered here.');
+ expect(readOnlyReason({...lane('local/build','build',[]),home:'local'},{...ask('x'),answerable:false})).toBe('This ask has no verifiable task ID, so it cannot be answered here.');
+ expect(readOnlyReason(lane('a','Mate',[]),{...ask('x'),answerable:false})).toBe('This ask has no verifiable task ID, so it cannot be answered here.');
+ expect(readOnlyReason(lane('a','Mate',[]),ask('x'))).toBe('');
+});
 
 test('an accepted ask stays out of the next sitting only as that same ask: a re-asked key with a new asked time comes back',()=>{
  const data=fleet(lane('a','Mate',[ask('a1'),ask('a2'),ask('a3')]));
