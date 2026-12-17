@@ -74,7 +74,7 @@ kbd { font:500 16px/1 Menlo,'SF Mono',Consolas,monospace; color:var(--dim); text
 /* boxes over any station */
 .pop { position:fixed; right:22px; top:50px; z-index:7; background:#17131B; border:1px solid #4A4252; border-radius:10px; padding:16px 20px; max-width:560px; font-size:16px; box-shadow:0 12px 40px #000c; } .pop .lab { color:var(--peach); margin-bottom:10px; display:block; }
 .pop.names { max-width:640px; } .pop.names p { margin:0 0 7px; color:var(--dim); } .pop.names b { color:var(--text); font-weight:600; } .pop.names i { font-style:normal; }
-.warndot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--peach); margin-left:6px; vertical-align:middle; } .warns { margin-top:12px; font-size:14px; } .warns p { margin:6px 0 0; line-height:1.4; }
+.warndot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--peach); margin-left:6px; vertical-align:middle; } .warns { margin-top:12px; font-size:14px; max-height:30vh; overflow-y:auto; }.warns p { margin:6px 0 0; line-height:1.4; }
 .keys { display:grid; grid-template-columns:auto 1fr; gap:5px 16px; } .keys kbd { color:var(--text); }
 .frame .btn, .sim-page .btn { border:1.5px solid #8F8477; border-radius:999px; padding:10px 20px; font:600 16px/1 var(--lab); letter-spacing:.08em; text-transform:uppercase; min-height:46px; display:inline-flex; align-items:center; gap:10px; color:var(--text); text-decoration:none; } .btn:hover { background:#1D1921; } .frame .motionbtn { display:none; }
 .pop.find { left:50%; right:auto; top:86px; transform:translateX(-50%); width:min(760px, calc(100vw - 20px)); max-width:none; display:flex; flex-direction:column; gap:4px; } .pop.find .lab { color:#DCCFBD; }
