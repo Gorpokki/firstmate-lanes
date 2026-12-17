@@ -12,6 +12,7 @@ import {
 	changedBoxLines,
 	hiddenTicked,
 	isOld,
+	askScopeIds,
 	keepNeedingTicks,
 	keepsKey,
 	laneWords,
@@ -47,7 +48,10 @@ const stationKeys: [Station, string, string][] = [
 ];
 const KEYS: [string, string][] = [
 	["a  l  f", "stations: ask, list, fleet"],
-	["enter", "open the selected lane: its ship and its asks"],
+	[
+		"enter",
+		"open the selected lane: its ship, recent activity and open issues",
+	],
 	["z", "ask station: show or hide the rest of the board"],
 	["/", "find a lane by name, the holding lanes too"],
 	["c", "the lanes that changed since your last look"],
@@ -61,9 +65,7 @@ const KEYS: [string, string][] = [
 	["t", "shipyard: from an angle or from the top"],
 	["h", "fleet: show or hide the holding lanes"],
 	["m", "motion: the flashes and the drones on or off"],
-	["i", "lane: its list of asks, with find"],
-	["arrows", "lane: ← → turn the ship, ↑ ↓ its asks"],
-	["1-9 s w g u y", "lane: choose, skip, defer, grill, undo, send"],
+	["arrows", "lane: ← → turn the ship"],
 	["1-4", "ask station: choose that answer"],
 	[
 		"s",
@@ -715,6 +717,10 @@ function App() {
 	const [fleetDisplay, setFleetDisplay] = useState<FleetDisplay>("grid"),
 		[shippingID, selectShip] = useState("");
 	const [checked, setChecked] = useState<Set<string>>(new Set());
+	const [askLane, setAskLane] = useState<string>();
+	useEffect(() => {
+		if (station !== "ask") setAskLane(undefined);
+	}, [station]);
 	const [have, setHave] = useState<string[]>([]);
 	const [meshes, setMeshes] = useState<ShipMesh[]>([]),
 		[modelWarnings, setModelWarnings] = useState<string[]>([]);
@@ -803,7 +809,8 @@ function App() {
 		go("lane");
 	};
 	const ship = lane ? assignedShip(lane.id, meshes) : undefined;
-	// One batch of answers, from the Ask station's sitting or from one lane, through the answer command.
+	const askIds = askScopeIds(checked, askLane);
+	// One batch of answers from the Ask station's sitting, through the answer command.
 	const sendAnswers = async (answers: SittingAnswer[]) => {
 		const response = await fetch("/answers", {
 			method: "POST",
@@ -867,7 +874,10 @@ function App() {
 							mesh={ship?.mesh}
 							shipName={ship?.name}
 							onBack={() => setStation(back)}
-							onConfirm={sendAnswers}
+							onAskLane={(id) => {
+								setAskLane(id);
+								setStation("ask");
+							}}
 						/>
 					) : (
 						<p>No lanes.</p>
@@ -891,8 +901,10 @@ function App() {
 					active={station === "ask"}
 					fleet={fleet}
 					meshes={meshes}
-					selectedLaneIds={checked.size ? [...checked] : undefined}
-					hiddenSelected={hiddenTicked(fleet, checked, hiddenMates)}
+					selectedLaneIds={askIds.size ? [...askIds] : undefined}
+					hiddenSelected={
+						askLane ? 0 : hiddenTicked(fleet, checked, hiddenMates)
+					}
 					onBack={() => setStation("list")}
 					onOpenLane={openLane}
 					onAnswered={(ids) =>

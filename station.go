@@ -10,32 +10,41 @@ import (
 
 // StationLane is the lane contract shared by all four stations.
 type StationLane struct {
-	ID            string          `json:"id"`
-	Name          string          `json:"name"`
-	Title         string          `json:"title,omitempty"` // the backlog sentence of a lane without a record
-	Home          string          `json:"home"`
-	SecondMate    string          `json:"secondMate"`
-	State         string          `json:"state"`
-	SourceState   string          `json:"sourceState"`
-	Shipping      bool            `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
-	ShipState     string          `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready, stale or unknown
-	Bead          string          `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
-	Now           string          `json:"now"`
-	UpdatedAt     time.Time       `json:"updatedAt"`
-	History       []StationChange `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
-	HistoryLines  int             `json:"historyLines"`
-	Asks          []StationAsk    `json:"asks"`
-	Start         time.Time       `json:"start"`
-	Ticket        *LaneRecordLink `json:"ticket,omitempty"`
-	InvalidAsks   int             `json:"invalidAsks"`
-	ReturnedSince *time.Time      `json:"returnedSince,omitempty"`
-	HeldSince     *time.Time      `json:"heldSince,omitempty"` // the backlog hold's (since YYYY-MM-DD); zero when the line has none
-	Held          int             `json:"held,omitempty"`      // how many of InvalidAsks are backlog holds, not status-line decisions
-	HoldNote      string          `json:"holdNote,omitempty"`  // first line of the first hold note
-	Kind          string          `json:"kind,omitempty"`      // the lane's task kind; admitShips folds tasks into their second mate
-	blocked       bool            // an open blocked decision that is not a parent-delivery marker (shipBlocked)
-	logged        bool            // the lane has its own status log
-	live          string          // the state the ship rules read (shipLive)
+	ID            string            `json:"id"`
+	Name          string            `json:"name"`
+	Title         string            `json:"title,omitempty"` // the backlog sentence of a lane without a record
+	Home          string            `json:"home"`
+	SecondMate    string            `json:"secondMate"`
+	State         string            `json:"state"`
+	SourceState   string            `json:"sourceState"`
+	Shipping      bool              `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
+	ShipState     string            `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready, stale or unknown
+	Bead          string            `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
+	Now           string            `json:"now"`
+	UpdatedAt     time.Time         `json:"updatedAt"`
+	History       []StationChange   `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
+	HistoryLines  int               `json:"historyLines"`
+	Asks          []StationAsk      `json:"asks"`
+	Start         time.Time         `json:"start"`
+	Ticket        *LaneRecordLink   `json:"ticket,omitempty"`
+	InvalidAsks   int               `json:"invalidAsks"`
+	ReturnedSince *time.Time        `json:"returnedSince,omitempty"`
+	HeldSince     *time.Time        `json:"heldSince,omitempty"` // the backlog hold's (since YYYY-MM-DD); zero when the line has none
+	Held          int               `json:"held,omitempty"`      // how many of InvalidAsks are backlog holds, not status-line decisions
+	Decisions     []StationDecision `json:"decisions,omitempty"` // the open status-line decisions and holds the crew keeps: key, time and text
+	HoldNote      string            `json:"holdNote,omitempty"`  // first line of the first hold note
+	Kind          string            `json:"kind,omitempty"`      // the lane's task kind; admitShips folds tasks into their second mate
+	blocked       bool              // an open blocked decision that is not a parent-delivery marker (shipBlocked)
+	logged        bool              // the lane has its own status log
+	live          string            // the state the ship rules read (shipLive)
+}
+
+// StationDecision is one open status-line decision (or backlog hold): free text the board cannot answer.
+type StationDecision struct {
+	Key  string    `json:"key"`
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
+	Hold bool      `json:"hold,omitempty"`
 }
 type StationChange struct {
 	At    time.Time `json:"at"`
@@ -195,8 +204,8 @@ func shipBlocked(l Lane) bool {
 }
 
 // returnDecisions folds open status-line decisions. Each is free text, not a fixed-form ask
-// (ADR 0003): it goes back to the crew and only its count shows. Its text stays in the
-// lane's status log, and its oldest known time is the lane's wait.
+// (ADR 0003): the crew holds it and the board only counts and lists it, with no answer path.
+// Its text also stays in the lane's status log, and its oldest known time is the lane's wait.
 func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, returned int) {
 	for _, d := range ds {
 		if deliveryMarker(d) {
@@ -207,6 +216,7 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 			continue
 		}
 		returned++
+		out.Decisions = append(out.Decisions, StationDecision{Key: d.Key, At: d.At, Text: d.Text, Hold: d.Verb == "captain-hold"})
 		since := &out.ReturnedSince
 		if d.Verb == "captain-hold" {
 			since = &out.HeldSince

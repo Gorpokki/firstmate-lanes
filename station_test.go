@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -509,11 +510,11 @@ func TestReturnedWordsNameHoldsApart(t *testing.T) {
 		n, held int
 		want    string
 	}{
-		{1, 0, "1 open status-line decision went back to the crew."},
-		{2, 0, "2 open status-line decisions went back to the crew."},
+		{1, 0, "1 open status-line decision held by the crew."},
+		{2, 0, "2 open status-line decisions held by the crew."},
 		{1, 1, "1 open hold waits on you."},
 		{2, 2, "2 open holds wait on you."},
-		{2, 1, "1 open status-line decision went back to the crew and 1 open hold waits on you."},
+		{2, 1, "1 open status-line decision held by the crew and 1 open hold waits on you."},
 	} {
 		if w := returnedWords(c.n, c.held); w != c.want {
 			t.Errorf("returnedWords(%d, %d) = %q, want %q", c.n, c.held, w, c.want)
@@ -535,5 +536,31 @@ func TestHiddenWordsSplitAsksFromDecisions(t *testing.T) {
 		if got := hiddenWords(c.asks, c.decisions); got != c.want {
 			t.Errorf("hiddenWords(%d, %d) = %q; want %q", c.asks, c.decisions, got, c.want)
 		}
+	}
+}
+
+func TestStationLaneListsOpenDecisionsWithTheirText(t *testing.T) {
+	now := time.Date(2026, 1, 10, 12, 0, 0, 0, time.UTC)
+	lane := Lane{ID: "example", State: "needs-decision", Decisions: []Decision{
+		{Key: "route", Verb: "needs-decision", At: now.Add(-time.Hour), Text: "Pick north or south?"},
+		{Key: "pending-reply-x", Verb: "needs-decision", At: now, Text: "delivery marker"},
+		{Key: "stale", Verb: "needs-decision", At: now.Add(-8 * 24 * time.Hour), Text: "too old"},
+	}}
+	row, hidden := stationLane(lane, now)
+	want := []StationDecision{{Key: "route", At: now.Add(-time.Hour), Text: "Pick north or south?"}}
+	if !slices.Equal(row.Decisions, want) || row.InvalidAsks != 1 || hidden.Decisions != 1 || row.State != "needs you" {
+		t.Fatalf("decisions=%+v count=%d hidden=%d state=%q", row.Decisions, row.InvalidAsks, hidden.Decisions, row.State)
+	}
+	encoded, err := json.Marshal(row)
+	if err != nil || !strings.Contains(string(encoded), `"decisions":[{"key":"route"`) {
+		t.Fatalf("decisions missing from the lane JSON: %s %v", encoded, err)
+	}
+	quiet, _ := stationLane(Lane{ID: "quiet", State: "done"}, now)
+	if encoded, _ := json.Marshal(quiet); strings.Contains(string(encoded), `"decisions"`) {
+		t.Fatalf("a lane with no decision carries the field: %s", encoded)
+	}
+	held, _ := stationLane(Lane{ID: "example", State: "holding", Decisions: []Decision{{Key: "bump", Verb: "captain-hold", At: now, Text: "Pick the bump"}}}, now)
+	if len(held.Decisions) != 1 || !held.Decisions[0].Hold || row.Decisions[0].Hold {
+		t.Fatalf("hold flag wrong: held=%+v needs=%+v", held.Decisions, row.Decisions)
 	}
 }

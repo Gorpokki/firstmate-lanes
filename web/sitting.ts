@@ -8,6 +8,7 @@ export type ReviewRow={lane:string;key:string;question:string;answer:string};
 const refFor=(lane:string,key:string)=>`${lane}\0${key}`;
 const effortRank=(ask:Ask)=>ask.effort==='quick'?0:1;
 const askedAt=(ask:Ask)=>{const time=Date.parse(ask.asked);return Number.isFinite(time)?time:0;};
+
 export const readOnlyReason=(lane:Fleet['stationLanes'][number],ask:Ask)=>ask.answerable?'':lane.home==='local'&&!lane.secondMate?'Local drop-in lanes have no owning home, so this ask cannot be answered here.':'This ask has no verifiable task ID, so it cannot be answered here.';
 
 export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set()):SittingItem[]{
@@ -29,11 +30,8 @@ export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,w
 }
 
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.
-export const unansweredCount=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.filter(item=>!answers[item.ref]).length;
+const unansweredCount=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.filter(item=>!answers[item.ref]).length;
 export const batchReady=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.length>0&&unansweredCount(items,answers)===0;
-// A lane's batch holds at most four asks, the most one answer command takes. It keeps its asks while any is still pending, so a refresh, a defer or a refusal does not pull in the next asks; once none is pending, the next four take its place.
-export const laneBatch=(pending:readonly string[],batch:readonly string[])=>batch.some(key=>pending.includes(key))?[...batch]:pending.slice(0,4);
-export const acceptedKeys=(results:readonly DeliveryResult[]|null)=>new Set((results??[]).filter(result=>result.accepted).map(result=>result.key));
 const askInstance=(lane:string,key:string,asked:string)=>`${lane}\0${key}\0${asked}`;
 export const acceptedAsks=(results:readonly DeliveryResult[],answers:readonly SittingAnswer[])=>answers.filter(answer=>results.some(result=>result.accepted&&result.lane===answer.lane&&result.key===answer.key)).map(answer=>askInstance(answer.lane,answer.key,answer.asked));
 

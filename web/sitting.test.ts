@@ -1,14 +1,18 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,acceptedKeys,answerFor,answeredLanes,batchReady,buildSitting,laneBatch,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
 const ask=(key:string,effort='quick',form='choice',asked='2026-01-01T00:00:00Z'):Lane['asks'][number]=>({key,form,question:`Question ${key}?`,topic:`Topic ${key}`,reason:'Reason',choices:[{label:'Yes',effect:'Do it'},{label:'No',effect:'Stop'}],pick:0,pick_reason:'Crew reason',no_pick_reason:'Dashboard reason',effort,asked,answerable:true});
 const fleet=(...stationLanes:Lane[]):Fleet=>({updatedAt:'2026-01-02T00:00:00Z',stationLanes,hiddenAsks:0,hiddenDecisions:0,autonomyShare:0,changedLanes:[]});
 
-test('only accepted delivery results count as sent, so a refused answer stays pending for correction and resend',()=>{
- expect([...acceptedKeys([{lane:'a',key:'A',accepted:true,reason:'applied'},{lane:'a',key:'B',accepted:false,reason:'stale'}])]).toEqual(['A']);
- expect(acceptedKeys(null).size).toBe(0);
+
+test('a read-only ask gives its reason: a drop-in lane names its missing home, a lane with a second mate or an answerable ask gives none',()=>{
+ const drop={...lane('local/x','',[]),home:'local'};
+ expect(readOnlyReason(drop,{...ask('x'),answerable:false})).toBe('Local drop-in lanes have no owning home, so this ask cannot be answered here.');
+ expect(readOnlyReason({...lane('local/build','build',[]),home:'local'},{...ask('x'),answerable:false})).toBe('This ask has no verifiable task ID, so it cannot be answered here.');
+ expect(readOnlyReason(lane('a','Mate',[]),{...ask('x'),answerable:false})).toBe('This ask has no verifiable task ID, so it cannot be answered here.');
+ expect(readOnlyReason(lane('a','Mate',[]),ask('x'))).toBe('');
 });
 
 test('an accepted ask stays out of the next sitting only as that same ask: a re-asked key with a new asked time comes back',()=>{
@@ -47,14 +51,9 @@ test('within quick and within the rest, asks group by second mate (none last) an
  expect(buildSitting(data,undefined,new Set([`a2\0a2`,`a1\0a1q`,`b1\0b1`])).map(item=>item.ask.key)).toEqual(['n1','a1','a2r']);
 });
 
-test('read-only asks never take sitting slots and drop-in lanes get their own reason',()=>{
+test('read-only asks never take sitting slots',()=>{
  const data=fleet(lane('a','Mate',[{...ask('a1'),answerable:false},ask('a2')]));
  expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['a2']);
- const local={...lane('local/x','',[]),home:'local'};
- expect(readOnlyReason(local,{...ask('x'),answerable:false})).toContain('drop-in');
- expect(readOnlyReason(lane('a','Mate',[]),{...ask('x'),answerable:false})).not.toContain('drop-in');
- expect(readOnlyReason(lane('a','Mate',[]),ask('x'))).toBe('');
- expect(readOnlyReason({...lane('local/build','build',[]),home:'local'},{...ask('x'),answerable:false})).not.toContain('drop-in');
 });
 
 test('answers support choice, own, skip, grill, undo, and defer into a later sitting',()=>{
@@ -91,14 +90,4 @@ test('a lane is hollow only when each of its asks has an answer',()=>{
  const [a1,b1,a2]=buildSitting(data);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[b1.ref]:answerFor(b1,'skip')})).toEqual(['b']);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[a2.ref]:answerFor(a2,'own',undefined,'Mine')})).toEqual(['a']);
-});
-
-test('a lane batch takes at most four asks and keeps them until none is pending',()=>{
- const five=['a','b','c','d','e'];
- expect(laneBatch(five,[])).toEqual(['a','b','c','d']);
- expect(laneBatch(['a','b'],[])).toEqual(['a','b']);
- expect(laneBatch(['b','c','d','e'],['a','b','c','d'])).toEqual(['a','b','c','d']);
- expect(laneBatch(['a','c','d','e'],['a','b','c','d'])).toEqual(['a','b','c','d']);
- expect(laneBatch(['e'],['a','b','c','d'])).toEqual(['e']);
- expect(laneBatch([],['a','b','c','d'])).toEqual([]);
 });
