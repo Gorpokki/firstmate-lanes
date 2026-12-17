@@ -445,7 +445,7 @@ func (m model) listView(w, h int) []string {
 			cursor = "›"
 			focusRow = len(rows)
 		}
-		rows = append(rows, text.Render(cursor+" "+check+" "+l.Name)+dim.Render(" · "+l.SecondMate), dim.Render("    "+oneLine(displayText(l.Now))))
+		rows = append(rows, text.Render(cursor+" "+check+" "+l.Name)+dim.Render(mateSuffix(l.SecondMate)), dim.Render("    "+oneLine(displayText(l.Now))))
 		for _, ask := range l.Asks {
 			rows = append(rows, "    "+pill(ask.Effort, cGold)+" "+oneLine(askQuestion(ask)))
 		}
@@ -627,4 +627,12 @@ func askCount(lanes []StationLane, effort string) int {
 		}
 	}
 	return n
+}
+
+// mateSuffix is the " · <second mate>" tail of a row; a lane with no second mate gets none.
+func mateSuffix(mate string) string {
+	if mate == "" {
+		return ""
+	}
+	return " · " + mate
 }

@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,acceptedKeys,answerFor,answeredLanes,batchReady,buildSitting,deferForLater,laneBatch,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,acceptedKeys,answerFor,answeredLanes,batchReady,buildSitting,laneBatch,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
@@ -26,6 +26,27 @@ test('sitting starts with each lane next ask, quick first, groups by mate, and r
  expect(buildSitting(data,['a']).map(item=>item.ask.key)).toEqual(['a2','a1']);
 });
 
+test('once every remaining ask is deferred, they come back in the same quick, mate and age order within the selection',()=>{
+ const day=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('p','A',[ask('pa1','quick','choice',day(3))]),lane('q','A',[ask('qa1','quick','choice',day(1))]),lane('r','B',[ask('rb1','quick','choice',day(2))]),lane('s','A',[ask('sa1','quick','choice',day(4))]));
+ const deferred=new Set([`p\0pa1`,`q\0qa1`,`r\0rb1`,`s\0sa1`]);
+ expect(upcomingSitting(data,undefined,deferred,new Set(),false).map(item=>item.ask.key)).toEqual(['qa1','pa1','sa1','rb1']);
+ expect(upcomingSitting(data,['p'],deferred,new Set(),false).map(item=>item.ask.key)).toEqual(['pa1']);
+});
+
+test('under one second mate, each lane next ask comes before any lane second ask',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('x','M',[ask('x1','read','choice',t(1)),ask('x2','read','choice',t(2)),ask('x3','read','choice',t(3)),ask('x4','read','choice',t(4))]),lane('y','M',[ask('y1','read','choice',t(5))]));
+ expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['x1','y1','x2','x3']);
+});
+
+test('within quick and within the rest, asks group by second mate (none last) and then run oldest first',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('a1','A',[ask('a1','read','choice',t(1)),ask('a1q','quick','choice',t(5))]),lane('b1','B',[ask('b1','quick','choice',t(2))]),lane('a2','A',[ask('a2','quick','choice',t(3)),ask('a2r','read','choice',t(2))]),lane('n1','',[ask('n1','quick','choice',t(1))]));
+ expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['a2','a1q','b1','n1']);
+ expect(buildSitting(data,undefined,new Set([`a2\0a2`,`a1\0a1q`,`b1\0b1`])).map(item=>item.ask.key)).toEqual(['n1','a1','a2r']);
+});
+
 test('read-only asks never take sitting slots and drop-in lanes get their own reason',()=>{
  const data=fleet(lane('a','Mate',[{...ask('a1'),answerable:false},ask('a2')]));
  expect(buildSitting(data).map(item=>item.ask.key)).toEqual(['a2']);
@@ -48,7 +69,6 @@ test('answers support choice, own, skip, grill, undo, and defer into a later sit
  expect(undoAnswer(initial,first.ref)).toEqual({});
  expect(reviewAnswers(data,answers)).toEqual([{lane:'Lane a',key:'a1',question:'Question a1?',answer:'Yes'}]);
  expect(reviewAnswers(data,[])).toEqual([]);
- expect(deferForLater(data,[first.ref]).map(item=>item.ask.key)).toEqual(['a1']);
  expect(buildSitting(data,undefined,new Set([first.ref])).map(item=>item.ask.key)).toEqual(['a2']);
  expect(second.ask.key).toBe('a2');
 });
