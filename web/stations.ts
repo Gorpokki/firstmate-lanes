@@ -1,7 +1,7 @@
 import {shownText} from './display-text';
 export type Link={id:string;title:string;url:string};
 export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;asked:string;answerable:boolean};
-export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;historyLines?:number;asks:Ask[]};
+export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};
 export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string};
 export function changedBoxLines(f:Fleet,fmt:(iso:string)=>string=iso=>new Date(iso).toLocaleString()):{look:string;none?:string}{
  if(!f.lastLookAt)return{look:'No last look saved yet'};
@@ -17,20 +17,28 @@ export const mateOf=(lane:Lane)=>lane.secondMate||NO_MATE;
 export type ListRow={lane:Lane;ask?:Ask;age:number};
 export const knownTime=(iso:string|undefined)=>{const t=Date.parse(iso||'');return t>0?t:NaN;}; // Go's zero time and a missing time are unknown
 const oldestFirst=(a:Ask,b:Ask)=>(knownTime(a.asked)||Infinity)-(knownTime(b.asked)||Infinity);
-const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
+const waitTimes=(lane:Lane):(string|undefined)[]=>lane.asks.length?lane.asks.map(a=>a.asked):[lane.returnedSince??lane.heldSince??(lane.state==='needs you'?lane.updatedAt:undefined)];
 const knownWait=(lane:Lane)=>Math.min(...waitTimes(lane).map(knownTime).filter(Number.isFinite));
 // Asks not in a fixed form (ADR 0003) are no cards: they go back to the crew and only their count shows.
-export const returnedWords=(n:number)=>`${plural(n,'open status-line decision')} went back to the crew.`;
-export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&lane.returnedSince!==undefined;
+// n open items, held of them backlog holds (shown as "hold", not as status-line decisions).
+export const openWords=(n:number,held=0)=>[n-held>0&&plural(n-held,'open status-line decision'),held>0&&plural(held,'open hold')].filter(Boolean).join(' and ');
+export const returnedWords=(n:number,held=0)=>{
+ const parts:string[]=[];
+ if(n-held>0)parts.push(`${plural(n-held,'open status-line decision')} went back to the crew`);
+ if(held>0)parts.push(`${plural(held,'open hold')} ${held===1?'waits':'wait'} on you`);
+ return `${parts.join(' and ')}.`;
+};
+const allHeld=(lane:Lane)=>!!lane.held&&lane.held===lane.invalidAsks;
+export const returnedOnly=(lane:Lane)=>lane.asks.length===0&&(lane.returnedSince!==undefined||lane.heldSince!==undefined);
 export function listTimeWords({lane,ask,age}:ListRow) {
- const subject=ask?'Ask':returnedOnly(lane)?'Decision':undefined;
+ const subject=ask?'Ask':returnedOnly(lane)?allHeld(lane)?'Hold':'Decision':undefined;
  if(!Number.isFinite(age))return `${subject??'Update'} time unknown`;
  const words=ageWords(age);
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
 export const listPreview=({lane,ask}:ListRow)=>{
  if(ask)return ask.question||ask.topic||ask.key;
- if(returnedOnly(lane))return plural(lane.invalidAsks??0,'open status-line decision');
+ if(returnedOnly(lane))return allHeld(lane)&&lane.holdNote?`Held: ${lane.holdNote}`:openWords(lane.invalidAsks??0,lane.held);
  const t=shownText(lane.now);
  return /^blocked\b/i.test(t)?t:`Blocked: ${t||'the crew cannot clear it'}`;
 };
