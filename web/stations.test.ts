@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import {ageDays,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
-import {CAP,blurbTarget,blurbWords,newest,oldestFirst} from './LaneOverview';
+import {CAP,RecentActivity,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
 import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
@@ -262,7 +262,7 @@ test('the blurb goes to the Ask station with only asks open, and to the open-iss
 });
 
 test('open decisions list oldest first, an undated one last',()=>{
- const list=[dec('c','2026-01-10T12:00:00Z'),dec('undated',''),dec('a','2026-01-10T10:00:00Z')];
+ const list=[dec('c','2026-01-10T12:00:00Z'),dec('undated','0001-01-01T00:00:00Z'),dec('a','2026-01-10T10:00:00Z')];
  expect(oldestFirst(list).map(d=>d.key)).toEqual(['a','c','undated']);
 });
 
@@ -271,4 +271,16 @@ test('recent activity shows the newest six lines, newest first',()=>{
  expect(CAP).toBe(6);
  expect(newest(lines).map(l=>l.text)).toEqual(['step 8','step 7','step 6','step 5','step 4','step 3']);
  expect(newest(lines.slice(0,2)).map(l=>l.text)).toEqual(['step 1','step 0']);
+});
+
+test('a decision verb names the line even when its text mentions an answer or a PR',()=>{
+ expect(kindOf({at:'',state:'needs-decision',text:'Need your answer on the cache size'})).toBe('Decision opened');
+ expect(kindOf({at:'',state:'blocked',text:'Should PR #40 be merged first?'})).toBe('Decision opened');
+ expect(kindOf({at:'',state:'resolved',text:'Answered the cache question'})).toBe('Decision closed');
+});
+
+test('recent activity counts the whole status log and reports a failed read',()=>{
+ const page=Array.from({length:100},(_,i)=>({at:'2026-01-10T11:00:00Z',state:'working',text:`step ${i}`}));
+ expect(renderToStaticMarkup(createElement(RecentActivity,{recent:{lines:page,total:250},failed:false,openLog:()=>{}}))).toContain('full status log, 250 lines');
+ expect(renderToStaticMarkup(createElement(RecentActivity,{recent:null,failed:true,openLog:()=>{}}))).toContain('could not be read');
 });

@@ -1,16 +1,16 @@
 // The Lane station's overview: recent activity, then one blurb for what is open.
 import React,{useEffect,useState} from 'react';
-import {ageWords,type Decision,type Lane} from './stations';
+import {ageWords,knownTime,type Decision,type Lane} from './stations';
 type Line={at:string;state:string;text:string};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const PR=/https?:\/\/\S+\/pull\/\d+/;
 // what a status-log line means to a reader; the board has only the verb and the text, so the text decides
 export function kindOf(l:Line):string{
  const t=l.text;
- if(PR.test(t)||/\bPR\b/.test(t))return /merged/i.test(t)?'PR merged':/opened|ready/i.test(t)?'PR opened':'PR update';
- if(/answer/i.test(t))return 'Ask answered';
  if(l.state==='needs-decision'||l.state==='blocked'||l.state==='needs you'||l.state==='captain-held')return 'Decision opened';
  if(l.state==='resolved')return 'Decision closed';
+ if(PR.test(t)||/\bPR\b/.test(t))return /merged/i.test(t)?'PR merged':/opened|ready/i.test(t)?'PR opened':'PR update';
+ if(/answer/i.test(t))return 'Ask answered';
  if(l.state==='working')return /start|resum/i.test(t)?'Worker started':'Progress';
  if(l.state==='done'||l.state==='published')return 'Worker finished';
  return 'Update';
@@ -18,31 +18,37 @@ export function kindOf(l:Line):string{
 const firstSentence=(t:string)=>{const s=t.replace(/https?:\/\/\S+\/pull\/(\d+)/g,'PR #$1').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim();const m=s.match(/^.{12,140}?[.!?](\s|$)/);return m?m[0].trim():s.length>140?s.slice(0,137)+'…':s;};
 const mins=(at:string)=>{const t=Date.parse(at);return t>0?(Date.now()-t)/60000:NaN;};
 const age=(at:string)=>{const m=mins(at);return Number.isFinite(m)?`${ageWords(Math.max(0,m))} ago`:'time unknown';};
+type Recent={lines:Line[];total:number};
 export function useRecent(lane:Lane){
- const [lines,setLines]=useState<Line[]|null>(null);
+ const [recent,setRecent]=useState<Recent|null>(null),[failed,setFailed]=useState(false);
  useEffect(()=>{
-  if(!lane.historyLines){setLines([]);return;}
+  if(!lane.historyLines){setRecent({lines:[],total:0});return;}
   const c=new AbortController();
-  fetch(`/lane-history.json?lane=${encodeURIComponent(lane.id)}&before=0`,{cache:'no-store',signal:c.signal}).then(r=>r.json()).then(d=>setLines(d.lines)).catch(()=>{});
+  setFailed(false);
+  fetch(`/lane-history.json?lane=${encodeURIComponent(lane.id)}&before=0`,{cache:'no-store',signal:c.signal})
+   .then(r=>r.ok?r.json():Promise.reject(Error(r.statusText)))
+   .then((d:{lines:Line[];total:number})=>setRecent({lines:d.lines,total:d.total}))
+   .catch(()=>{if(!c.signal.aborted)setFailed(true);});
   return()=>c.abort();
  },[lane.id,lane.historyLines,lane.updatedAt]);
- return lines;
+ return {recent,failed};
 }
 export const CAP=6;
 /** The newest CAP status-log lines, newest first; the page gives them oldest first. */
 export const newest=(lines:Line[])=>lines.toReversed().slice(0,CAP);
-export function Recent({lines,openLog}:{lines:Line[]|null;openLog:()=>void}){
- if(!lines)return <p className="now">Reading recent activity…</p>;
- if(!lines.length)return <p className="now">No activity yet.</p>;
- const items=newest(lines);
+export function RecentActivity({recent,failed,openLog}:{recent:Recent|null;failed:boolean;openLog:()=>void}){
+ if(failed)return <p className="now">Recent activity could not be read.</p>;
+ if(!recent)return <p className="now">Reading recent activity…</p>;
+ if(!recent.lines.length)return <p className="now">No activity yet.</p>;
+ const items=newest(recent.lines);
  return <section className="recent" aria-label="Recent activity">
   <span className="lab">Recent activity</span>
   <ol>{items.map((l,i)=><li key={i}><span className="rk">{kindOf(l)}</span><span className="rt">{firstSentence(l.text)||l.state}</span><span className="ra">{age(l.at)}</span></li>)}</ol>
-  <button type="button" className="link" onClick={openLog}>full status log, {plural(lines.length,'line')} ▸</button>
+  <button type="button" className="link" onClick={openLog}>full status log, {plural(recent.total,'line')} ▸</button>
  </section>;
 }
 /** Decisions oldest first; one with no known time follows the dated ones. */
-export const oldestFirst=(ds:Decision[])=>ds.toSorted((x,y)=>(Date.parse(x.at)||Infinity)-(Date.parse(y.at)||Infinity));
+export const oldestFirst=(ds:Decision[])=>ds.toSorted((x,y)=>(knownTime(x.at)||Infinity)-(knownTime(y.at)||Infinity));
 export const openDecisions=(lane:Lane)=>Math.max(lane.invalidAsks??0,lane.decisions?.length??0);
 /** The blurb's words, or undefined when nothing is open. */
 export function blurbWords(lane:Lane):string|undefined{

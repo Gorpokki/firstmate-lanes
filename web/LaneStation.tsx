@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {LastWord} from './display-text';
 import {laneWords,stateColors,type Lane} from './stations';
 import {Holo} from './Holo';
-import {Attention,Blurb,Recent,blurbTarget,useRecent} from './LaneOverview';
+import {Attention,Blurb,RecentActivity,blurbTarget,useRecent} from './LaneOverview';
 import type {TriangleMesh} from './holo-renderer';
 
 type LaneProps={lane:Lane;mesh?:TriangleMesh;shipName?:string;onBack?:()=>void;onAskLane?:(id:string)=>void};
@@ -51,7 +51,7 @@ function LaneLog({lane}:{lane:Lane}){
 }
 /** One lane: its ship, large and alone on the left; beside it the lane's recent activity and one blurb for what is open, then its last word and status log, folded. Asks are answered on the Ask station only. */
 export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
- const [issues,setIssues]=useState(false),[logOpen,setLogOpen]=useState(false),recent=useRecent(lane);
+ const [issues,setIssues]=useState(false),[logOpen,setLogOpen]=useState(false),{recent,failed}=useRecent(lane);
  // esc goes back only when no box of the board is open (the board closes its own); from the open-issues view it first goes back to the lane
  useEffect(()=>{
   const key=(event:KeyboardEvent)=>{
@@ -71,11 +71,11 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
    {lane.title&&<p className="now">{lane.title}</p>}
    <div className="state"><i style={{background:stateColors[lane.state]}}/><b>{lane.state}</b><span>{laneWords(lane)}</span></div>
    {issues?<Attention lane={lane} back={()=>setIssues(false)} askHere={()=>onAskLane?.(lane.id)}/>:<React.Fragment>
-    <Recent lines={recent} openLog={()=>{setLogOpen(true);setTimeout(()=>document.querySelector('.lane details.log')?.scrollIntoView({block:'center'}),0);}}/>
+    <RecentActivity recent={recent} failed={failed} openLog={()=>{setLogOpen(true);setTimeout(()=>document.querySelector('.lane details.statuslog')?.scrollIntoView({block:'center'}),0);}}/>
     <Blurb lane={lane} onOpen={open}/>
    </React.Fragment>}
    {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
-   <details className="fold log" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane}/></details>
+   <details className="fold statuslog" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane}/></details>
   </div>
  </div>;
 }
