@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
 import {ageDays,askScopeIds,changedBoxLines,boardSummary,hiddenWords,findFoot,findLanes,fleetOrder,freshness,hiddenTicked,isOld,keepNeedingTicks,keepsKey,laneWords,listPreview,listRows,listTimeWords,overdue,returnedOnly,returnedWords,stateChanges,type Lane} from './stations';
-import {Attention,Blurb,CAP,RecentActivity,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
+import {Attention,Blurb,CAP,RecentActivity,blurbLabel,blurbTarget,blurbWords,kindOf,newest,oldestFirst} from './LaneOverview';
 import {laneLabel,laneLabels} from './lane-labels';
 import {buildSitting} from './sitting';
 import {shippingLanes} from './fleet-model';
@@ -324,4 +324,26 @@ test('recent activity counts the whole status log and reports a failed read',()=
  const page=Array.from({length:100},(_,i)=>({at:'2026-01-10T11:00:00Z',state:'working',text:`step ${i}`}));
  expect(renderToStaticMarkup(createElement(RecentActivity,{recent:{lines:page,total:250,from:0},failed:false,openLog:()=>{}}))).toContain('full status log, 250 lines');
  expect(renderToStaticMarkup(createElement(RecentActivity,{recent:null,failed:true,openLog:()=>{}}))).toContain('could not be read');
+});
+
+test('the blurb link label names what the click opens, for every mix of open items',()=>{
+ const ro=(n:number)=>Array.from({length:n},(_,i)=>({key:`r${i}`,question:'Q',answerable:false}));
+ const an=(n:number)=>Array.from({length:n},(_,i)=>({key:`a${i}`,question:'Q',answerable:true}));
+ const D=dec('d','2026-01-10T11:00:00Z'),H=dec('h','2026-01-10T11:00:00Z',true);
+ const mk=(asks:object[],decisions:ReturnType<typeof dec>[],unread=0)=>({...openLane(0,decisions,decisions.length+unread),asks}) as unknown as Lane;
+ const cases:[string,Lane,string][]=[
+  ['answerable asks only',mk(an(2),[]),'answer them ▸'],
+  ['read-only asks only',mk(ro(1),[]),'see why ▸'],
+  ['answerable and read-only asks',mk([...an(1),...ro(1)],[]),'open the list ▸'],
+  ['decisions only',mk([],[D]),'see what the crew holds ▸'],
+  ['holds only',mk([],[H]),'see what waits on you ▸'],
+  ['unreadable asks only',mk([],[],2),'see what the record needs ▸'],
+  ['asks and holds',mk(an(1),[H]),'open the list ▸'],
+  ['read-only asks and holds',mk(ro(1),[H]),'open the list ▸'],
+  ['decisions and holds',mk([],[D,H]),'open the list ▸'],
+  ['holds and unreadable asks',mk([],[H],1),'open the list ▸'],
+  ['decisions and unreadable asks',mk([],[D],1),'open the list ▸'],
+  ['asks and decisions',mk(an(1),[D]),'open the list ▸'],
+ ];
+ for(const [name,lane,label] of cases){expect([name,blurbLabel(lane)]).toEqual([name,label]);expect(renderToStaticMarkup(createElement(Blurb,{lane,onOpen:()=>{}}))).toContain(label);}
 });

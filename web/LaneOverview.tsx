@@ -1,6 +1,6 @@
 // The Lane station's overview: recent activity, then one blurb for what is open.
 import React,{useEffect,useState} from 'react';
-import {ageWords,allHeld,knownTime,type Decision,type Lane} from './stations';
+import {ageWords,knownTime,type Decision,type Lane} from './stations';
 import {readOnlyReason} from './sitting';
 type Line={at:string;state:string;text:string};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
@@ -61,10 +61,19 @@ export function blurbWords(lane:Lane):string|undefined{
 }
 /** Only answerable asks open: the Ask station on this lane. Any decision, or any read-only ask, opens the in-lane open-issues view. */
 export const blurbTarget=(lane:Lane):'ask'|'issues'=>(openDecisions(lane)||lane.asks.some(ask=>!ask.answerable))?'issues':'ask';
+/** Where the click goes, named after what `Attention` then lists: one kind of item gets its own words, several kinds get "open the list". */
+export function blurbLabel(lane:Lane):string{
+ if(blurbTarget(lane)==='ask')return 'answer them ▸';
+ const rows=lane.decisions??[],h=holdsOf(lane).length;
+ const kinds={asks:lane.asks.length>0,decisions:rows.length>h,holds:h>0,unread:unreadAsks(lane)>0};
+ const open=Object.entries(kinds).filter(([,on])=>on).map(([k])=>k);
+ if(open.length!==1||(kinds.asks&&lane.asks.some(k=>k.answerable)))return 'open the list ▸';
+ return {asks:'see why',decisions:'see what the crew holds',holds:'see what waits on you',unread:'see what the record needs'}[open[0]]+' ▸';
+}
 export function Blurb({lane,onOpen}:{lane:Lane;onOpen:()=>void}){
- const a=lane.asks.length,d=openDecisions(lane),words=blurbWords(lane),h=holdsOf(lane).length,rows=(lane.decisions??[]).length;
+ const words=blurbWords(lane);
  if(!words)return null;
- return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbTarget(lane)==='ask'?'answer them ▸':(a&&d||h&&rows>h)?'open the list ▸':!d?'see why ▸':allHeld(lane)?'see what waits on you ▸':unreadAsks(lane)===d?'see what the record needs ▸':'see what the crew holds ▸'}</span></button>;
+ return <button type="button" className="blurb" onClick={onOpen}><b>{words}</b><span>{blurbLabel(lane)}</span></button>;
 }
 // The click-through: asks go to the Ask station; status-line decisions are listed, read-only, because the crew holds them.
 export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:()=>void}){
