@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { laneLabel, laneLabels } from "./lane-labels";
+import { AdmissionWarnings, SimulationWarnings, WarnDot } from "./admission";
 import { shownText } from "./display-text";
 import { createRoot } from "react-dom/client";
 import {
@@ -121,6 +122,7 @@ function TopBar(p: {
 	board: boolean;
 	flipBoard: () => void;
 	toggle: Toggle;
+	warnings: string[];
 }) {
 	const old = isOld(p.fleet.updatedAt);
 	return (
@@ -132,6 +134,7 @@ function TopBar(p: {
 						<button onClick={() => p.toggle("keys")}>
 							Keys
 							<Key k="?" />
+							<WarnDot warnings={p.warnings} />
 						</button>
 					</span>
 				) : (
@@ -185,6 +188,7 @@ function Rail(p: {
 	toggle: Toggle;
 	motion: boolean;
 	flipMotion: () => void;
+	warnings: string[];
 }) {
 	return (
 		<nav className="rail" aria-label="Stations">
@@ -219,6 +223,7 @@ function Rail(p: {
 					<button className="sm" onClick={() => p.toggle("keys")}>
 						Keys
 						<Key k="?" />
+						<WarnDot warnings={p.warnings} />
 					</button>
 				</>
 			)}
@@ -425,6 +430,7 @@ function KeysBox(p: {
 	flipBoard: () => void;
 	motion: boolean;
 	flipMotion: () => void;
+	warnings: string[];
 }) {
 	return (
 		<div className="pop" role="dialog" aria-label="Keys">
@@ -460,6 +466,7 @@ function KeysBox(p: {
 					</React.Fragment>
 				))}
 			</div>
+			<AdmissionWarnings warnings={p.warnings} />
 		</div>
 	);
 }
@@ -473,6 +480,7 @@ type FrameProps = {
 	openLane: (id: string) => void;
 	saveLook: () => void;
 	have?: string[];
+	warnings: string[];
 	children: React.ReactNode;
 };
 function Pops(
@@ -507,6 +515,7 @@ function Pops(
 				flipBoard={p.flipBoard}
 				motion={p.motion}
 				flipMotion={p.flipMotion}
+				warnings={p.warnings}
 			/>
 		);
 	if (p.pop === "save")
@@ -590,6 +599,7 @@ function Frame(p: FrameProps) {
 				board={board}
 				flipBoard={flipBoard}
 				toggle={toggle}
+				warnings={p.warnings}
 			/>
 			<Rail
 				station={p.station}
@@ -598,6 +608,7 @@ function Frame(p: FrameProps) {
 				toggle={toggle}
 				motion={p.motion}
 				flipMotion={p.flipMotion}
+				warnings={p.warnings}
 			/>
 			<main className="main">
 				{/* the Ask and Lane stations show only their ask or lane, not the board's counts */}
@@ -634,6 +645,7 @@ function Frame(p: FrameProps) {
 					</button>
 					<button className="more" onClick={() => toggle("keys")}>
 						More
+						<WarnDot warnings={p.warnings} />
 					</button>
 				</div>
 			</nav>
@@ -648,6 +660,7 @@ function Frame(p: FrameProps) {
 				close={close}
 				board={board}
 				flipBoard={flipBoard}
+				warnings={p.warnings}
 			/>
 		</div>
 	);
@@ -779,11 +792,7 @@ function App() {
 		return (
 			<main className="sim-page">
 				<Simulation meshes={meshes} />
-				{modelWarnings.map((w) => (
-					<p role="status" key={w}>
-						{w}
-					</p>
-				))}
+				<SimulationWarnings warnings={modelWarnings} />
 			</main>
 		);
 	if (!fleet) return <main role="status">{error || "Reading fleet…"}</main>;
@@ -832,6 +841,7 @@ function App() {
 			openLane={openLane}
 			saveLook={saveLook}
 			have={have}
+			warnings={modelWarnings}
 		>
 			<style>{`.station button,.station select{background:#17131B;color:var(--text);border:1px solid #4A4252;border-radius:8px;padding:10px;cursor:pointer}.station header{border-bottom:1px solid var(--line);padding-bottom:16px}.station h1{font-size:26px}.station article{margin:20px 0;padding:18px;border:1px solid #4A4252;border-radius:12px}.station p{line-height:1.5}.station a{color:var(--peach)}`}</style>
 			{error && <p role="alert">{error}</p>}
@@ -890,14 +900,6 @@ function App() {
 					}
 					onConfirm={sendAnswers}
 				/>
-				{modelWarnings.length > 0 && (
-					<details>
-						<summary>Model admission warnings</summary>
-						{modelWarnings.map((w) => (
-							<p key={w}>{w}</p>
-						))}
-					</details>
-				)}
 			</div>
 		</Frame>
 	);
