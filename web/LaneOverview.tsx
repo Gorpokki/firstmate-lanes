@@ -77,7 +77,7 @@ export function Attention({lane,askHere,back}:{lane:Lane;askHere:()=>void;back:(
   <div><button type="button" className="link" onClick={back}>‹ back to the lane</button></div>
   {a>0&&<div className="ablock"><span className="lab">{plural(a,'open ask')} · {answerable?'yours to answer':'none can be answered here'}</span>
    <ul>{lane.asks.map(k=><li key={k.key}>{k.question||k.topic||k.key}{!k.answerable&&<span className="ra"> · {readOnlyReason(lane,k)}</span>}</li>)}</ul>
-   {answerable&&<button type="button" className="link act" onClick={askHere}>answer in the Ask station, this lane only ▸</button>}</div>}
+   {answerable&&<button type="button" className="link act" onClick={askHere}>answer in the Ask station ▸</button>}</div>}
   {decs.length>0&&<div className="ablock"><span className="lab">{plural(decs.length,'open decision')} · the crew holds these</span>
    <p className="now">These are free-text status-line decisions, held by the crew. The board cannot answer them.</p>
    {rows(decs)}

@@ -899,7 +899,7 @@ function App() {
 					fleet={fleet}
 					meshes={meshes}
 					selectedLaneIds={askIds.size ? [...askIds] : undefined}
-					hiddenSelected={hiddenTicked(fleet, askIds, hiddenMates)}
+					hiddenSelected={askLane ? 0 : hiddenTicked(fleet, checked, hiddenMates)}
 					onBack={() => setStation("list")}
 					onOpenLane={openLane}
 					onAnswered={(ids) =>
