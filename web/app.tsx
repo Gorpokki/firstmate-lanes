@@ -807,7 +807,7 @@ function App() {
 	};
 	const ship = lane ? assignedShip(lane.id, meshes) : undefined;
 	const askIds = askScopeIds(checked, askLane);
-	// One batch of answers, from the Ask station's sitting or from one lane, through the answer command.
+	// One batch of answers from the Ask station's sitting, through the answer command.
 	const sendAnswers = async (answers: SittingAnswer[]) => {
 		const response = await fetch("/answers", {
 			method: "POST",
