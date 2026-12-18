@@ -574,7 +574,7 @@ An ask file is one ask object, as in a [lane record](#structured-lane-records), 
 - `lane` is required, at most 80 characters. Asks with the same `lane` share one lane on the board, with the ID `external/<lane in lowercase, with dashes>`.
 - `key` must match the file name, without `.json`.
 - `pictures` is optional: up to 8 PNG, JPEG, GIF, WebP or SVG files, each a path relative to the directory, with an optional `caption`. A picture outside the directory is not served. The card shows each picture under the reason; a click opens it full size.
-- `detail` shows on the card under the reason. An ask in a lane record shows its `detail` the same way.
+- `detail` shows on the card under the reason. An ask in a lane record shows its `detail` the same way. The card keeps the line breaks of `reason` and `detail`, so a list stays a list; the text is never read as HTML. The terminal shows each on one line.
 - An external ask stays on the board until it is answered, whatever its age.
 - A file that is not a valid ask is left out. When its `lane` can be read, its lane counts it with the asks the crew must fix.
 

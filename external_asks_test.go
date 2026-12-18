@@ -124,6 +124,13 @@ func externalTestAnswer(t *testing.T, reader *Reader, home, feed string, answer 
 	}
 }
 
+func TestAskTextKeepsLineBreaks(t *testing.T) {
+	ask, ok := decodeLaneRecordAsk([]byte(`{"form":"discussion","key":"k","topic":"T","must_decide":["x"],"reason":"one\r\ntwo\u001b[2J","effort":"read","asked":"2026-01-01T00:00:00Z","detail":"Intro:\n- first\n- <b>second</b>"}`))
+	if !ok || ask.Reason != "one\ntwo [2J" || ask.Detail != "Intro:\n- first\n- <b>second</b>" {
+		t.Fatalf("reason %q detail %q", ask.Reason, ask.Detail)
+	}
+}
+
 func TestLaneRecordPicturesAreDropped(t *testing.T) {
 	ask, ok := decodeLaneRecordAsk([]byte(`{"form":"discussion","key":"k","topic":"T","must_decide":["x"],"reason":"r","effort":"read","asked":"2026-01-01T00:00:00Z","pictures":[{"url":"https://example.test/p.png"}]}`))
 	if !ok || ask.Pictures != nil {

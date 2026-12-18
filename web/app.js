@@ -80,7 +80,7 @@ Error generating stack: `+U.message+`
 .ask .qa{display:flex;flex-direction:column;gap:14px}
 .frame.v-ask .ask .card:not(.calm) .qa{min-height:150px;justify-content:center}
 .ask .q{font:500 38px/1.16 var(--body);margin:0;max-width:23em;text-wrap:balance;color:#FFF4DC}
-.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em}
+.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em;white-space:pre-line}
 .ask .results{padding-left:1.2em;font-size:16.5px}
 .ask .must{margin:0;padding-left:1.2em;font-size:18px}
 .ask .raw{margin:0;padding:10px 14px;background:#141118;border-radius:8px;font-size:15.5px;color:var(--text);max-width:60em;white-space:pre-wrap;max-height:9em;overflow:auto}
@@ -238,7 +238,7 @@ Error generating stack: `+U.message+`
 .ac-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
 .ac-facts dt{font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .ac-facts dd{margin:3px 0 0;font-size:15.5px;overflow-wrap:anywhere}
-.ac-why{background:#1A1520;border-radius:8px;padding:10px 12px;font-size:16.5px;color:#D9CDBD}
+.ac-why{background:#1A1520;border-radius:8px;padding:10px 12px;font-size:16.5px;color:#D9CDBD;white-space:pre-line}
 .ac-why b{color:var(--peach);font-weight:600;margin-right:4px}
 .ac-opts,.ac-must{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .ac-opts li{display:flex;align-items:center;gap:12px;border:1.5px solid #5E5560;border-radius:999px;padding:0 18px 0 0;min-height:44px;overflow:hidden;font-size:18px}

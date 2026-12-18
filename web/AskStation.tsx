@@ -214,7 +214,7 @@ const CSS=`
 .ask .qa{display:flex;flex-direction:column;gap:14px}
 .frame.v-ask .ask .card:not(.calm) .qa{min-height:150px;justify-content:center}
 .ask .q{font:500 38px/1.16 var(--body);margin:0;max-width:23em;text-wrap:balance;color:#FFF4DC}
-.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em}
+.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em;white-space:pre-line}
 .ask .results{padding-left:1.2em;font-size:16.5px}
 .ask .must{margin:0;padding-left:1.2em;font-size:18px}
 .ask .raw{margin:0;padding:10px 14px;background:#141118;border-radius:8px;font-size:15.5px;color:var(--text);max-width:60em;white-space:pre-wrap;max-height:9em;overflow:auto}

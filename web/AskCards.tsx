@@ -79,7 +79,7 @@ const CSS=`
 .ac-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
 .ac-facts dt{font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .ac-facts dd{margin:3px 0 0;font-size:15.5px;overflow-wrap:anywhere}
-.ac-why{background:#1A1520;border-radius:8px;padding:10px 12px;font-size:16.5px;color:#D9CDBD}
+.ac-why{background:#1A1520;border-radius:8px;padding:10px 12px;font-size:16.5px;color:#D9CDBD;white-space:pre-line}
 .ac-why b{color:var(--peach);font-weight:600;margin-right:4px}
 .ac-opts,.ac-must{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .ac-opts li{display:flex;align-items:center;gap:12px;border:1.5px solid #5E5560;border-radius:999px;padding:0 18px 0 0;min-height:44px;overflow:hidden;font-size:18px}

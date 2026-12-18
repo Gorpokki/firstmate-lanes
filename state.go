@@ -112,6 +112,16 @@ func clean(s string) string {
 	}, s)
 }
 
+// cleanLines is clean for text a card shows on several lines: it keeps each line break.
+// The terminal folds these fields to one line before it draws them.
+func cleanLines(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i := range lines {
+		lines[i] = clean(lines[i])
+	}
+	return strings.Join(lines, "\n")
+}
+
 // ParseLog splits a status log into events.
 func ParseLog(text string) []Event {
 	var events []Event

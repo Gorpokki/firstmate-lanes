@@ -155,9 +155,10 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	if err := json.Unmarshal(raw, &supplied); err != nil || (len(supplied.Close) > 0 && ask.Close != "done" && ask.Close != "release") {
 		return ask, false
 	}
-	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.Reason, &ask.PickReason, &ask.NoPickReason, &ask.Detail, &ask.WaitsOnThis} {
+	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.PickReason, &ask.NoPickReason, &ask.WaitsOnThis} {
 		*value = clean(*value)
 	}
+	ask.Reason, ask.Detail = cleanLines(ask.Reason), cleanLines(ask.Detail) // a card keeps their lines and lists
 	for i := range ask.MustDecide {
 		ask.MustDecide[i] = clean(ask.MustDecide[i])
 	}
