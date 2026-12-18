@@ -91,6 +91,7 @@ async function measure(page,cdp,requests,ms,act,during){
  const after={frames:await page.evaluate(()=>window.__frames),yardFrames:await page.evaluate(()=>window.__yardFrames),requests:requests.length,label:await label(),metrics:await metric()};
  return {
   ms,frames:after.frames-before.frames,yardFrames:after.yardFrames-before.yardFrames,
+  layouts:after.metrics.LayoutCount-before.metrics.LayoutCount,
   requests:requests.slice(before.requests,after.requests),
   labelBefore:before.label,labelAfter:after.label,
   scriptMs:Math.round((after.metrics.ScriptDuration-before.metrics.ScriptDuration)*1000),
@@ -331,6 +332,15 @@ try{
  check('hidden shipyard draws no frames',yardHidden.yardFrames<=limits.hiddenFrames,{frames:yardHidden.yardFrames});
  check('hidden board makes no requests',yardHidden.requests.length<=limits.hiddenRequests,{requests:yardHidden.requests});
  check('hidden shipyard stays within the script budget',yardHidden.scriptMs<=limits.hiddenScriptMs,{scriptMs:yardHidden.scriptMs,max:limits.hiddenScriptMs});
+ // The heat grid with Motion on: a working tile's drone flies by transform, so it lays out nothing.
+ const grid=await measure(page,cdp,requests,windowMs,async()=>{
+  await page.evaluate(()=>window.__setHidden(false));
+  await page.getByRole('group',{name:'Fleet display'}).getByRole('button',{name:'Heat grid',exact:true}).click();
+  await page.locator('.fleet-station .tile.work:not(.stop)').first().waitFor();
+  await sleep(500);
+ });
+ report.measurements.heatGrid=grid;
+ check('heat grid drones fly without layout',grid.layouts<=limits.gridLayouts,{layouts:grid.layouts,max:limits.gridLayouts});
  const askCards=await phoneAskCards(browser,server.base,writePhoneAsks(server.home));
  report.measurements.phoneAsk=askCards;
  for(const card of askCards)check(`phone Ask ship covers no text or control and is on the first screen (${card.questionLines}-line question)`,!card.covered.length&&card.shipOnFirstScreen,card);
