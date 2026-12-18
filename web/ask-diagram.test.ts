@@ -316,7 +316,7 @@ test('a timeline runs its events on a clock, in time order, with a band per grou
  // the gap between events follows the clock: four days from the fix to shipping is wider than one day before it
  expect(at(wide,'ship').x-at(wide,'fix').x).toBeGreaterThan(at(wide,'fix').x-at(wide,'bug').x);
  expect(wide.axis!.ticks.length).toBeGreaterThan(1);
- expect(wide.axis!.ticks.every(t=>/^[A-Z][a-z]{2} \d+$/.test(t.label))).toBe(true);
+ expect(wide.axis!.ticks.every(t=>new Date(t.label).toISOString().slice(0,10)===t.label)).toBe(true);
  const phone=layoutDiagram(events,true);
  expect(phone.frames).toEqual([]);
  expect(at(phone,'bug').note).toBe('2026-03-04 09:00 · support');
@@ -324,7 +324,7 @@ test('a timeline runs its events on a clock, in time order, with a band per grou
  // a timeline needs no links
  expect(layoutDiagram({...events,links:[]},false).nodes.length).toBe(5);
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:events}));
- for(const text of ['dg-axis','Mar 4','Bug found'])expect(html).toContain(text);
+ for(const text of ['dg-axis','2026-03-04','Bug found'])expect(html).toContain(text);
 });
 
 test('a waterfall nests each span under its parent and draws its bar on a shared scale',()=>{
@@ -397,4 +397,13 @@ test('a sub-hour timeline with even gaps keeps every box under its own tick, not
   const tick=l.axis!.ticks.find(t=>t.label===label)!;
   expect(Math.abs(centre(id)-tick.x)).toBeLessThan(1);
  }
+});
+
+test('a timeline spanning three years names the year on every tick, on an even step',()=>{
+ // 2026-01-01 to 2028-12-01 is 1065 days: a 91-day step gives 12 ticks (too many), a 182-day step gives 6
+ const span:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-01-01'},{id:'b',label:'End',at:'2028-12-01'}],links:[]};
+ const labels=layoutDiagram(span,false).axis!.ticks.map(t=>t.label);
+ expect(labels.length).toBeGreaterThan(1);
+ expect(labels.every(l=>new Date(l).toISOString().slice(0,10)===l)).toBe(true);
+ for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(182*24*60*60*1000);
 });

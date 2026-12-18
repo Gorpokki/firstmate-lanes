@@ -291,9 +291,8 @@ const DURATION_STEPS=[0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
 // times are shown in UTC, so a drawing reads the same everywhere
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function clockLabel(t:number,step:number):string{
- const d=new Date(t),day=`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
- if(step<DAY)return `${day} ${d.toISOString().slice(11,16)}`;
- return step<365*DAY?day:d.toISOString().slice(0,10);
+ const d=new Date(t),iso=d.toISOString();
+ return step<DAY?`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${iso.slice(11,16)}`:iso.slice(0,10);
 }
 export const eventTime=(t:number)=>{const iso=new Date(t).toISOString();return t%DAY?`${iso.slice(0,10)} ${iso.slice(11,16)}`:iso.slice(0,10);};
 export const duration=(ms:number)=>ms>=1000?`${+(ms/1000).toFixed(2)} s`:`${+ms.toFixed(1)} ms`;
