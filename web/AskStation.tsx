@@ -180,7 +180,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {/* the sitting's own row, at the same place for every ask: its progress, the answers kept, the ways out */}
    <div className="sitrow"><div className="sit">
     <span className="lab">This sitting</span>{pips}
-    <span className="of pager"><button className="link pg" disabled={at<=0} onClick={back} aria-label="Previous card" title="Previous card (←)">‹</button>{at+1} / {sit.length}<button className="link pg" disabled={!view&&at>=sit.length-1} onClick={forward} aria-label="Next card" title="Next card (→)">›</button></span>
+    <span className="of pager"><button className="link pg" disabled={at<=0} onClick={back} aria-label="Previous card" title="Previous card (←)">‹</button>{at+1} of {sit.length}<button className="link pg" disabled={!view&&at>=sit.length-1} onClick={forward} aria-label="Next card" title="Next card (→)">›</button></span>
     <button className="link act" aria-pressed={list} onClick={()=>setList(true)}>list<K k="i"/></button><span className="words">{[items.filter(item=>item.ask.effort!=='quick').length,items.filter(item=>item.ask.effort==='quick').length].map((count,i)=>count?`${count} ${i?'quick':'to read'}`:'').filter(Boolean).join(', ')}</span>
     <span className="clip">{n>0&&<button className="link have" aria-expanded={paste} onClick={()=>setPaste(value=>!value)}><i className="ck">✓</i> {plural(n,'answer')} kept {paste?'▾':'▸'}<K k="p"/></button>}
      {trail.length>0&&<button className="link act" onClick={undo}>undo<K k="u"/></button>}</span>
