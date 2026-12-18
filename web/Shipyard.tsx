@@ -49,12 +49,13 @@ function aim(c:Cam,berths:Berth[],p:Props,W:number,H:number){
 // spin-frame budget. It returns whether the loop goes on: only while drones fly (Motion on, a ship in work in sight) or a change settles.
 function drawYard(L:Loop,c:Cam,p:Props,now:number):boolean{
  const ctx=L.ctx!,f=L.f!,W=L.w*L.cw,H=L.h*L.ch;
- const layout=(level:0|1)=>yardLayout(p.lanes.map(yardLane),l=>{const ship=assignedShip(l.id,p.meshes);return ship?shipMesh(ship.mesh,level):null;},yardCols(p.lanes.length),GX,GZ).berths;
- let berths=layout(0);
+ const layout=(high:(id:string)=>boolean)=>yardLayout(p.lanes.map(yardLane),l=>{const ship=assignedShip(l.id,p.meshes);return ship?shipMesh(ship.mesh,high(l.id)?1:0):null;},yardCols(p.lanes.length),GX,GZ).berths;
+ let berths=layout(()=>false);
  if(!berths.length){ctx.clearRect(0,0,W,H);c.keep=null;return false;}
  const {V,me,ppu,size}=aim(c,berths,p,W,H);
- if(detailFor(S*ppu,L.cw))berths=layout(1); // zoomed in, the ships are drawn large: the high level of detail
- const seen=berths.filter(b=>{const q=V(b),x=W/2+c.px+q[0]*ppu,y=H/2+c.py-q[1]*ppu,m=16*ppu;return x>-m&&x<W+m&&y>-m&&y<H+m;}); // only the berths in sight are drawn
+ const inSight=(bs:Berth[])=>bs.filter(b=>{const q=V(b),x=W/2+c.px+q[0]*ppu,y=H/2+c.py-q[1]*ppu,m=16*ppu;return x>-m&&x<W+m&&y>-m&&y<H+m;});
+ if(detailFor(S*ppu,L.cw)){const sight=new Set(inSight(berths).map(b=>b.lane.id));berths=layout(id=>sight.has(id));} // zoomed in, the ships in sight are drawn large: the high level of detail
+ const seen=inSight(berths); // only the berths in sight are drawn
  if(!seen.length){ctx.clearRect(0,0,W,H);c.keep=null;return false;}
  const live=p.motion&&seen.some(b=>b.lane.yard==='hull'&&b.mesh);
  const key=`${c.yaw}|${c.pitch}|${ppu}|${c.px}|${c.py}|${p.selected}|${p.mode}|${size}|${seen.length}|${seen.filter(b=>b.mesh).length}|${p.lanes.map(l=>[l.id,l.name,yardOf(l),l.state,l.sourceState,assignedShip(l.id,p.meshes)?.id].join('|')).join(';')}`;
