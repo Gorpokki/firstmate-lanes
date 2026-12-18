@@ -70,7 +70,9 @@ test('a choice marks only the arrows between neighbouring steps of its ordered p
  expect([...choiceMarks(shortcut,1)!.links]).toEqual([2]);
  const looped:Diagram={...shortcut,links:[...links,{from:'done',to:'start',label:'retry',role:'back'}]};
  expect([...choiceMarks(looped,0)!.links]).toEqual([0,1]);
- expect([...choiceMarks(looped,1)!.links]).toEqual([2,3]);
+ expect([...choiceMarks(looped,1)!.links]).toEqual([2]);
+ const reply:Diagram={kind:'sequence',nodes:[{id:'start',label:'Start'},{id:'done',label:'Done'}],links:[{from:'done',to:'start',label:'reply'}],choice_paths:[['start','done']]};
+ expect([...choiceMarks(reply,0)!.links]).toEqual([0]);
 });
 
 test('the legend names only the roles used, and long labels wrap to two lines',()=>{

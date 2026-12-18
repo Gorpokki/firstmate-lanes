@@ -76,8 +76,9 @@ export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?lay
 export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<string>;links:Set<number>}|null{
  const path=choice==null?undefined:d.choice_paths?.[choice];
  if(!path?.length)return null;
+ const between=(a:string,b:string)=>d.links.flatMap((l,i)=>l.from===a&&l.to===b?[i]:[]);
  const steps=path.slice(1).map((to,k)=>[path[k],to]);
- return {nodes:new Set(path),links:new Set(d.links.flatMap((l,i)=>steps.some(([a,b])=>(l.from===a&&l.to===b)||(l.from===b&&l.to===a))?[i]:[]))};
+ return {nodes:new Set(path),links:new Set(steps.flatMap(([a,b])=>{const forward=between(a,b);return forward.length?forward:between(b,a);}))};
 }
 
 export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane'};
