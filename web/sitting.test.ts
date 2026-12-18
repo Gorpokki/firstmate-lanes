@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,onSittingSize,readOnlyReason,reviewAnswers,setSittingSize,sittingSize,sizeFor,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,onSittingSize,readOnlyReason,reviewAnswers,setSittingSize,sittingSize,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
@@ -108,10 +108,19 @@ test('a sitting shows four asks unless the reader picks another number, one for 
  expect(seen).toEqual([6,6,4]);
  expect(JSON.parse(saved['lanes.sitting-size'])).toEqual({lane:4,mixed:2});
  setSittingSize({lane:6});
- expect(sizeFor(sittingSize(),['x'])).toBe(6);
- expect(sizeFor(sittingSize(),['x','y'])).toBe(2);
- expect(sizeFor(sittingSize())).toBe(2);
- expect(upcomingSitting(data,['x'],new Set(),new Set(),false,sizeFor(sittingSize(),['x'])).map(item=>item.ask.key)).toEqual(['x1','x2','x3','x4','x5','x6']);
- expect(upcomingSitting(data,undefined,new Set(),new Set(),false,sizeFor(sittingSize())).map(item=>item.ask.key)).toEqual(['x1','y1']);
+ expect(upcomingSitting(data,['x'],new Set(),new Set(),false,sittingSize()).map(item=>item.ask.key)).toEqual(['x1','x2','x3','x4','x5','x6']);
+ expect(upcomingSitting(data,undefined,new Set(),new Set(),false,sittingSize()).map(item=>item.ask.key)).toEqual(['x1','y1']);
  setSittingSize({lane:4,mixed:4});
+});
+
+test('a sitting of one lane takes the one-lane number and a sitting across lanes the mixed number, whatever lanes are ticked',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const x=lane('x','M',[1,2,3,4,5,6].map(d=>ask(`x${d}`,'read','choice',t(d))));
+ const quiet=lane('y','M',[{...ask('y1'),answerable:false}]);
+ const busy=lane('y','M',[ask('y1','read','choice',t(7))]);
+ const sizes={lane:2,mixed:6};
+ expect(buildSitting(fleet(x,quiet),undefined,new Set(),sizes).map(item=>item.ask.key)).toEqual(['x1','x2']);
+ expect(buildSitting(fleet(x,busy),undefined,new Set(),sizes)).toHaveLength(6);
+ expect(buildSitting(fleet(x,busy),['x'],new Set(),sizes)).toHaveLength(2);
+ expect(buildSitting(fleet(x,busy),['x','y'],new Set(),sizes)).toHaveLength(6);
 });

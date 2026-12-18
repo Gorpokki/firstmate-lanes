@@ -25,11 +25,13 @@ export function setSittingSize(next:Partial<SittingSize>){
  try{localStorage.setItem(SIZE_KEY,JSON.stringify(size));}catch{/* a private window keeps the size for this page only */}
  sizeListeners.forEach(listener=>listener());
 }
-export const sizeFor=(sizes:SittingSize,selectedLaneIds?:string[])=>selectedLaneIds?.length===1?sizes.lane:sizes.mixed;
+const DEFAULT_SITTING_SIZE:SittingSize={lane:4,mixed:4};
 
-export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set(),limit=4):SittingItem[]{
+// The one-lane number applies when every candidate ask comes from one lane, the mixed number otherwise.
+export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set(),sizes:SittingSize=DEFAULT_SITTING_SIZE):SittingItem[]{
  const selected=selectedLaneIds?new Set(selectedLaneIds):undefined;
  const items:SittingItem[]=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b)).map((ask,round)=>({lane,ask,ref:refFor(lane.id,ask.key),round})));
+ const limit=new Set(items.map(item=>item.lane.id)).size===1?sizes.lane:sizes.mixed;
  return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,limit);
 }
 
@@ -38,11 +40,11 @@ export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:nu
 }
 
 // The next sitting leaves out deferred and sent asks, even while the fleet read still shows them; once nothing else waits, the deferred asks come back.
-export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,waiting:ReadonlySet<string>,sent:ReadonlySet<string>,quick:boolean,limit=4):SittingItem[]{
+export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,waiting:ReadonlySet<string>,sent:ReadonlySet<string>,quick:boolean,sizes:SittingSize=DEFAULT_SITTING_SIZE):SittingItem[]{
  const open:Fleet={...fleet,stationLanes:fleet.stationLanes.map(lane=>({...lane,asks:lane.asks.filter(ask=>!sent.has(askInstance(lane.id,ask.key,ask.asked)))}))};
- const next=buildSitting(open,selectedLaneIds,waiting,limit);
+ const next=buildSitting(open,selectedLaneIds,waiting,sizes);
  if(quick)return next.filter(item=>item.ask.effort==='quick');
- return next.length?next:buildSitting(open,selectedLaneIds,undefined,limit);
+ return next.length?next:buildSitting(open,selectedLaneIds,undefined,sizes);
 }
 
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.

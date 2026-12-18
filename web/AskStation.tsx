@@ -5,7 +5,7 @@ import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Holo} from './Holo';
 import {AskDiagram} from './AskDiagram';
-import {acceptedAsks,answerFor,onSittingSize,sittingSize,sizeFor,answeredLanes,batchReady,minutesSince,neighbour,reviewAnswers,shownItem,undoAnswer,upcomingSitting,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
+import {acceptedAsks,answerFor,onSittingSize,sittingSize,answeredLanes,batchReady,minutesSince,neighbour,reviewAnswers,shownItem,undoAnswer,upcomingSitting,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
 
 export type {DeliveryResult,SittingAnswer} from './sitting';
 type AskStationProps={fleet:Fleet;active:boolean;selectedLaneIds?:string[];hiddenSelected:number;meshes?:ShipMesh[];onBack:()=>void;onConfirm?:(answers:SittingAnswer[])=>Promise<DeliveryResult[]>;onOpenLane?:(id:string)=>void;onAnswered?:(laneIds:string[])=>void};
@@ -114,8 +114,8 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  const oldest=Math.min(...fleet.stationLanes.flatMap(lane=>lane.asks.filter(ask=>ask.answerable).map(ask=>Date.parse(ask.asked))).filter(time=>time>0));
  const canMoveOn=!cur&&(!!delivery||!n),waitLater=[...new Set([...later,...deferred])];
  const start=(next:SittingItem[])=>{setItems(next);setAnswers({});setDeferred([]);setTrail([]);setDelivery(null);setError('');setRaw(false);setPaste(false);setView(null);setList(false);};
- const limit=sizeFor(useSyncExternalStore(onSittingSize,sittingSize),selectedLaneIds);
- const upcoming=(quick:boolean)=>upcomingSitting(fleet,selectedLaneIds,new Set(waitLater),sent,quick,limit);
+ const sizes=useSyncExternalStore(onSittingSize,sittingSize);
+ const upcoming=(quick:boolean)=>upcomingSitting(fleet,selectedLaneIds,new Set(waitLater),sent,quick,sizes);
  const nextSitting=(quick=false)=>{const next=upcoming(quick);setLater(waitLater.filter(ref=>!next.some(item=>item.ref===ref)));start(next);};
  const nextCount=canMoveOn?upcoming(false).length:0,quickCount=canMoveOn?upcoming(true).length:0;
  useEffect(()=>{if(active&&!trail.length&&!delivery)nextSitting();},[active]);
