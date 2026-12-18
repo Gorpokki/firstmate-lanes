@@ -1,7 +1,8 @@
-import React from 'react';
+import React,{useState} from 'react';
 import {ageWords,freshness,returnedWords,type Fleet} from './stations';
 import {minutesSince} from './sitting';
 import {askContexts,type AskCard,type AskContext} from './ask-cards';
+import {AskDiagram} from './AskDiagram';
 
 // /ask-cards: the open asks as cards, grouped by context, for reading only. The page reads the fleet the board
 // already polls; it has no choice, note or send control, and makes no request of its own.
@@ -9,6 +10,7 @@ const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 
 function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
  const q=ask.question||ask.topic||ask.key,crew=ask.pick!==undefined&&!!ask.choices?.[ask.pick];
+ const [hover,setHover]=useState<number|null>(null);
  return <article className="ac-card" aria-label={q}>
   <div className="ac-top"><span className="ac-chip">{ask.form==='discussion'?'discussion':'choice'}</span><span className={`ac-chip ${ask.effort}`}>{ask.effort==='quick'?'quick':'to read'}</span></div>
   <h3 className="ac-q">{q}</h3>
@@ -19,9 +21,10 @@ function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
    <div><dt>context</dt><dd>{context}</dd></div>
   </dl>
   {ask.reason&&<aside className="ac-why"><b>Why it matters</b> {ask.reason}</aside>}
+  {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover}/>}
   {ask.form==='discussion'
    ?<ul className="ac-must" aria-label="Must decide">{ask.must_decide!.map((m,i)=><li key={i}>{m}</li>)}</ul>
-   :<ol className="ac-opts" aria-label="Choices">{ask.choices!.map((c,i)=><li key={i} className={crew&&ask.pick===i?'rec':''}>
+   :<ol className="ac-opts" aria-label="Choices">{ask.choices!.map((c,i)=><li key={i} className={crew&&ask.pick===i?'rec':''} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}>
      <span className="n">{i+1}</span><span>{c.label}{c.effect&&<small>{c.effect}</small>}</span>{crew&&ask.pick===i&&<em>crew pick</em>}
     </li>)}</ol>}
   {crew&&ask.pick_reason&&<p className="ac-dim">Crew pick because: {ask.pick_reason}</p>}

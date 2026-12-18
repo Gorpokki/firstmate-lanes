@@ -21,6 +21,13 @@ test('the page shows the current asks with their real choices and effects, and h
  expect(html).not.toMatch(/<(button|input|textarea|select|form)\b/);
 });
 
+test('a card draws the ask\'s diagram; its only buttons are the drawing\'s own view controls',()=>{
+ const drawn:Ask={...choice,diagram:{kind:'flow',title:'Where the notes go',nodes:[{id:'notes',label:'Example notes'},{id:'store',label:'Database'}],links:[{from:'notes',to:'store'}]}};
+ const html=renderToStaticMarkup(createElement(AskCards,{fleet:fleet([lane('a','build',[drawn])]),error:''}));
+ expect(html).toContain('Where the notes go');
+ expect(html.replace(/<figure[\s\S]*?<\/figure>/g,'')).not.toMatch(/<(button|input|textarea|select|form)\b/);
+});
+
 test('an empty fleet says nothing waits, and a failed first read says the fleet is unavailable',()=>{
  expect(renderToStaticMarkup(createElement(AskCards,{fleet:fleet([lane('c','build',[])]),error:''}))).toContain('No ask waits for your answer.');
  const down=renderToStaticMarkup(createElement(AskCards,{fleet:null,error:'Error: 503'}));

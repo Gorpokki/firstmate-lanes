@@ -67,6 +67,8 @@ const KEYS: [string, string][] = [
 	["m", "motion: the flashes and the drones on or off"],
 	["arrows", "lane: ← → turn the ship"],
 	["1-4", "ask station: choose that answer"],
+	["← →", "ask station: previous or next card"],
+	["i", "ask station: list the cards of this sitting, or back to the cards"],
 	[
 		"s",
 		"skip the ask: no answer from you, the crew goes on with its best judgment",

@@ -1,0 +1,197 @@
+import {expect,test} from 'bun:test';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
+import {AskDiagram} from './AskDiagram';
+import {neighbour,shownItem,type SittingItem} from './sitting';
+import type {Ask,Lane} from './stations';
+
+const flow:Diagram={kind:'flow',title:'Two routes',nodes:[{id:'start',label:'Request',role:'start'},{id:'fast',label:'Fast path',note:'no cache'},{id:'safe',label:'Safe path',role:'check'},{id:'done',label:'Reply',role:'end'}],links:[{from:'start',to:'fast',role:'main'},{from:'start',to:'safe',label:'on error',role:'branch'},{from:'fast',to:'done',role:'main'},{from:'safe',to:'done'},{from:'done',to:'start',label:'retry',role:'back'}],choice_paths:[['start','fast','done'],['start','safe','done']]};
+const sequence:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'home',label:'Home'}],links:[{from:'board',to:'home',label:'answers'},{from:'home',to:'home',label:'checks'},{from:'home',to:'board',label:'result'}]};
+const shortcut:Diagram={kind:'flow',nodes:[{id:'start',label:'Start'},{id:'cache',label:'Cache'},{id:'done',label:'Done'}],links:[{from:'start',to:'cache'},{from:'cache',to:'done'},{from:'start',to:'done'}],choice_paths:[['start','cache','done'],['start','done']]};
+const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Retry me'},{id:'c',label:'Done'}],links:[{from:'a',to:'a',label:'retry until it passes'},{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'a',label:'loops back on failure'}]};
+const wide:Diagram={kind:'flow',nodes:[{id:'a',label:'Request'},{id:'n',label:'North'},{id:'s',label:'South'},{id:'z',label:'Arrive'}],links:[{from:'a',to:'n'},{from:'a',to:'s'},{from:'n',to:'z'},{from:'s',to:'z'},{from:'z',to:'a',label:'loops back on failure',role:'back'}]};
+const fan:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'Plan'},{id:'c',label:'Check'},{id:'d',label:'Fix'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'b',to:'d'},{from:'c',to:'a',label:'retry later',role:'back'},{from:'d',to:'a',label:'give up and restart',role:'back'}]};
+const selfRow:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'South'},{id:'c',label:'North'}],links:[{from:'a',to:'b',label:'in bad weather'},{from:'a',to:'c'},{from:'c',to:'c',label:'retry until it passes'},{from:'c',to:'a',label:'loops back on failure',role:'back'}]};
+const branches:Diagram={kind:'flow',nodes:[{id:'a',label:'Review'},{id:'b',label:'Ship'},{id:'c',label:'Revise'}],links:[{from:'a',to:'b',label:'when it is approved'},{from:'a',to:'c',label:'when it is rejected'}]};
+const selfAfter:Diagram={kind:'flow',nodes:[{id:'build',label:'Build'},{id:'test',label:'Test'}],links:[{from:'build',to:'test',label:'when the build passes'},{from:'test',to:'test',label:'retry'}]};
+const retries:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Work'},{id:'c',label:'Check'},{id:'d',label:'Done'}],links:[{from:'a',to:'b'},{from:'a',to:'c',label:'to c fallback'},{from:'b',to:'d'},{from:'c',to:'d'},{from:'d',to:'a',label:'retry later',role:'back'},{from:'c',to:'a',label:'give up',role:'back'}]};
+const outerLane:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n0',to:'n1'},{from:'n0',to:'n2',label:'when approved'},{from:'n3',to:'n5'},{from:'n4',to:'n5',label:'hold'},{from:'n1',to:'n2',label:'fallback'},{from:'n1',to:'n3'}]};
+const skips:Diagram={kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'},{id:'d',label:'D'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'a',to:'d',label:'shortcut'},{from:'b',to:'d',label:'mid skip'}]};
+const twoBacks:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n2',to:'n2'},{from:'n1',to:'n1'},{from:'n1',to:'n3',label:'skip'},{from:'n4',to:'n2',label:'loops back on failure'},{from:'n2',to:'n4',label:'retry'},{from:'n2',to:'n0'},{from:'n3',to:'n5'},{from:'n5',to:'n1',label:'give up and restart'}]};
+
+test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(flow,vertical),at=(id:string)=>layout.nodes.find(n=>n.id===id)!;
+  expect(['start','fast','safe','done'].map(id=>at(id).step)).toEqual([0,1,1,2]);
+  expect(layout.steps).toBe(3);
+  const along=vertical?'y':'x';
+  expect(at('start')[along]).toBeLessThan(at('fast')[along]);
+  expect(at('fast')[along]).toBeLessThan(at('done')[along]);
+  for(const n of layout.nodes){expect(n.x).toBeGreaterThanOrEqual(0);expect(n.y).toBeGreaterThanOrEqual(0);expect(n.x+n.w).toBeLessThanOrEqual(layout.width);expect(n.y+n.h).toBeLessThanOrEqual(layout.height);}
+  expect(layout.links.every(l=>l.d.startsWith('M'))).toBe(true);
+ }
+ // an unmarked cycle is broken too, so layering ends
+ const cycle=layoutDiagram({kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'}],links:[{from:'a',to:'b'},{from:'b',to:'a'}]},false);
+ expect(cycle.nodes.map(n=>n.step)).toEqual([0,1]);
+});
+
+test('a self-loop and a back link are drawn inside the drawing, so no part is clipped',()=>{
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(looped,vertical);
+  for(const link of layout.links){
+   const numbers=link.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+   for(let i=0;i<numbers.length;i+=2){
+    expect(numbers[i]).toBeGreaterThanOrEqual(0);expect(numbers[i]).toBeLessThanOrEqual(layout.width);
+    expect(numbers[i+1]).toBeGreaterThanOrEqual(0);expect(numbers[i+1]).toBeLessThanOrEqual(layout.height);
+   }
+   if(link.label){const half=link.label.length*6.5/2;expect(link.lx-half).toBeGreaterThanOrEqual(0);expect(link.lx+half).toBeLessThanOrEqual(layout.width);expect(link.ly-10).toBeGreaterThanOrEqual(0);expect(link.ly).toBeLessThanOrEqual(layout.height);}
+  }
+ }
+});
+
+test('a back link in a vertical flow goes round every box, so its label is never drawn over a box',()=>{
+ // two boxes side by side in the middle layer: the return arrow from the last box to the first must clear both
+ const layout=layoutDiagram(wide,true),link=layout.links[4],half=link.label!.length*6.5/2;
+ // the label's box (about 12px high above its baseline) overlaps no node box
+ for(const n of layout.nodes){const overlaps=link.lx+half>n.x&&link.lx-half<n.x+n.w&&link.ly>n.y&&link.ly-12<n.y+n.h;expect(overlaps).toBe(false);}
+ expect(link.lx+half).toBeLessThanOrEqual(layout.width);
+});
+
+// the drawn curve, sampled: M and L points, and C curves at 40 steps each
+function sampled(path:string):[number,number][]{
+ const out:[number,number][]=[];let cur:[number,number]=[0,0];
+ for(const seg of path.match(/[MLC][^MLC]*/g)!){
+  const n=seg.slice(1).trim().split(/\s+/).map(Number),pts:[number,number][]=[];
+  for(let i=0;i<n.length;i+=2)pts.push([n[i],n[i+1]]);
+  if(seg[0]==='M'){cur=pts[0];out.push(cur);continue;}
+  const end=pts[pts.length-1],[c1,c2]=seg[0]==='C'?[pts[0],pts[1]]:[cur,cur];
+  for(let s=1;s<=40;s++){const t=s/40,m=1-t;out.push([0,1].map(k=>m*m*m*cur[k]+3*m*m*t*c1[k]+3*m*t*t*c2[k]+t*t*t*end[k]) as [number,number]);}
+  cur=end;
+ }
+ return out;
+}
+
+test('no arrow runs through a box it does not join, in either orientation',()=>{
+ for(const diagram of [flow,shortcut,looped,wide]){
+  for(const vertical of [false,true]){
+   const layout=layoutDiagram(diagram,vertical);
+   const crossings=layout.links.flatMap(link=>{const ends=new Set([link.from,link.to]);return sampled(link.d).flatMap(([x,y])=>layout.nodes.filter(n=>!ends.has(n.id)&&x>n.x+1&&x<n.x+n.w-1&&y>n.y+1&&y<n.y+n.h-1).map(n=>`${link.from}->${link.to} through ${n.id}`));});
+   expect(crossings).toEqual([]);
+  }
+ }
+});
+
+test('every link label sits inside the drawing, clear of every box and of every other label, in either orientation',()=>{
+ for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane]){
+  for(const vertical of [false,true]){
+   const layout=layoutDiagram(diagram,vertical),rect=(link:(typeof layout.links)[number])=>{const half=link.label!.length*6.5/2;return {left:link.lx-half,right:link.lx+half,top:link.ly-10,bottom:link.ly+3};};
+   const labelled=layout.links.filter(l=>l.label);
+   for(const link of labelled){
+    const {left,right,top,bottom}=rect(link);
+    expect(left>=0&&right<=layout.width&&top>=0&&bottom<=layout.height).toBe(true);
+    expect(layout.nodes.filter(n=>right>n.x&&left<n.x+n.w&&bottom>n.y&&top<n.y+n.h).map(n=>n.id)).toEqual([]);
+   }
+   labelled.forEach((p,i)=>labelled.slice(i+1).forEach(q=>{const a=rect(p),b=rect(q);expect(a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom).toBe(false);}));
+   labelled.forEach(p=>{const a=rect(p);layout.links.filter(q=>q!==p).forEach(q=>expect(sampled(q.d).filter(([x,y])=>x>a.left&&x<a.right&&y>a.top&&y<a.bottom)).toEqual([]));});
+  }
+ }
+});
+
+test('every label sits nearer its own arrow than any other arrow, in either orientation',()=>{
+ for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks]){
+  for(const vertical of [false,true]){
+   const layout=layoutDiagram(diagram,vertical),paths=layout.links.map(link=>sampled(link.d));
+   layout.links.forEach((link,i)=>{
+    if(!link.label)return;
+    const nearest=paths.flatMap((p,j)=>p.map(([x,y])=>({j,d:Math.hypot(x-link.lx,y-link.ly)}))).reduce((a,b)=>b.d<a.d?b:a).j;
+    expect(`${link.from}->${link.to} ${link.label} nearest ${nearest}`).toBe(`${link.from}->${link.to} ${link.label} nearest ${i}`);
+   });
+  }
+ }
+});
+
+test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
+ for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips]){
+  for(const vertical of [false,true]){
+   const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
+   const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
+   for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++)expect(Math.hypot(ends[i][0]-ends[j][0],ends[i][1]-ends[j][1])).toBeGreaterThan(1);
+   // a crossing touches one or two sample points; running along another arrow touches a stretch of them
+   paths.forEach((p,i)=>paths.slice(i+1).forEach(q=>expect(p.filter(([x,y])=>q.some(([s,t])=>Math.abs(x-s)<0.5&&Math.abs(y-t)<0.5)).length).toBeLessThanOrEqual(2)));
+  }
+ }
+});
+
+test('a sequence keeps its long message labels inside the drawing, a self-loop on the last participant included',()=>{
+ const messages:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'home',label:'Home'}],links:[{from:'board',to:'home',label:'loops back on failure'},{from:'home',to:'home',label:'retry until it passes'}]};
+ const layout=layoutDiagram(messages,true);
+ for(const link of layout.links){const half=link.label!.length*6.5/2;expect(link.lx-half).toBeGreaterThanOrEqual(0);expect(link.lx+half).toBeLessThanOrEqual(layout.width);}
+});
+
+test('a sequence has one column per participant and one step per message, in order',()=>{
+ const layout=layoutDiagram(sequence,true);
+ expect(layout.steps).toBe(4);
+ expect(layout.lifelines.length).toBe(2);
+ expect(layout.links.map(l=>l.step)).toEqual([1,2,3]);
+ expect(layout.nodes[0].x).toBeLessThan(layout.nodes[1].x);
+});
+
+test('a choice marks its path; a choice without one marks nothing',()=>{
+ const marks=choiceMarks(flow,1)!;
+ expect([...marks.nodes]).toEqual(['start','safe','done']);
+ expect([...marks.links]).toEqual([1,3]);
+ expect(choiceMarks(flow,null)).toBeNull();
+ expect(choiceMarks(flow,3)).toBeNull();
+ expect(choiceMarks(sequence,0)).toBeNull();
+});
+
+test('a choice marks only the arrows between neighbouring steps of its ordered path, never a shortcut',()=>{
+ expect([...choiceMarks(shortcut,0)!.links]).toEqual([0,1]);
+ expect([...choiceMarks(shortcut,1)!.links]).toEqual([2]);
+ const withBack:Diagram={...shortcut,links:[...shortcut.links,{from:'done',to:'start',label:'retry',role:'back'}]};
+ expect([...choiceMarks(withBack,0)!.links]).toEqual([0,1]);
+ expect([...choiceMarks(withBack,1)!.links]).toEqual([2]);
+ const reply:Diagram={kind:'sequence',nodes:[{id:'start',label:'Start'},{id:'done',label:'Done'}],links:[{from:'done',to:'start',label:'reply'}],choice_paths:[['start','done']]};
+ expect([...choiceMarks(reply,0)!.links]).toEqual([0]);
+});
+
+test('the legend names only the roles used, and long labels wrap to two lines',()=>{
+ expect(legendOf(flow).map(item=>item.words)).toEqual(['start','check','end','main path','branch','loops back']);
+ expect(legendOf(sequence)).toEqual([]);
+ expect(wrap('Keep the notes in one plain file')).toEqual(['Keep the notes in','one plain file']);
+ const long=wrap('one two three four five six seven eight nine ten');
+ expect(long.length).toBe(2);
+ expect(long[1].endsWith('…')).toBe(true);
+});
+
+test('the card drawing renders its boxes, arrows, legend and controls, and marks the hovered choice',()=>{
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow,choice:0}));
+ for(const text of ['Two routes','Request','Fast path','no cache','on error','main path','loops back','aria-pressed','step','save svg'])expect(html).toContain(text);
+ expect(html).toContain('marked');
+ expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(6); // the safe box, the three arrows and the two labels that are not on the path
+ expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
+ expect(html).not.toMatch(/<(script|foreignObject)\b/);
+});
+
+test('a note too long for its box shows its first line with an ellipsis, so a cut is visible',()=>{
+ const noted:Diagram={kind:'flow',nodes:[{id:'a',label:'Ship',note:'only after the security review passes and the captain signs off'}],links:[]};
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:noted}));
+ expect(html).toContain('>only after the security…</text>');
+ expect(html).not.toContain('>review passes');
+});
+
+test('back and next move between the cards of a sitting and change no answer',()=>{
+ const ask=(key:string):Ask=>({key,form:'choice',question:key,reason:'r',choices:[{label:'A',effect:'a'},{label:'B',effect:'b'}],effort:'quick',asked:'2026-01-01T00:00:00Z',answerable:true});
+ const lane={id:'l',name:'l',home:'main',secondMate:'',state:'needs you',now:'',asks:[]} as Lane;
+ const sit:SittingItem[]=['one','two','three'].map((key,round)=>({lane,ask:ask(key),ref:key,round}));
+ const answers={one:{lane:'l',key:'one',kind:'choice' as const,choice:0,asked:''}};
+ expect(shownItem(sit,answers,null)?.ref).toBe('two');
+ expect(shownItem(sit,answers,'one')?.ref).toBe('one');
+ expect(shownItem(sit,answers,'gone')?.ref).toBe('two');
+ expect(neighbour(sit,sit[1],-1)?.ref).toBe('one');
+ expect(neighbour(sit,sit[1],1)?.ref).toBe('three');
+ expect(neighbour(sit,sit[0],-1)).toBeUndefined();
+ expect(neighbour(sit,sit[2],1)).toBeUndefined();
+ expect(neighbour(sit,undefined,-1)?.ref).toBe('three');
+});

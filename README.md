@@ -269,13 +269,13 @@ Other Host values receive 403, including on answer and asset routes.
   Motion off or reduced motion holds the web carousel still; Space pauses terminal spin.
 - **Lane:** the lane's ship, large and alone on the left, with its name and its build state. The board's counts do not show here; the station shows only this lane. Beside the ship, **recent activity** lists the newest six status-log lines, each with its kind, text and age, and a **full status log** link opens the log. Under it, one blurb says what is open, with its counts, and a small link under it says where the click goes (**answer them**, **see why**, **see what waits on you**, or **open the list** when several kinds of item are open): it opens the Ask station when every open item is an answerable ask, and otherwise opens the **open issues** view on this station. That view lists the lane's asks, each with the reason it cannot be answered here when it is read only, and the lane's open status-line decisions with their keys, text and ages, read only, because the crew holds them. A backlog hold is named as waiting on you. The **answer in the Ask station** link appears only when an answerable ask exists. A lane with a lane record has no status-line decisions; asks in its record that the board could not read show as a count only, with a note that the crew must fix them. **crew's last word** and **status log** are folded under the blurb until opened. The status log shows a strip and timed lines, 100 lines to a page: **older lines** and **newer lines** step through a longer log. A lane without a lane record is named by its ID in every station, and its backlog sentence shows under the name here. `esc` goes back from the open issues view to the lane, and from the lane to the station that opened it. A blocked lane's ship stops at half build in steady grey; a failed lane's ship also builds to half, then its hull breaks apart.
 - **Holo view:** one ASCII renderer draws the ship on Lane, Ask and the lane simulation, with the same controls, folded under **ship view** until opened: ASCII lit, ASCII flat or bars (`v`); the unbuilt hull as dot fill, dim hull or wireframe; zoom −, + and fit; tilt; spin (`space`). Drag turns and tilts, the wheel zooms, double-click resets, and on Lane `←` `→` turn the ship. `v` and `space` work while the controls are folded. The view mode and fill are shared by every holo and kept in the browser. The ship turns by itself unless the browser asks for reduced motion. The Fleet shipyard draws its ships with the same renderer, under one navigable camera.
-- **Ask:** up to four asks, quick first, then grouped by the lane's second mate with lanes that have none last. Within a group each lane's next ask comes before any lane's second, and asks of the same round run oldest first. The card holds the question, reason and choices, and the lane's ship sits beside it. Under the card, one fold (**crew's last word**, or **lane details** when the crew left no word) holds the crew's last word, the lane's state and its link to the Lane station, **crew text** (`d`), and the ticket, pull request and grill links. A crew pick is labelled with its reason; a board suggestion is explicitly labelled when there is no crew pick. Discussion asks show their must-decide items. Every ask offers a grill request among its ways out. Choice, own answer, crew-decides skip, defer, grill, undo and review do not send anything. The send card identifies each answer by lane name and question. **send N answers to Firstmate** is the one sending action, and it stays disabled until every ask in the sitting has a choice, own answer, skip or grill request, so the whole batch goes at once and any answer can be undone or changed before then. A deferred ask leaves the sitting and returns in a later one. A lane whose every ask has an answer in the sitting shows as a hollow mark in the fleet strip. Keys (`?`) lists the Ask keys.
+- **Ask:** up to four asks, quick first, then grouped by the lane's second mate with lanes that have none last. Within a group each lane's next ask comes before any lane's second, and asks of the same round run oldest first. The card holds the question, reason, the ask's diagram when it has one (see [Structured lane records](#structured-lane-records)) and choices, and the lane's ship sits beside it. `←` and `→` look at the previous or next card of the sitting without changing an answer, and `i` lists the sitting's cards. Under the card, one fold (**crew's last word**, or **lane details** when the crew left no word) holds the crew's last word, the lane's state and its link to the Lane station, **crew text** (`d`), and the ticket, pull request and grill links. A crew pick is labelled with its reason; a board suggestion is explicitly labelled when there is no crew pick. Discussion asks show their must-decide items. Every ask offers a grill request among its ways out. Choice, own answer, crew-decides skip, defer, grill, undo and review do not send anything. The send card identifies each answer by lane name and question. **send N answers to Firstmate** is the one sending action, and it stays disabled until every ask in the sitting has a choice, own answer, skip or grill request, so the whole batch goes at once and any answer can be undone or changed before then. A deferred ask leaves the sitting and returns in a later one. A lane whose every ask has an answer in the sitting shows as a hollow mark in the fleet strip. Keys (`?`) lists the Ask keys.
 
 - **Status text:** every surface that shows a lane's status text (crew's last word, Find lane, List previews, the terminal List) drops bare lowercase `name=value` tokens such as `mode=direct-PR`, `corr=…` or `pr=…`. Backtick text and prose such as `a = b` stay, a line of only tokens shows as `no message`, and the status log keeps the raw lines.
 - **Board:** Find lane (`/`) finds any lane by name, or by a word of its backlog sentence when it has no lane record, holding lanes too. Changed lanes (`c`) lists the lanes whose state changed since your last look; it says "No last look saved yet" until one is saved, then shows "Last look: <local time>"; its **save this as your last look** link saves a new last look and updates that time. The reading age at the right of the top bar opens a box that says how fresh the reading is. Keys (`?`) lists the web keys; on a phone, More holds the board switch and Lane sim.
 
 `/ask-cards` is a web-only surface, opened from Ask cards in the station rail.
-It shows every open ask in a fixed form as a card, grouped by its lane's second mate, as the Ask station groups them. A card holds the question or topic, its lane, how long it has waited, its effort, why it matters, and its choices with their effects and the crew pick, or what a discussion must decide.
+It shows every open ask in a fixed form as a card, grouped by its lane's second mate, as the Ask station groups them. A card holds the question or topic, its lane, how long it has waited, its effort, why it matters, its diagram when it has one, and its choices with their effects and the crew pick, or what a discussion must decide.
 The page is read only: it has no choice, note or send control, and it makes no request except the board's own `GET /fleet.json` reading, now and then every minute while it is shown.
 A context with only returned status-line decisions or backlog holds shows their count, each by its own name. With no open ask, it says that nothing waits; when the first reading fails, it says that the fleet is unavailable.
 Answer in the Ask station.
@@ -334,6 +334,7 @@ The **Simulation budget** GitHub workflow builds the web bundle from source, run
 | `m` | Web: motion on or off (flashes and drones) |
 | `i`, `esc` | Web Lane: the lane's list of asks; back to the station that opened it |
 | `o` | Focus/type an own answer in Ask |
+| `←`, `→`, `i`, `1`–`9` | Web Ask: previous or next card; list the sitting's cards (`i` or `esc` closes the list); `1`–`9` opens a row while the list is open |
 | `w`, `p`, `k`, `e` | Web Ask: defer, show kept answers, take crew picks, quick sitting (`s`, `g`, `u`, `y`, `n`, `1`–`4` as in the terminal; `d` shows crew text) |
 | `tab`, `shift+tab` | Next/previous terminal station |
 | `↑`, `↓` or `k`, `j` | Select a terminal lane or ask |
@@ -451,6 +452,34 @@ A discussion ask uses `form: "discussion"`, `topic` and a nonempty `must_decide`
 Links have `id`, `title` and `url`; history entries have `at`, `state` and optional `text`.
 Use a current `asked` timestamp when trying the example; older asks disappear from sittings unless their work item remains on a current captain hold.
 The second mate belongs to the lane, not to each ask.
+
+An ask can carry one optional `diagram` (ADR 0007), which the Ask station and the Ask cards page draw:
+
+```json
+"diagram": {
+  "kind": "flow",
+  "title": "Where the request goes",
+  "nodes": [
+    {"id": "ask", "label": "Request", "role": "start"},
+    {"id": "north", "label": "North route"},
+    {"id": "south", "label": "South route", "note": "sheltered", "role": "check"},
+    {"id": "done", "label": "Arrive", "role": "end"}
+  ],
+  "links": [
+    {"from": "ask", "to": "north", "role": "main"},
+    {"from": "ask", "to": "south", "label": "in bad weather", "role": "branch"},
+    {"from": "north", "to": "done", "role": "main"},
+    {"from": "south", "to": "done"}
+  ],
+  "choice_paths": [["ask", "north", "done"], ["ask", "south", "done"]]
+}
+```
+
+`kind` is `flow` (boxes placed by their longest path) or `sequence` (one column for each node, one row for each link, in order).
+A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` starts with a lowercase letter or digit, then uses lowercase letters, digits, `-` or `_`; it is at most 32 characters and unique.
+Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`; link roles are `main`, `branch`, `error` and `back`.
+`choice_paths` is optional: entry `i` lists, in order, the node ids that choice `i` passes through. The card marks those boxes. For each pair of neighbouring ids, in order, it marks the link from the first id to the second; only when no such link exists does it mark the link from the second id back to the first. The list has no more entries than the ask has choices.
+A malformed diagram is dropped and its ask is kept.
 
 ## Add a model
 
