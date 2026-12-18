@@ -12,7 +12,24 @@ const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#
 const strokes:Record<string,string>={main:'#FFCC99',branch:'#B58FB8',error:'#E5484D',back:'#8F8477'};
 const fillOf=(role?:string)=>fills[role||'step']||fills.step;
 const strokeOf=(role?:string)=>strokes[role||'']||'#A89C8E';
-const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle'};
+const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle',erd:'Tables',class:'Classes',tree:'Tree'};
+// What each end of a link shows. Flows point at their target; tables and classes mark how the two ends relate,
+// and a plain link between them, or between a parent and its child in a tree, has no head.
+type Ends={start?:string;end?:string;dashed?:boolean};
+const linkEnds:Record<string,Ends>={'one-one':{start:'one',end:'one'},'one-many':{start:'one',end:'many'},'many-many':{start:'many',end:'many'},
+ inherits:{end:'tri'},realizes:{end:'tri',dashed:true},composes:{start:'diamond'},uses:{end:'open',dashed:true},branch:{end:'arrow',dashed:true},back:{end:'arrow',dashed:true}};
+const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(kind==='erd'||kind==='class'||kind==='tree'?{}:{end:'arrow'});
+const markerUrl=(name?:string)=>name?`url(#dg-${name})`:undefined;
+// one marker per head; "auto-start-reverse" turns a start head round, so every head is drawn pointing at its box
+const MARKERS=<defs>
+ <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker>
+ <marker id="dg-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#C6B8A8" strokeWidth="1.4"/></marker>
+ <marker id="dg-tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1 1L11 6L1 11z" fill="#0E0B12" stroke="#C6B8A8" strokeWidth="1.2"/></marker>
+ <marker id="dg-diamond" viewBox="0 0 14 10" refX="13" refY="5" markerWidth="12" markerHeight="9" orient="auto-start-reverse"><path d="M1 5L7 1L13 5L7 9z" fill="#C6B8A8"/></marker>
+ <marker id="dg-one" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M5 0V10" stroke="#C6B8A8" strokeWidth="1.4"/></marker>
+ <marker id="dg-many" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 5L10 0M0 5L10 5M0 5L10 10" stroke="#C6B8A8" strokeWidth="1.3" fill="none"/></marker>
+</defs>;
+
 // a saved image keeps the card's dark ground, so its light text stays readable
 const GROUND='#0E0B12';
 
@@ -31,6 +48,22 @@ export function savePng(xml:string,width:number,height:number,name:string,onFail
  img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):onFail(),'image/png');};
  img.onerror=onFail;
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+}
+
+// A table box: the name in the header (an interface named as one above it), then one row per field,
+// its key on the left and its type on the right.
+function TableText({n}:{n:PlacedNode}){
+ const head=n.role==='interface'?12:0,fit=(s:string,max:number)=>s.length>max?s.slice(0,max-1)+'…':s;
+ return <>
+  {head>0&&<text x={n.x+n.w/2} y={n.y+13} fontSize="10.5" textAnchor="middle" fill="#C6B8A8">«interface»</text>}
+  <text x={n.x+n.w/2} y={n.y+head+19} fontSize="14" fontWeight="600" textAnchor="middle" fill="#FFE6CC" fontStyle={n.role==='abstract'?'italic':undefined}>{fit(n.label,22)}</text>
+  <line x1={n.x} y1={n.y+head+28} x2={n.x+n.w} y2={n.y+head+28} stroke="#5E5560"/>
+  {(n.fields??[]).map((f,i)=>{const y=n.y+head+28+i*18+13;return <g key={i}>
+   {f.key&&<text x={n.x+6} y={y} fontSize="9.5" fill="#FFCC99" letterSpacing=".04em">{f.key.toUpperCase()}</text>}
+   <text x={n.x+(f.key?34:8)} y={y} fontSize="12" fill="#FFE6CC">{fit(f.name,f.key?16:19)}</text>
+   {f.type&&<text x={n.x+n.w-6} y={y} fontSize="11" textAnchor="end" fill="#A89C8E">{fit(f.type,10)}</text>}
+  </g>;})}
+ </>;
 }
 
 // A box's outline: a data store is a drum, a state is rounded, and a lifecycle's end state has a second ring.
@@ -70,26 +103,27 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
   </figcaption>
   <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
-   <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker></defs>
+   {MARKERS}
    {layout.frames.map(f=><g key={f.label} className="dg-frame"><rect x={f.x} y={f.y} width={f.w} height={f.h} rx={10} fill="#ffffff08" stroke="#5E5560" strokeDasharray="6 4"/><text x={f.x+10} y={f.y+15} fontSize="12" fill="#B58FB8" letterSpacing=".06em">{f.label.length>Math.floor((f.w-16)/7)?f.label.slice(0,Math.floor((f.w-16)/7)-1)+'…':f.label}</text></g>)}
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
-   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
-    <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={l.role==='branch'||l.role==='back'?'6 5':undefined} markerEnd="url(#dg-arrow)"/>
+   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i),ends=endsOf(diagram.kind,l.role);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
+    <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={ends.dashed?'6 5':undefined} markerStart={markerUrl(ends.start)} markerEnd={markerUrl(ends.end)}/>
    </g>;})}
-   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
+   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=diagram.kind==='erd'||diagram.kind==='class',lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>
      <Shape n={n} kind={diagram.kind} marked={!!marks?.nodes.has(n.id)}/>
-     {lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
-     {note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
+     {table&&<TableText n={n}/>}
+     {!table&&lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
+     {!table&&note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
     </g>;})}
    {layout.links.map((l,i)=>l.label&&<g key={`label${i}`} className={`dg-s${later(l.step)?' dg-later':''}${!marks||marks.links.has(i)?'':' dg-dim'}`} style={{'--s':l.step} as React.CSSProperties}>
     <text x={l.lx} y={l.ly} fontSize="12" textAnchor="middle" fill="#D9CDBD" stroke="#000" strokeWidth="3" paintOrder="stroke">{l.label}</text>
    </g>)}
   </svg>
   {legend.length>0&&<ul className="dg-legend" aria-label="Legend">{legend.map(item=><li key={item.kind+item.role}>
-   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1],borderStyle:item.role==='outside'||item.role==='wait'?'dashed':'solid'}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:item.role==='branch'||item.role==='back'?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
+   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1],borderStyle:item.role==='outside'||item.role==='wait'?'dashed':'solid'}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:linkEnds[item.role]?.dashed?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
  </figure>;
 }
 

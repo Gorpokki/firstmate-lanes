@@ -24,6 +24,11 @@ const system:Diagram={kind:'architecture',title:'Example shop',nodes:[{id:'user'
 const pipeline:Diagram={kind:'dataflow',nodes:[{id:'events',label:'Click events',role:'start'},{id:'clean',label:'Clean and join'},{id:'lake',label:'Raw store',role:'store'},{id:'report',label:'Weekly report',role:'end'}],links:[{from:'events',to:'clean',label:'json'},{from:'events',to:'lake',label:'raw copy'},{from:'clean',to:'report',label:'rows'}]};
 const states:Diagram={kind:'lifecycle',nodes:[{id:'new',label:'Queued',role:'start'},{id:'run',label:'Running'},{id:'hold',label:'Waiting for review',role:'wait'},{id:'done',label:'Shipped',role:'end'},{id:'fail',label:'Failed',role:'risk'}],links:[{from:'new',to:'run',label:'picked up'},{from:'run',to:'hold',label:'tests pass'},{from:'run',to:'fail',label:'error',role:'error'},{from:'hold',to:'done',label:'approved'},{from:'fail',to:'new',label:'retry',role:'back'}]};
 const graphKinds=[system,pipeline,states];
+// table and tree kinds, synthetic: four tables, four classes, a seven-box tree
+const tables:Diagram={kind:'erd',title:'Example orders',nodes:[{id:'customer',label:'customers',fields:[{name:'id',type:'int',key:'pk'},{name:'email',type:'text',key:'uk'},{name:'name',type:'text'}]},{id:'order',label:'orders',fields:[{name:'id',type:'int',key:'pk'},{name:'customer_id',type:'int',key:'fk'},{name:'placed_at',type:'timestamp'}]},{id:'line',label:'order_lines',fields:[{name:'order_id',type:'int',key:'pk fk'},{name:'item_id',type:'int',key:'pk fk'},{name:'count',type:'int'}]},{id:'item',label:'items',fields:[{name:'id',type:'int',key:'pk'},{name:'title',type:'text'}]}],links:[{from:'customer',to:'order',label:'places',role:'one-many'},{from:'order',to:'line',role:'one-many'},{from:'item',to:'line',role:'one-many'},{from:'customer',to:'item',label:'saves',role:'many-many'}],choice_paths:[['customer','order','line']]};
+const classes:Diagram={kind:'class',nodes:[{id:'pay',label:'Payment',role:'interface',fields:[{name:'charge(amount)',type:'Receipt'}]},{id:'card',label:'CardPayment',fields:[{name:'number',type:'string'},{name:'charge(amount)',type:'Receipt'}]},{id:'base',label:'BasePayment',role:'abstract',fields:[{name:'log(entry)'}]},{id:'receipt',label:'Receipt',fields:[{name:'total',type:'number'}]}],links:[{from:'card',to:'pay',role:'realizes'},{from:'card',to:'base',role:'inherits'},{from:'card',to:'receipt',label:'returns',role:'uses'},{from:'receipt',to:'base',role:'composes'}]};
+const parts:Diagram={kind:'tree',title:'Example repository',nodes:[{id:'root',label:'repository',role:'start'},{id:'web',label:'web'},{id:'go',label:'server'},{id:'docs',label:'docs'},{id:'ui',label:'cards'},{id:'draw',label:'drawing'},{id:'adr',label:'decisions'}],links:[{from:'root',to:'web'},{from:'root',to:'go'},{from:'root',to:'docs'},{from:'web',to:'ui'},{from:'web',to:'draw',label:'layout'},{from:'docs',to:'adr'}]};
+const boxKinds=[tables,classes,parts];
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
  for(const vertical of [false,true]){
@@ -78,7 +83,7 @@ function sampled(path:string):[number,number][]{
 }
 
 test('no arrow runs through a box it does not join, in either orientation',()=>{
- for(const diagram of [flow,shortcut,looped,wide,...graphKinds]){
+ for(const diagram of [flow,shortcut,looped,wide,...graphKinds,...boxKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical);
    const crossings=layout.links.flatMap(link=>{const ends=new Set([link.from,link.to]);return sampled(link.d).flatMap(([x,y])=>layout.nodes.filter(n=>!ends.has(n.id)&&x>n.x+1&&x<n.x+n.w-1&&y>n.y+1&&y<n.y+n.h-1).map(n=>`${link.from}->${link.to} through ${n.id}`));});
@@ -88,7 +93,7 @@ test('no arrow runs through a box it does not join, in either orientation',()=>{
 });
 
 test('every link label sits inside the drawing, clear of every box and of every other label, in either orientation',()=>{
- for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,...graphKinds]){
+ for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,...graphKinds,...boxKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),rect=(link:(typeof layout.links)[number])=>{const half=link.label!.length*6.5/2;return {left:link.lx-half,right:link.lx+half,top:link.ly-10,bottom:link.ly+3};};
    const labelled=layout.links.filter(l=>l.label);
@@ -104,7 +109,7 @@ test('every link label sits inside the drawing, clear of every box and of every 
 });
 
 test('every label sits nearer its own arrow than any other arrow, in either orientation',()=>{
- for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks,...graphKinds]){
+ for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks,...graphKinds,...boxKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),paths=layout.links.map(link=>sampled(link.d));
    layout.links.forEach((link,i)=>{
@@ -117,7 +122,8 @@ test('every label sits nearer its own arrow than any other arrow, in either orie
 });
 
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
- for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips,...graphKinds]){
+ // a tree's children share their parent's trunk on purpose, so the tree is left out here
+ for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips,...graphKinds,tables,classes]){
   for(const vertical of [false,true]){
    const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
    const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
@@ -247,4 +253,40 @@ test('a PNG the browser cannot load reports the failure to the card instead of s
  URL.createObjectURL=()=>(blobs++,'blob:none');
  try{let failed=0;savePng('<svg/>',10,10,'diagram.png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
  finally{globalThis.Image=real;URL.createObjectURL=createURL;}
+});
+
+test('a table kind draws each table on a grid with a row per field; every box stays inside the drawing',()=>{
+ for(const diagram of [tables,classes])for(const vertical of [false,true]){
+  const layout=layoutDiagram(diagram,vertical);
+  for(const n of layout.nodes){expect(n.x>=0&&n.y>=0&&n.x+n.w<=layout.width&&n.y+n.h<=layout.height).toBe(true);expect(n.h).toBeGreaterThanOrEqual(28+Math.max(1,n.fields?.length??0)*18);}
+  layout.nodes.forEach((a,i)=>layout.nodes.slice(i+1).forEach(b=>expect(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h).toBe(false)));
+  // a phone puts the tables in one column, so each stays readable
+  if(vertical)expect(new Set(layout.nodes.map(n=>n.x)).size).toBe(1);
+ }
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:tables}));
+ for(const text of ['customer_id','timestamp','>PK<','>FK<','>UK<','>PK FK<','one to many','many to many','url(#dg-many)','url(#dg-one)'])expect(html).toContain(text);
+ const cls=renderToStaticMarkup(createElement(AskDiagram,{diagram:classes}));
+ for(const text of ['«interface»','font-style="italic"','url(#dg-tri)','url(#dg-diamond)','url(#dg-open)','realizes','is made of'])expect(cls).toContain(text);
+ // a plain link between tables has no head
+ const plain=renderToStaticMarkup(createElement(AskDiagram,{diagram:{...tables,links:[{from:'customer',to:'order'}]}}));
+ expect(plain).not.toContain('marker-end');
+});
+
+test('a tree puts the root on top and each parent over the middle of its children; a phone shows an outline',()=>{
+ const wide=layoutDiagram(parts,false),at=(l:typeof wide,id:string)=>l.nodes.find(n=>n.id===id)!;
+ expect(['root','web','ui','adr'].map(id=>at(wide,id).step)).toEqual([0,1,2,2]);
+ const kids=(id:string)=>parts.links.filter(l=>l.from===id).map(l=>at(wide,l.to));
+ for(const id of ['root','web','docs']){const c=kids(id),centre=(c[0].x+c[c.length-1].x)/2;expect(at(wide,id).x).toBeCloseTo(centre);expect(c.every(k=>k.y>at(wide,id).y)).toBe(true);}
+ const outline=layoutDiagram(parts,true);
+ // depth first, one row each, indented by depth
+ expect([...outline.nodes].sort((a,b)=>a.y-b.y).map(n=>n.id)).toEqual(['root','web','ui','draw','go','docs','adr']);
+ expect(at(outline,'ui').x).toBeGreaterThan(at(outline,'web').x);
+ expect(at(outline,'web').x).toBeGreaterThan(at(outline,'root').x);
+ expect(outline.steps).toBe(3);
+});
+
+test('a table that points at itself keeps its loop inside the drawing, in either orientation',()=>{
+ const self:Diagram={kind:'erd',nodes:[{id:'staff',label:'staff',fields:[{name:'id',key:'pk'},{name:'manager_id',key:'fk'}]},{id:'team',label:'teams'}],links:[{from:'staff',to:'team',label:'works in',role:'one-many'},{from:'team',to:'staff',label:'led by'},{from:'staff',to:'staff',label:'reports to',role:'one-many'}]};
+ for(const vertical of [false,true]){const layout=layoutDiagram(self,vertical);
+  for(const [x,y] of layout.links.flatMap(l=>sampled(l.d)))expect(x>=0&&y>=0&&x<=layout.width&&y<=layout.height).toBe(true);}
 });
