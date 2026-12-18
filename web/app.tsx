@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { laneLabel, laneLabels } from "./lane-labels";
 import { AdmissionWarnings, SimulationWarnings, WarnDot } from "./admission";
 import { shownText } from "./display-text";
@@ -31,6 +37,13 @@ import {
 	type SittingAnswer,
 } from "./AskStation";
 import { ListStation } from "./ListStation";
+import {
+	SITTING_SIZES,
+	onSittingSize,
+	setSittingSize,
+	sittingSize,
+	type SittingSize,
+} from "./sitting";
 import { AskCards } from "./AskCards";
 import { Playback, onPlaybackPage } from "./Playback";
 import { Simulation } from "./Simulation";
@@ -428,6 +441,35 @@ function ChangedBox({
 		</div>
 	);
 }
+// How many asks a sitting shows, for one lane and for mixed lanes: a row of number buttons each, as a box-size picker.
+const SIZE_ROWS: [keyof SittingSize, string][] = [
+	["lane", "One lane"],
+	["mixed", "Mixed lanes"],
+];
+function SittingSizes() {
+	const sizes = useSyncExternalStore(onSittingSize, sittingSize);
+	return (
+		<fieldset className="sizes">
+			<legend className="lab">Asks per sitting</legend>
+			{SIZE_ROWS.map(([key, words]) => (
+				<div key={key} className="sizerow" role="group" aria-label={words}>
+					<span>{words}</span>
+					{SITTING_SIZES.map((n) => (
+						<button
+							key={n}
+							className={sizes[key] === n ? "on" : ""}
+							aria-pressed={sizes[key] === n}
+							onClick={() => setSittingSize({ [key]: n })}
+						>
+							{n}
+						</button>
+					))}
+				</div>
+			))}
+			<small>The next sitting uses it.</small>
+		</fieldset>
+	);
+}
 function KeysBox(p: {
 	station: Station;
 	board: boolean;
@@ -462,6 +504,7 @@ function KeysBox(p: {
 			>
 				Playback
 			</a>
+			<SittingSizes />
 			<div className="keys">
 				{KEYS.map(([k, words]) => (
 					<React.Fragment key={k}>

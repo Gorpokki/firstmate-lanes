@@ -11,10 +11,26 @@ const askedAt=(ask:Ask)=>{const time=Date.parse(ask.asked);return Number.isFinit
 
 export const readOnlyReason=(lane:Fleet['stationLanes'][number],ask:Ask)=>ask.answerable?'':lane.home==='local'&&!lane.secondMate?'Local drop-in lanes have no owning home, so this ask cannot be answered here.':'This ask has no verifiable task ID, so it cannot be answered here.';
 
-export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set()):SittingItem[]{
+// How many asks one sitting shows: one number for a sitting of one lane, one for a mixed sitting. Kept in the browser
+// like the ship view; four each unless the reader picked other numbers.
+export type SittingSize={lane:number;mixed:number};
+export const SITTING_SIZES=[1,2,3,4,5,6,7,8];
+const SIZE_KEY='lanes.sitting-size',sizeListeners=new Set<()=>void>();
+const sizeOr4=(n:unknown)=>SITTING_SIZES.includes(n as number)?n as number:4;
+let size:SittingSize=(()=>{const saved=(()=>{try{return JSON.parse(globalThis.localStorage?.getItem(SIZE_KEY)||'{}');}catch{return {};}})();return {lane:sizeOr4(saved.lane),mixed:sizeOr4(saved.mixed)};})();
+export const sittingSize=()=>size;
+export const onSittingSize=(listener:()=>void)=>{sizeListeners.add(listener);return()=>{sizeListeners.delete(listener);};};
+export function setSittingSize(next:Partial<SittingSize>){
+ size={lane:sizeOr4(next.lane??size.lane),mixed:sizeOr4(next.mixed??size.mixed)};
+ try{localStorage.setItem(SIZE_KEY,JSON.stringify(size));}catch{/* a private window keeps the size for this page only */}
+ sizeListeners.forEach(listener=>listener());
+}
+export const sizeFor=(sizes:SittingSize,selectedLaneIds?:string[])=>selectedLaneIds?.length===1?sizes.lane:sizes.mixed;
+
+export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:ReadonlySet<string>=new Set(),limit=4):SittingItem[]{
  const selected=selectedLaneIds?new Set(selectedLaneIds):undefined;
  const items:SittingItem[]=fleet.stationLanes.filter(lane=>!selected||selected.has(lane.id)).flatMap(lane=>lane.asks.filter(ask=>ask.answerable&&!deferred.has(refFor(lane.id,ask.key))).toSorted((a,b)=>effortRank(a)-effortRank(b)||askedAt(a)-askedAt(b)).map((ask,round)=>({lane,ask,ref:refFor(lane.id,ask.key),round})));
- return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,4);
+ return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,limit);
 }
 
 export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:number,text?:string):SittingAnswer{
@@ -22,11 +38,11 @@ export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:nu
 }
 
 // The next sitting leaves out deferred and sent asks, even while the fleet read still shows them; once nothing else waits, the deferred asks come back.
-export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,waiting:ReadonlySet<string>,sent:ReadonlySet<string>,quick:boolean):SittingItem[]{
+export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,waiting:ReadonlySet<string>,sent:ReadonlySet<string>,quick:boolean,limit=4):SittingItem[]{
  const open:Fleet={...fleet,stationLanes:fleet.stationLanes.map(lane=>({...lane,asks:lane.asks.filter(ask=>!sent.has(askInstance(lane.id,ask.key,ask.asked)))}))};
- const next=buildSitting(open,selectedLaneIds,waiting);
+ const next=buildSitting(open,selectedLaneIds,waiting,limit);
  if(quick)return next.filter(item=>item.ask.effort==='quick');
- return next.length?next:buildSitting(open,selectedLaneIds);
+ return next.length?next:buildSitting(open,selectedLaneIds,undefined,limit);
 }
 
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.

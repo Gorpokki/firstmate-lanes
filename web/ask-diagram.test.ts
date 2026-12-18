@@ -125,6 +125,29 @@ test('every label sits nearer its own arrow than any other arrow, in either orie
  }
 });
 
+// 400 random flows from a fixed seed: any number of boxes, links in any direction (back links and self-loops too),
+// and most links labelled. A label nearer another arrow than its own reads as that arrow's label: none may be.
+test('in 400 random flows no label sits nearer another arrow than its own, on a phone or a wide screen',()=>{
+ const words=['retry','on error','when approved','give up','fallback','skip','loops back on failure','hold','next','checks'];
+ for(const vertical of [true,false]){
+  let seed=1,labels=0;const wrong:string[]=[];
+  const r=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
+  for(let k=0;k<400;k++){
+   const n=3+Math.floor(r()*5),links=new Map<string,{from:string;to:string;label?:string}>();
+   for(let m=2+Math.floor(r()*7);m>0;m--){const from=`n${Math.floor(r()*n)}`,to=`n${Math.floor(r()*n)}`,label=r()<.6?words[Math.floor(r()*words.length)]:undefined;if(!links.has(`${from}>${to}`))links.set(`${from}>${to}`,{from,to,...(label?{label}:{})});}
+   const layout=layoutDiagram({kind:'flow',nodes:Array.from({length:n},(_,i)=>({id:`n${i}`,label:`Box ${i}`})),links:[...links.values()]},vertical),paths=layout.links.map(link=>sampled(link.d));
+   layout.links.forEach((link,i)=>{
+    if(!link.label)return;
+    labels++;
+    const nearest=paths.flatMap((p,j)=>p.map(([x,y])=>({j,d:Math.hypot(x-link.lx,y-link.ly)}))).reduce((a,b)=>b.d<a.d?b:a).j;
+    if(nearest!==i)wrong.push(`diagram ${k}: ${link.from}->${link.to} ${link.label}`);
+   });
+  }
+  expect(labels).toBeGreaterThan(1000);
+  expect(wrong).toEqual([]);
+ }
+});
+
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
  // a tree's children share their parent's trunk on purpose, so the tree is left out here
  for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips,...graphKinds,tables,classes]){

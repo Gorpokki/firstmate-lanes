@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,onSittingSize,readOnlyReason,reviewAnswers,setSittingSize,sittingSize,sizeFor,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
@@ -90,4 +90,28 @@ test('a lane is hollow only when each of its asks has an answer',()=>{
  const [a1,b1,a2]=buildSitting(data);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[b1.ref]:answerFor(b1,'skip')})).toEqual(['b']);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[a2.ref]:answerFor(a2,'own',undefined,'Mine')})).toEqual(['a']);
+});
+
+test('a sitting shows four asks unless the reader picks another number, one for a one-lane sitting and one for mixed lanes',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('x','M',[1,2,3,4,5,6].map(d=>ask(`x${d}`,'read','choice',t(d)))),lane('y','M',[ask('y1','read','choice',t(7))]));
+ expect(sittingSize()).toEqual({lane:4,mixed:4});
+ expect(buildSitting(data)).toHaveLength(4);
+ const saved:Record<string,string>={},seen:number[]=[];
+ const storage=globalThis.localStorage;
+ Object.defineProperty(globalThis,'localStorage',{value:{setItem:(k:string,v:string)=>{saved[k]=v;}},configurable:true});
+ const stop=onSittingSize(()=>seen.push(sittingSize().lane));
+ setSittingSize({lane:6});setSittingSize({mixed:2});setSittingSize({lane:99});
+ stop();
+ Object.defineProperty(globalThis,'localStorage',{value:storage,configurable:true});
+ // a number outside the picker falls back to four
+ expect(seen).toEqual([6,6,4]);
+ expect(JSON.parse(saved['lanes.sitting-size'])).toEqual({lane:4,mixed:2});
+ setSittingSize({lane:6});
+ expect(sizeFor(sittingSize(),['x'])).toBe(6);
+ expect(sizeFor(sittingSize(),['x','y'])).toBe(2);
+ expect(sizeFor(sittingSize())).toBe(2);
+ expect(upcomingSitting(data,['x'],new Set(),new Set(),false,sizeFor(sittingSize(),['x'])).map(item=>item.ask.key)).toEqual(['x1','x2','x3','x4','x5','x6']);
+ expect(upcomingSitting(data,undefined,new Set(),new Set(),false,sizeFor(sittingSize())).map(item=>item.ask.key)).toEqual(['x1','y1']);
+ setSittingSize({lane:4,mixed:4});
 });
