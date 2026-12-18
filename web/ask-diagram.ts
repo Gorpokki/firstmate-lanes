@@ -282,17 +282,18 @@ const MIN=60000,HOUR=60*MIN,DAY=24*HOUR;
 const CLOCK_STEPS=[MIN,5*MIN,15*MIN,30*MIN,HOUR,3*HOUR,6*HOUR,12*HOUR,DAY,2*DAY,7*DAY,14*DAY,30*DAY,91*DAY,182*DAY,365*DAY,730*DAY,1826*DAY];
 // at most `most` ticks: the smallest step from the list that fits, on its multiples
 function ticksOf(min:number,max:number,steps:number[],most=6):{step:number;at:number[]}{
- const step=steps.find(s=>(max-min)/s<=most)??steps[steps.length-1],at:number[]=[];
+ const step=steps.find(s=>(max-min)/s<=most)??niceAtLeast((max-min)/most),at:number[]=[];
  for(let v=Math.ceil(min/step)*step;v<=max;v+=step)at.push(v);
  return {step,at};
 }
+function niceAtLeast(x:number):number{let p=1;for(;;p*=10)for(const m of [1,2,5])if(m*p>=x)return m*p;}
 const DURATION_STEPS=[0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
 // times are shown in UTC, so a drawing reads the same everywhere
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function clockLabel(t:number,step:number):string{
- const d=new Date(t);
- if(step<DAY)return d.toISOString().slice(11,16);
- return step<365*DAY?`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`:String(d.getUTCFullYear());
+ const d=new Date(t),day=`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+ if(step<DAY)return `${day} ${d.toISOString().slice(11,16)}`;
+ return step<365*DAY?day:d.toISOString().slice(0,10);
 }
 export const eventTime=(t:number)=>{const iso=new Date(t).toISOString();return t%DAY?`${iso.slice(0,10)} ${iso.slice(11,16)}`:iso.slice(0,10);};
 export const duration=(ms:number)=>ms>=1000?`${+(ms/1000).toFixed(2)} s`:`${+ms.toFixed(1)} ms`;

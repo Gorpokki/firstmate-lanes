@@ -347,3 +347,25 @@ test('a waterfall nests each span under its parent and draws its bar on a shared
  // a nesting line has no head
  expect(html).not.toContain('marker-end');
 });
+
+test('a timeline axis labels a sub-day span with its date and time, so repeated ticks stay distinct',()=>{
+ const day:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-03-02'},{id:'b',label:'Next day',at:'2026-03-03'}],links:[]};
+ // a one-day span runs on six-hour steps, in UTC
+ expect(layoutDiagram(day,false).axis!.ticks.map(t=>t.label)).toEqual(['Mar 2 00:00','Mar 2 06:00','Mar 2 12:00','Mar 2 18:00','Mar 3 00:00']);
+});
+
+test('a timeline axis over several years labels each tick with its full date, on an even step',()=>{
+ // 2020-01-01 to 2030-01-01 is 3653 days: a 365-day step gives 10 ticks (too many), a 730-day step gives 5
+ const decade:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2020-01-01'},{id:'b',label:'End',at:'2030-01-01'}],links:[]};
+ const labels=layoutDiagram(decade,false).axis!.ticks.map(t=>t.label);
+ expect(labels.length).toBeGreaterThan(1);
+ expect(labels.every(l=>new Date(l).toISOString().slice(0,10)===l)).toBe(true);
+ for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(730*24*60*60*1000);
+});
+
+test('a waterfall or timeline across an enormous span still draws at most seven ticks',()=>{
+ const far:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Whole',start:0,end:1.7e18},{id:'b',label:'Part',start:0,end:1e9}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(far,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+ const years:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'0000-01-01'},{id:'b',label:'End',at:'9999-12-31'}],links:[]};
+ expect(layoutDiagram(years,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+});
