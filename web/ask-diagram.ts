@@ -75,7 +75,7 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
   if(!detour[i]){const start=u(a)+sizeAlong,m=(start+u(b))/2,p=at(start,pa),c1=at(m,pa),c2=at(m,pb),q=at(u(b),pb),lab=at(m,(pa+pb)/2+(vertical?0:-6));
    return {link:l,d:`M${p.x} ${p.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${q.x} ${q.y}`,trace:bezier([p.x,p.y],[c1.x,c1.y],[c2.x,c2.y],[q.x,q.y]),lx:lab.x,ly:lab.y,step};}
   const g=detourAt(i),pts=[[u(a)+sizeAlong,pa],[g.c1,pa],[g.c1,g.run],[g.c2,g.run],[g.c2,pb],[g.ends,pb]].map(([p,q])=>at(p,q));
-  const lab=vertical?at(g.mid+4,laneLast+22+halfLabel(l.label)):at(g.mid,g.run-4);
+  const lab=vertical?at(g.mid+4,g.run+6+halfLabel(l.label)):at(g.mid,g.run-4);
   return {link:l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),trace:polyline(pts.map(p=>[p.x,p.y] as Pt)),lx:lab.x,ly:lab.y,step};
  });
  const spots=placeLabels(built,d.nodes.map(n=>pos.get(n.id)!),width,height);
@@ -98,23 +98,35 @@ function polyline(pts:Pt[]):Pt[]{
  return out;
 }
 
-// Every label takes its own spot: its preferred one when that is free, else the nearest free one within reach.
+// Every label takes its own spot: its preferred one when that is free, else the best candidate inside the drawing.
 // Free means clear of every box, every other label and every other link's drawn path, and nearer to its own
-// link's drawn path than to any other link's.
+// link's drawn path than to any other link's. Without a free spot, the candidate that breaks the fewest of these
+// wins, then the one nearest its own link.
 function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],boxes:PlacedNode[],width:number,height:number):{x:number;y:number}[]{
  const boxAt=(x:number,y:number,label:string):Box=>{const h=halfLabel(label);return {l:x-h,r:x+h,t:y-10,b:y+3};};
- const meet=(p:Pt,q:Box)=>p[0]>q.l&&p[0]<q.r&&p[1]>q.t&&p[1]<q.b;
  const overlap=(a:Box,b:Box)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
- const nearestLink=(x:number,y:number)=>{let best=Infinity,who=-1;items.forEach((o,j)=>o.trace.forEach(([px,py])=>{const d=(px-x)**2+(py-y)**2;if(d<best){best=d;who=j;}}));return who;};
- const reach=Math.min(96,Math.max(width,height)),offsets:[number,number][]=[];
+ const drawn=items.flatMap((o,j)=>o.trace.map(([x,y])=>({x,y,j})));
+ const reach=Math.max(width,height),offsets:[number,number][]=[];
  for(let s=-reach;s<=reach;s+=4)offsets.push([s,0],[0,s]);
  offsets.sort((p,q)=>Math.abs(p[0])+Math.abs(p[1])-Math.abs(q[0])-Math.abs(q[1]));
  const placed:Box[]=[];
  return items.map((item,i)=>{
   const label=item.link.label;
   if(!label)return {x:item.lx,y:item.ly};
-  const fits=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height&&!boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))&&!placed.some(p=>overlap(q,p))&&items.every((o,j)=>j===i||!o.trace.some(p=>meet(p,q)))&&nearestLink(x,y)===i;};
-  const spot=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).find(s=>fits(s.x,s.y))??{x:item.lx,y:item.ly};
+  const inside=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height;};
+  const violations=(x:number,y:number)=>{
+   const q=boxAt(x,y,label);
+   const blocked=boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))||placed.some(p=>overlap(q,p))?1:0;
+   let crosses=0,near=Infinity,who=-1;
+   for(const p of drawn){
+    if(p.j!==i&&p.x>q.l&&p.x<q.r&&p.y>q.t&&p.y<q.b)crosses=1;
+    const d=(p.x-x)**2+(p.y-y)**2;if(d<near){near=d;who=p.j;}
+   }
+   return blocked*4+crosses+(who===i?0:2);
+  };
+  const ownGap=(s:{x:number;y:number})=>Math.min(...item.trace.map(([px,py])=>(px-s.x)**2+(py-s.y)**2));
+  const candidates=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).filter(s=>inside(s.x,s.y));
+  const spot=candidates.find(s=>violations(s.x,s.y)===0)??(candidates.length?candidates.reduce((best,s)=>{const a=violations(s.x,s.y),b=violations(best.x,best.y);return a<b||a===b&&ownGap(s)<ownGap(best)?s:best;}):{x:item.lx,y:item.ly});
   placed.push(boxAt(spot.x,spot.y,label));
   return spot;
  });
