@@ -58,6 +58,10 @@ func (s *AnswerService) Send(ctx context.Context, confirmed bool, answers []Sitt
 	seen := map[string]bool{}
 	for i, answer := range answers {
 		results[i] = DeliveryResult{Lane: answer.Lane, Key: answer.Key}
+		if lane, ok := current[answer.Lane]; ok && lane.External != "" {
+			results[i].Accepted, results[i].Reason = answersExternal(lane, answer)
+			continue
+		}
 		lane, payload, reason := answersPrepare(answer, current, openKeys, seen)
 		if reason != "" {
 			results[i].Reason = reason
@@ -150,6 +154,32 @@ func answersPrepare(answer SittingAnswer, current map[string]Lane, openKeys map[
 		fields = append(fields, ask.Close)
 	}
 	return lane, strings.Join(fields, "\t") + "\n", ""
+}
+
+// answersExternal writes the answer file of an external ask. The file is the delivery: it closes the ask.
+func answersExternal(lane Lane, answer SittingAnswer) (bool, string) {
+	row, _ := stationLane(lane, time.Now())
+	ask := answersFindAsk(row, answer)
+	if ask == nil {
+		return false, "Ask is no longer open"
+	}
+	text, reason := answersText(answer, ask)
+	if reason != "" {
+		return false, reason
+	}
+	if text == "" || len(text) > 8192 {
+		return false, "Answer must not be empty or longer than 8192 bytes"
+	}
+	record := ExternalAnswer{Key: answer.Key, Kind: answer.Kind, Text: text, Asked: answer.Asked, AnsweredAt: time.Now().UTC()}
+	if answer.Kind == "choice" {
+		record.Choice = &answer.Choice
+	}
+	if err := writeExternalAnswer(lane.External, record); errors.Is(err, os.ErrExist) {
+		return false, "Ask is already answered"
+	} else if err != nil {
+		return false, "Answer file could not be written"
+	}
+	return true, "Accepted"
 }
 
 func answersText(answer SittingAnswer, ask *StationAsk) (string, string) {

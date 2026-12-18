@@ -3,6 +3,7 @@ import {ageWords,freshness,returnedWords,type Fleet} from './stations';
 import {minutesSince} from './sitting';
 import {askContexts,type AskCard,type AskContext} from './ask-cards';
 import {AskDiagram} from './AskDiagram';
+import {AskExtras} from './display-text';
 
 // /ask-cards: the open asks as cards, grouped by context, for reading only. The page reads the fleet the board
 // already polls; it has no choice, note or send control, and makes no request of its own.
@@ -21,6 +22,7 @@ function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
    <div><dt>context</dt><dd>{context}</dd></div>
   </dl>
   {ask.reason&&<aside className="ac-why"><b>Why it matters</b> {ask.reason}</aside>}
+  <AskExtras ask={ask}/>
   {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover}/>}
   {ask.form==='discussion'
    ?<ul className="ac-must" aria-label="Must decide">{ask.must_decide!.map((m,i)=><li key={i}>{m}</li>)}</ul>

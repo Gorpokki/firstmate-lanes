@@ -59,6 +59,7 @@ type LaneRecordAsk struct {
 	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
 	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
 	Diagram      *AskDiagram        `json:"diagram,omitempty"`
+	Pictures     []AskPicture       `json:"pictures,omitempty"` // set only for external asks, whose pictures the board serves
 	Asked        time.Time          `json:"asked"`
 	Answerable   bool               `json:"answerable"`
 }
@@ -171,6 +172,7 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 		}
 	}
 	ask.Diagram = parseAskDiagram(input.Diagram, len(ask.Choices))
+	ask.Pictures = nil // a lane record has no picture directory
 	return ask, validLaneRecordAsk(ask)
 }
 

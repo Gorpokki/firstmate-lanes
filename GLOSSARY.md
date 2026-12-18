@@ -124,6 +124,10 @@ _Avoid_: ship status, PR state
 The ASCII ship of one lane (lit, flat or as bars), which the user can turn and zoom.
 _Avoid_: hologram, viewscreen, carousel
 
+**External ask**:
+An ask that another tool keeps and the board shows from a directory; its answer goes back as a file.
+_Avoid_: mirrored ask, imported ask
+
 **Build state**:
 How far the ship of a lane is built; it shows the status of the lane.
 _Avoid_: progress

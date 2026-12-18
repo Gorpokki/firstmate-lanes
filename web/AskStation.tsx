@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {LastWord} from './display-text';
+import {AskExtras,LastWord} from './display-text';
 import {ageWords,returnedWords,stateColors,type Fleet,type Lane,type Link} from './stations';
 import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
@@ -65,6 +65,7 @@ function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,
     {ask.form==='discussion'&&!!ask.must_decide?.length&&<ul className="must" aria-label="Must decide">{ask.must_decide.map((decision,i)=><li key={`${i}-${decision}`}>{decision}</li>)}</ul>}
    </div>
    {/* the ask's own drawing, when the crew sent one: a choice under the pointer or focus marks its path */}
+   <AskExtras ask={ask}/>
    {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
    {raw&&<pre className="raw">{JSON.stringify(ask,(key,value)=>key==='answerable'?undefined:value,2)}</pre>}
    <div className="opts col">
