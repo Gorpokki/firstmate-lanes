@@ -137,11 +137,11 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
   const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!shown,list]);
  const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
  const enterLane=(event:KeyboardEvent)=>{if(shown&&!list&&!(event.target instanceof HTMLElement&&event.target.closest('button,a,summary')))onOpenLane?.(shown.lane.id);};
- const keyActions=():Record<string,(()=>void)|false>=>({s:!!shown&&(()=>save(shown,answerFor(shown,'skip'))),w:!!shown&&defer,d:!!shown&&(()=>setRaw(value=>!value)),g:!!shown&&(()=>save(shown,answerFor(shown,'grill'))),o:!!shown&&(()=>ownRef.current?.focus()),v:sit.length>0&&(()=>setList(value=>!value)),ArrowLeft:back,ArrowRight:forward,u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
+ const keyActions=():Record<string,(()=>void)|false>=>({s:!!shown&&(()=>save(shown,answerFor(shown,'skip'))),w:!!shown&&defer,d:!!shown&&(()=>setRaw(value=>!value)),g:!!shown&&(()=>save(shown,answerFor(shown,'grill'))),o:!!shown&&(()=>ownRef.current?.focus()),i:sit.length>0&&(()=>setList(value=>!value)),ArrowLeft:back,ArrowRight:forward,u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
  keyRef.current=event=>{
   if(event.metaKey||event.ctrlKey||event.altKey||event.repeat||isEditing(event.target))return;
   if(event.key==='Enter'){enterLane(event);return;}
-  if(list){const row=/^[1-9]$/.test(event.key)?sit[Number(event.key)-1]:undefined,action=row?()=>goTo(row.ref):event.key==='Escape'||event.key==='v'?()=>setList(false):undefined;if(action){event.preventDefault();action();}return;}
+  if(list){const row=/^[1-9]$/.test(event.key)?sit[Number(event.key)-1]:undefined,action=row?()=>goTo(row.ref):event.key==='Escape'||event.key==='i'?()=>setList(false):undefined;if(action){event.preventDefault();action();}return;}
   const action=/^[1-9]$/.test(event.key)?()=>choose(Number(event.key)-1):keyActions()[event.key];
   if(action){event.preventDefault();action();}
  };
@@ -159,7 +159,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {returned>0&&<p className="why">{returnedWords(returned,heldCount)}</p>}{more}
   </div></section></div>
   :list?<div className="stage"><SittingList sit={sit} answers={answers} shown={shown} open={goTo}/>
-   <div className="opts"><button className="link act" onClick={()=>setList(false)}>back to the cards<K k="v"/></button></div></div>
+   <div className="opts"><button className="link act" onClick={()=>setList(false)}>back to the cards<K k="i"/></button></div></div>
   :!shown?<div className="stage"><div className="donecol"><section className="card calm"><div className="cbar"/><div className="cmain">
    <div className="ctop"><span className="who">{!n?'Sitting done':delivery?'Sent':'Ready to send'}</span>{pips}</div>
    <p className="big">{!n?'Nothing was chosen in this sitting.':delivery?`${plural(n,'answer')} sent to Firstmate.`:`${n} ${n===1?'answer is':'answers are'} ready.`}</p>
@@ -169,7 +169,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {!delivery&&<div className="opts">
     {n>0&&<button className="link act send" disabled={!onConfirm||!ready||sending} onClick={confirm}>{sending?'sending…':`send ${plural(n,'answer')} to Firstmate`}<K k="y"/></button>}
     <button className="link act" disabled={!trail.length||sending} onClick={undo}>go back<K k="u"/></button>
-    {sit.length>0&&<button className="link act" onClick={()=>setList(true)}>list the cards<K k="v"/></button>}
+    {sit.length>0&&<button className="link act" onClick={()=>setList(true)}>list the cards<K k="i"/></button>}
    </div>}
    {!onConfirm&&!delivery&&n>0&&<p className="why">Sending is unavailable; answers have not been sent.</p>}
    {more}

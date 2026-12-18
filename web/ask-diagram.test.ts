@@ -26,7 +26,7 @@ test('a flow lays out by longest path; a back link does not push its target, and
 });
 
 test('a self-loop and a back link are drawn inside the drawing, so no part is clipped',()=>{
- const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Retry me'},{id:'c',label:'Done'}],links:[{from:'a',to:'a',label:'again'},{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'a',label:'back'}]};
+ const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Retry me'},{id:'c',label:'Done'}],links:[{from:'a',to:'a',label:'retry until it passes'},{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'a',label:'loops back on failure'}]};
  for(const vertical of [false,true]){
   const layout=layoutDiagram(looped,vertical);
   for(const link of layout.links){
@@ -35,9 +35,15 @@ test('a self-loop and a back link are drawn inside the drawing, so no part is cl
     expect(numbers[i]).toBeGreaterThanOrEqual(0);expect(numbers[i]).toBeLessThanOrEqual(layout.width);
     expect(numbers[i+1]).toBeGreaterThanOrEqual(0);expect(numbers[i+1]).toBeLessThanOrEqual(layout.height);
    }
-   if(link.label){expect(link.lx).toBeLessThanOrEqual(layout.width);expect(link.ly-10).toBeGreaterThanOrEqual(0);expect(link.ly).toBeLessThanOrEqual(layout.height);}
+   if(link.label){const half=link.label.length*6.5/2;expect(link.lx-half).toBeGreaterThanOrEqual(0);expect(link.lx+half).toBeLessThanOrEqual(layout.width);expect(link.ly-10).toBeGreaterThanOrEqual(0);expect(link.ly).toBeLessThanOrEqual(layout.height);}
   }
  }
+});
+
+test('a sequence keeps its long message labels inside the drawing, a self-loop on the last participant included',()=>{
+ const messages:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'home',label:'Home'}],links:[{from:'board',to:'home',label:'loops back on failure'},{from:'home',to:'home',label:'retry until it passes'}]};
+ const layout=layoutDiagram(messages,true);
+ for(const link of layout.links){const half=link.label!.length*6.5/2;expect(link.lx-half).toBeGreaterThanOrEqual(0);expect(link.lx+half).toBeLessThanOrEqual(layout.width);}
 });
 
 test('a sequence has one column per participant and one step per message, in order',()=>{
@@ -51,10 +57,20 @@ test('a sequence has one column per participant and one step per message, in ord
 test('a choice marks its path; a choice without one marks nothing',()=>{
  const marks=choiceMarks(flow,1)!;
  expect([...marks.nodes]).toEqual(['start','safe','done']);
- expect([...marks.links]).toEqual([1,3,4]);
+ expect([...marks.links]).toEqual([1,3]);
  expect(choiceMarks(flow,null)).toBeNull();
  expect(choiceMarks(flow,3)).toBeNull();
  expect(choiceMarks(sequence,0)).toBeNull();
+});
+
+test('a choice marks only the arrows between neighbouring steps of its ordered path, never a shortcut',()=>{
+ const links=[{from:'start',to:'cache'},{from:'cache',to:'done'},{from:'start',to:'done'}];
+ const shortcut:Diagram={kind:'flow',nodes:[{id:'start',label:'Start'},{id:'cache',label:'Cache'},{id:'done',label:'Done'}],links,choice_paths:[['start','cache','done'],['start','done']]};
+ expect([...choiceMarks(shortcut,0)!.links]).toEqual([0,1]);
+ expect([...choiceMarks(shortcut,1)!.links]).toEqual([2]);
+ const looped:Diagram={...shortcut,links:[...links,{from:'done',to:'start',label:'retry',role:'back'}]};
+ expect([...choiceMarks(looped,0)!.links]).toEqual([0,1]);
+ expect([...choiceMarks(looped,1)!.links]).toEqual([2,3]);
 });
 
 test('the legend names only the roles used, and long labels wrap to two lines',()=>{
@@ -70,7 +86,7 @@ test('the card drawing renders its boxes, arrows, legend and controls, and marks
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow,choice:0}));
  for(const text of ['Two routes','Request','Fast path','no cache','on error','main path','loops back','aria-pressed','step','save svg'])expect(html).toContain(text);
  expect(html).toContain('marked');
- expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(3); // the safe box and its two arrows
+ expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(4); // the safe box and the three arrows that are not on the path
  expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
  expect(html).not.toMatch(/<(script|foreignObject)\b/);
 });

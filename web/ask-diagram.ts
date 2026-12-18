@@ -10,6 +10,8 @@ export type Lifeline={x:number;y1:number;y2:number};
 export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[]};
 
 const W=150,H=50,PAD=14;
+// a label is centred on its anchor; about 6.5px a character, so half of it reaches each side
+const halfLabel=(text?:string)=>(text?.length??0)*3.25;
 
 // Layers by longest forward path; a link marked back, or one that closes a cycle, does not push its target down.
 function layers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
@@ -34,13 +36,13 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
  const spanAcross=across*sizeAcross+(across-1)*gapAcross;
  const pos=new Map<string,PlacedNode>();
- const top=PAD+(d.links.some(l=>l.from===l.to)?24:0),sideRoom=vertical&&back.size?30:0;
+ const top=PAD+(d.links.some(l=>l.from===l.to)?24:0),side=Math.max(PAD,vertical&&back.size?23:0,...d.links.map(l=>halfLabel(l.label)+12));
  cols.forEach((col,k)=>{const offset=(spanAcross-(col.length*sizeAcross+(col.length-1)*gapAcross))/2;col.forEach((id,i)=>{
-  const along=(vertical?top:PAD)+k*(sizeAlong+gapAlong),acrossAt=(vertical?PAD:top)+offset+i*(sizeAcross+gapAcross);
+  const along=(vertical?top:side)+k*(sizeAlong+gapAlong),acrossAt=(vertical?side:top)+offset+i*(sizeAcross+gapAcross);
   const node=d.nodes.find(n=>n.id===id)!;
   pos.set(id,{...node,x:vertical?acrossAt:along,y:vertical?along:acrossAt,w:W,h:H,step:k});
  });});
- const width=vertical?spanAcross+PAD*2+sideRoom:depth*W+(depth-1)*gapAlong+PAD*2,height=vertical?depth*H+(depth-1)*gapAlong+top+PAD+24:spanAcross+top+PAD+24;
+ const width=vertical?spanAcross+side*2:depth*W+(depth-1)*gapAlong+side*2,height=vertical?depth*H+(depth-1)*gapAlong+top+PAD+24:spanAcross+top+PAD+24;
  const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!;return {...l,...route(a,b,back.has(i),vertical,height),step:back.has(i)?depth-1:b.step};});
  return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
 }
@@ -58,14 +60,14 @@ function route(a:PlacedNode,b:PlacedNode,isBack:boolean,vertical:boolean,height:
 
 // A sequence: one column per participant, one row per message, in the order given.
 export function layoutSequence(d:Diagram):Layout{
- const colW=Math.max(120,W),rowH=44,top=PAD+H+18;
- const nodes=d.nodes.map((n,i)=>({...n,x:PAD+i*colW+(colW-W)/2+8,y:PAD,w:W-16,h:H,step:0}));
+ const colW=Math.max(120,W),rowH=44,top=PAD+H+18,side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
+ const nodes=d.nodes.map((n,i)=>({...n,x:side+i*colW+(colW-W)/2+8,y:PAD,w:W-16,h:H,step:0}));
  const mid=(id:string)=>{const n=nodes.find(item=>item.id===id)!;return n.x+n.w/2;};
  const links=d.links.map((l,j)=>{const y=top+j*rowH+rowH/2,x1=mid(l.from),x2=mid(l.to);
   if(l.from===l.to)return {...l,d:`M${x1} ${y-8} h28 v16 h-28`,lx:x1+34,ly:y-12,step:j+1};
   return {...l,d:`M${x1} ${y} L${x2} ${y}`,lx:(x1+x2)/2,ly:y-7,step:j+1};});
  const height=top+d.links.length*rowH+PAD;
- return {width:PAD*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2}))};
+ return {width:side*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2}))};
 }
 
 export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?layoutSequence(d):layoutFlow(d,vertical);
@@ -74,8 +76,8 @@ export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?lay
 export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<string>;links:Set<number>}|null{
  const path=choice==null?undefined:d.choice_paths?.[choice];
  if(!path?.length)return null;
- const nodes=new Set(path);
- return {nodes,links:new Set(d.links.flatMap((l,i)=>nodes.has(l.from)&&nodes.has(l.to)?[i]:[]))};
+ const steps=path.slice(1).map((to,k)=>[path[k],to]);
+ return {nodes:new Set(path),links:new Set(d.links.flatMap((l,i)=>steps.some(([a,b])=>(l.from===a&&l.to===b)||(l.from===b&&l.to===a))?[i]:[]))};
 }
 
 export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane'};
