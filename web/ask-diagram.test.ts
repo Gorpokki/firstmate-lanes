@@ -40,6 +40,15 @@ test('a self-loop and a back link are drawn inside the drawing, so no part is cl
  }
 });
 
+test('a back link in a vertical flow goes round every box, so its label is never drawn over a box',()=>{
+ // two boxes side by side in the middle layer: the return arrow from the last box to the first must clear both
+ const wide:Diagram={kind:'flow',nodes:[{id:'a',label:'Request'},{id:'n',label:'North'},{id:'s',label:'South'},{id:'z',label:'Arrive'}],links:[{from:'a',to:'n'},{from:'a',to:'s'},{from:'n',to:'z'},{from:'s',to:'z'},{from:'z',to:'a',label:'loops back on failure',role:'back'}]};
+ const layout=layoutDiagram(wide,true),link=layout.links[4],half=link.label!.length*6.5/2;
+ // the label's box (about 12px high above its baseline) overlaps no node box
+ for(const n of layout.nodes){const overlaps=link.lx+half>n.x&&link.lx-half<n.x+n.w&&link.ly>n.y&&link.ly-12<n.y+n.h;expect(overlaps).toBe(false);}
+ expect(link.lx+half).toBeLessThanOrEqual(layout.width);
+});
+
 test('a sequence keeps its long message labels inside the drawing, a self-loop on the last participant included',()=>{
  const messages:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'home',label:'Home'}],links:[{from:'board',to:'home',label:'loops back on failure'},{from:'home',to:'home',label:'retry until it passes'}]};
  const layout=layoutDiagram(messages,true);

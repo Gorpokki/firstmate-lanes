@@ -43,14 +43,14 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
   pos.set(id,{...node,x:vertical?acrossAt:along,y:vertical?along:acrossAt,w:W,h:H,step:k});
  });});
  const width=vertical?spanAcross+side*2:depth*W+(depth-1)*gapAlong+side*2,height=vertical?depth*H+(depth-1)*gapAlong+top+PAD+24:spanAcross+top+PAD+24;
- const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!;return {...l,...route(a,b,back.has(i),vertical,height),step:back.has(i)?depth-1:b.step};});
+ const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!;return {...l,...route(a,b,back.has(i),vertical,height,Math.max(...d.nodes.map(n=>pos.get(n.id)!.x))),step:back.has(i)?depth-1:b.step};});
  return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
 }
 
-function route(a:PlacedNode,b:PlacedNode,isBack:boolean,vertical:boolean,height:number):{d:string;lx:number;ly:number}{
+function route(a:PlacedNode,b:PlacedNode,isBack:boolean,vertical:boolean,height:number,rightmost:number):{d:string;lx:number;ly:number}{
  if(a.id===b.id){const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,lx:x+15,ly:y-20};}
  if(isBack){ // around the outside, below (or right of) every box
-  if(vertical){const x=Math.max(a.x,b.x)+W+8;return {d:`M${a.x+W} ${a.y+H/2} C${x+20} ${a.y+H/2} ${x+20} ${b.y+H/2} ${b.x+W} ${b.y+H/2}`,lx:x+4,ly:(a.y+b.y)/2+H/2};}
+  if(vertical){const x=rightmost+W+8;return {d:`M${a.x+W} ${a.y+H/2} C${x+20} ${a.y+H/2} ${x+20} ${b.y+H/2} ${b.x+W} ${b.y+H/2}`,lx:x+4,ly:Math.min(a.y,b.y)+H+35};} // the label sits in the free gap under the upper end's row, never over a box
   const y=height-14;return {d:`M${a.x+W/2} ${a.y+H} C${a.x+W/2} ${y} ${b.x+W/2} ${y} ${b.x+W/2} ${b.y+H}`,lx:(a.x+b.x)/2+W/2,ly:y-4};
  }
  if(vertical){const x1=a.x+W/2,y1=a.y+H,x2=b.x+W/2,y2=b.y,m=(y1+y2)/2;return {d:`M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`,lx:(x1+x2)/2,ly:m};}
