@@ -12,6 +12,9 @@ import numpy as np
 VERSION = 2
 TOLERANCE = 0.02
 MAX_VISIBLE_LOSS = 0.01
+WIDTH = 96
+# The low level of detail is only drawn small, so it is checked at the size it is drawn at, with a looser fit.
+LO_CHECK = {"tolerance": 0.08, "max_visible_loss": 0.05, "width": 48}
 
 
 def _diagnostics(mesh):
@@ -47,7 +50,7 @@ def checker_prerequisites():
 
 
 def validate(mesh, reference=None, tolerance=TOLERANCE,
-             max_visible_loss=MAX_VISIBLE_LOSS, prerequisites=None):
+             max_visible_loss=MAX_VISIBLE_LOSS, prerequisites=None, width=WIDTH):
     result = _diagnostics(mesh)
     if reference is None or not result["pass"]:
         return result
@@ -60,7 +63,7 @@ def validate(mesh, reference=None, tolerance=TOLERANCE,
     output = np.asarray(mesh.triangles, dtype="<f4")
     payload = struct.pack("<II", source.size, output.size) + source.tobytes() + output.tobytes()
     process = subprocess.run([bun, str(checker), str(renderer), str(tolerance),
-                              str(max_visible_loss)], input=payload, capture_output=True,
+                              str(max_visible_loss), str(width)], input=payload, capture_output=True,
                              check=True)
     checked = json.loads(process.stdout)
     result.update(checked)

@@ -2,8 +2,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const renderer=process.argv[2];
 if(!renderer)throw Error('renderer module path is required');
-const tolerance=Number(process.argv[3]??.02),limit=Number(process.argv[4]??.01);
-if(!(tolerance>0&&limit>0&&limit<1))throw Error('invalid visible-defect thresholds');
+const tolerance=Number(process.argv[3]??.02),limit=Number(process.argv[4]??.01),width=Number(process.argv[5]??96);
+if(!(tolerance>0&&limit>0&&limit<1&&Number.isInteger(width)&&width>=8))throw Error('invalid visible-defect thresholds');
 const input=await Bun.stdin.arrayBuffer();
 if(input.byteLength<8)throw Error('missing triangle counts');
 const header=new DataView(input),sourceCount=header.getUint32(0,true),outputCount=header.getUint32(4,true);
@@ -28,7 +28,7 @@ const views:{view:number;yaw:number;pitch:number;reference_pixels:number;missing
 const errors:string[]=[];
 for(let index=0;index<standard.length;index++){
  const [yaw,pitch]=standard[index]!;
- const options={width:96,height:48,mode:'blocks' as const,yaw,pitch};
+ const options={width,height:width/2,mode:'blocks' as const,yaw,pitch};
  const reference=renderHoloSurface(source,options),candidate=renderHoloSurface(output,options,reference.framing);
  let total=0,missing=0,added=0,inverted=0,maximum=0;
  for(let pixel=0;pixel<reference.depth.length;pixel++){
@@ -54,4 +54,4 @@ for(let index=0;index<standard.length;index++){
 if(!views.length)errors.push('reference has no visible sampled surface');
 const rendererHash=new Bun.CryptoHasher('sha256').update(await Bun.file(renderer).arrayBuffer()).digest('hex');
 const checkerHash=new Bun.CryptoHasher('sha256').update(await Bun.file(fileURLToPath(import.meta.url)).arrayBuffer()).digest('hex');
-console.log(JSON.stringify({pass:errors.length===0,errors,reference_checked:true,views,tolerance,max_visible_loss:limit,renderer_sha256:rendererHash,checker_sha256:checkerHash}));
+console.log(JSON.stringify({pass:errors.length===0,errors,reference_checked:true,views,tolerance,max_visible_loss:limit,width,renderer_sha256:rendererHash,checker_sha256:checkerHash}));

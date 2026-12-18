@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {spinFrameDue,spinTicks} from './animation-budget';
 import {usePageHidden} from './page-visibility';
-import {INNERS,MODES,frame,paint,render,shipMesh,type Frame,type Inner,type Mode,type Scene} from './ascii3d';
+import {INNERS,MODES,detailFor,frame,paint,render,shipMesh,type Frame,type Inner,type Mode,type Scene} from './ascii3d';
 import {CAR0,SPIN,blastFrame,blastPhase,carouselCam,carouselScene,startBlast,type Blast,type BlastPhase} from './scenes';
 import {stateColors} from './stations';
 import type {TriangleMesh} from './holo-renderer';
@@ -57,7 +57,9 @@ function drawShip(L:Loop,live:Live,pose:Pose){
  const m=shipMesh(live.mesh),tone=shipHex(live.hex),V={zoom:pose.zoom,w:L.w,h:L.h,cw:L.cw,ch:L.ch};
  if(live.blast!==pose.key){pose.key=live.blast;pose.t=0;pose.phase=null;pose.blast=live.blast===null?null:startBlast(m,pose.yaw,pose.pitch,Math.floor(live.blast));}
  if(pose.blast&&pose.blast.m!==m)pose.blast=startBlast(m,pose.yaw,pose.pitch,Math.floor(live.blast??0));
- const {scene,cam}=pose.blast?blastFrame(pose.blast,tone,pose.prog,pose.t,pose.yaw,pose.pitch,V,live.inner):{scene:carouselScene(m,live.status,tone,pose.prog,live.inner),cam:carouselCam(m,pose.yaw,pose.pitch,pose.zoom,L.w*L.cw,L.h*L.ch)};
+ let scene,cam;
+ if(pose.blast)({scene,cam}=blastFrame(pose.blast,tone,pose.prog,pose.t,pose.yaw,pose.pitch,V,live.inner));
+ else{cam=carouselCam(m,pose.yaw,pose.pitch,pose.zoom,L.w*L.cw,L.h*L.ch);scene=carouselScene(shipMesh(live.mesh,detailFor(cam.ppu,L.cw)),live.status,tone,pose.prog,live.inner);}
  render(L.f,inHue(scene,live.hex),cam,live.mode);
  paint(L.ctx,L.f,`${FONT_PX}px ${MONO}`,'#000');
  const phase=pose.blast?blastPhase(pose.blast,pose.t,V):null;

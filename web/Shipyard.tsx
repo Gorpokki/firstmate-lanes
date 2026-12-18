@@ -1,7 +1,7 @@
 import React,{forwardRef,useEffect,useImperativeHandle,useRef} from 'react';
 import {spinFrameDue} from './animation-budget';
-import {extras,frame,labelAt,paint,render,shipMesh,view,type Frame,type Mode} from './ascii3d';
-import {ISO,STILL,TOP,droneScene,fitYard,yardCols,yardLayout,yardScene,type Berth,type YardLane} from './scenes';
+import {detailFor,extras,frame,labelAt,paint,render,shipMesh,view,type Frame,type Mode} from './ascii3d';
+import {ISO,S,STILL,TOP,droneScene,fitYard,yardCols,yardLayout,yardScene,type Berth,type YardLane} from './scenes';
 import {shipHex} from './Holo';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {usePageHidden} from './page-visibility';
@@ -49,9 +49,11 @@ function aim(c:Cam,berths:Berth[],p:Props,W:number,H:number){
 // spin-frame budget. It returns whether the loop goes on: only while drones fly (Motion on, a ship in work in sight) or a change settles.
 function drawYard(L:Loop,c:Cam,p:Props,now:number):boolean{
  const ctx=L.ctx!,f=L.f!,W=L.w*L.cw,H=L.h*L.ch;
- const {berths}=yardLayout(p.lanes.map(yardLane),l=>{const ship=assignedShip(l.id,p.meshes);return ship?shipMesh(ship.mesh,0):null;},yardCols(p.lanes.length),GX,GZ);
+ const layout=(level:0|1)=>yardLayout(p.lanes.map(yardLane),l=>{const ship=assignedShip(l.id,p.meshes);return ship?shipMesh(ship.mesh,level):null;},yardCols(p.lanes.length),GX,GZ).berths;
+ let berths=layout(0);
  if(!berths.length){ctx.clearRect(0,0,W,H);c.keep=null;return false;}
  const {V,me,ppu,size}=aim(c,berths,p,W,H);
+ if(detailFor(S*ppu,L.cw))berths=layout(1); // zoomed in, the ships are drawn large: the high level of detail
  const seen=berths.filter(b=>{const q=V(b),x=W/2+c.px+q[0]*ppu,y=H/2+c.py-q[1]*ppu,m=16*ppu;return x>-m&&x<W+m&&y>-m&&y<H+m;}); // only the berths in sight are drawn
  if(!seen.length){ctx.clearRect(0,0,W,H);c.keep=null;return false;}
  const live=p.motion&&seen.some(b=>b.lane.yard==='hull'&&b.mesh);
