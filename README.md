@@ -474,7 +474,7 @@ An ask can carry one optional `diagram` (ADR 0007), which the Ask station and th
 ```
 
 `kind` is `flow` (boxes placed by their longest path) or `sequence` (one column for each node, one row for each link, in order).
-A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` is lowercase letters, digits, `-` or `_`, at most 32 characters, and unique.
+A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` starts with a lowercase letter or digit, then uses lowercase letters, digits, `-` or `_`; it is at most 32 characters and unique.
 Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`; link roles are `main`, `branch`, `error` and `back`.
 `choice_paths` is optional: entry `i` lists the node ids that choice `i` uses, and it has no more entries than the ask has choices.
 A malformed diagram is dropped and its ask is kept.

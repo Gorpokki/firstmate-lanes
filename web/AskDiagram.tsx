@@ -21,7 +21,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const later=(s:number)=>!live&&step!==null&&s>step;
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};
- const save=()=>{const svg=svgRef.current;if(!svg)return;const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download=`${diagram.title||'diagram'}.svg`.replace(/[^\w. -]+/g,'-');a.click();URL.revokeObjectURL(url);};
+ const save=()=>{const svg=svgRef.current;if(!svg)return;const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download=`${diagram.title||'diagram'}.svg`.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  const label=diagram.title||(diagram.kind==='sequence'?'Sequence':'Flow');
  return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>
