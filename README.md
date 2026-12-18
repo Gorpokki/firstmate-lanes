@@ -333,6 +333,7 @@ The **Simulation budget** GitHub workflow builds the web bundle from source, run
 | `m` | Web: motion on or off (flashes and drones) |
 | `i`, `esc` | Web Lane: the lane's list of asks; back to the station that opened it |
 | `o` | Focus/type an own answer in Ask |
+| `←`, `→`, `i`, `1`–`9` | Web Ask: previous or next card; list the sitting's cards (`i` or `esc` closes the list); `1`–`9` opens a row while the list is open |
 | `w`, `p`, `k`, `e` | Web Ask: defer, show kept answers, take crew picks, quick sitting (`s`, `g`, `u`, `y`, `n`, `1`–`4` as in the terminal; `d` shows crew text) |
 | `tab`, `shift+tab` | Next/previous terminal station |
 | `↑`, `↓` or `k`, `j` | Select a terminal lane or ask |
