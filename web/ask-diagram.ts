@@ -32,27 +32,42 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const rank=new Map<string,number>();
  cols.forEach(col=>{col.sort((a,b)=>bary(a)-bary(b));col.forEach((id,i)=>rank.set(id,i));});
  function bary(id:string){const from=d.links.filter(l=>l.to===id&&rank.has(l.from)).map(l=>rank.get(l.from)!);return from.length?from.reduce((s,r)=>s+r,0)/from.length:d.nodes.findIndex(n=>n.id===id)/100;}
- const across=Math.max(...cols.map(c=>c.length)),gapAlong=vertical?42:58,gapAcross=vertical?14:20;
+ const across=Math.max(...cols.map(c=>c.length));
+ const detour=d.links.map((l,i)=>l.from!==l.to&&(back.has(i)||layer.get(l.to)!-layer.get(l.from)!>1));
+ const lanes=d.links.flatMap((_,i)=>detour[i]?[i]:[]);
+ const selfLoops=d.links.some(l=>l.from===l.to);
+ const widestGap=Math.max(0,...d.links.flatMap((l,i)=>l.label&&!detour[i]?[2*halfLabel(l.label)+12]:[]));
+ const gapAlong=vertical?42:Math.max(58,widestGap),gapAcross=vertical?14:selfLoops?34:20;
  const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
  const spanAcross=across*sizeAcross+(across-1)*gapAcross;
+ const top=PAD+(selfLoops?24:0),side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
+ const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=vertical?PAD+24:side;
+ const channel=(k:number)=>origin+k*(sizeAlong+gapAlong)+sizeAlong+(k<depth-1?gapAlong:endAlong)/2;
+ const lane=(r:number)=>acrossStart+spanAcross+16+14*r;
+ const laneEnd=lanes.length?lane(lanes.length-1)+14:0,labelRoom=2*Math.max(0,...lanes.map(i=>halfLabel(d.links[i].label)));
+ const alongTotal=origin+depth*sizeAlong+(depth-1)*gapAlong+endAlong;
+ const acrossTotal=Math.max(acrossStart+spanAcross+(vertical?side:PAD),laneEnd+(vertical?labelRoom:0));
+ const width=vertical?acrossTotal:alongTotal,height=vertical?alongTotal:acrossTotal;
  const pos=new Map<string,PlacedNode>();
- const top=PAD+(d.links.some(l=>l.from===l.to)?24:0),side=Math.max(PAD,vertical&&back.size?23:0,...d.links.map(l=>halfLabel(l.label)+12));
  cols.forEach((col,k)=>{const offset=(spanAcross-(col.length*sizeAcross+(col.length-1)*gapAcross))/2;col.forEach((id,i)=>{
-  const along=(vertical?top:side)+k*(sizeAlong+gapAlong),acrossAt=(vertical?side:top)+offset+i*(sizeAcross+gapAcross);
+  const along=origin+k*(sizeAlong+gapAlong),acrossAt=acrossStart+offset+i*(sizeAcross+gapAcross);
   const node=d.nodes.find(n=>n.id===id)!;
   pos.set(id,{...node,x:vertical?acrossAt:along,y:vertical?along:acrossAt,w:W,h:H,step:k});
  });});
- const width=vertical?spanAcross+side*2:depth*W+(depth-1)*gapAlong+side*2,height=vertical?depth*H+(depth-1)*gapAlong+top+PAD+24:spanAcross+top+PAD+24;
- const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!;return {...l,...route(a,b,back.has(i),vertical,height,Math.max(...d.nodes.map(n=>pos.get(n.id)!.x))),step:back.has(i)?depth-1:b.step};});
+ const u=(n:PlacedNode)=>vertical?n.y:n.x,v=(n:PlacedNode)=>vertical?n.x:n.y;
+ const at=(p:number,q:number)=>vertical?{x:q,y:p}:{x:p,y:q};
+ const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!,step=back.has(i)?depth-1:b.step;
+  if(!detour[i])return {...l,...route(a,b,vertical),step};
+  const forward=b.step>a.step,ends=forward?u(b):u(b)+sizeAlong,c1=channel(a.step),c2=channel(forward?b.step-1:b.step),run=lane(lanes.indexOf(i)),mid=(c1+c2)/2,ma=v(a)+sizeAcross/2,mb=v(b)+sizeAcross/2;
+  const pts=[[u(a)+sizeAlong,ma],[c1,ma],[c1,run],[c2,run],[c2,mb],[ends,mb]].map(([p,q])=>at(p,q));
+  const label=vertical?at(mid+4,run+6+halfLabel(l.label)):at(mid,run-4);
+  return {...l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),lx:label.x,ly:label.y,step};
+ });
  return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
 }
 
-function route(a:PlacedNode,b:PlacedNode,isBack:boolean,vertical:boolean,height:number,rightmost:number):{d:string;lx:number;ly:number}{
+function route(a:PlacedNode,b:PlacedNode,vertical:boolean):{d:string;lx:number;ly:number}{
  if(a.id===b.id){const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,lx:x+15,ly:y-20};}
- if(isBack){ // around the outside, below (or right of) every box
-  if(vertical){const x=rightmost+W+8;return {d:`M${a.x+W} ${a.y+H/2} C${x+20} ${a.y+H/2} ${x+20} ${b.y+H/2} ${b.x+W} ${b.y+H/2}`,lx:x+4,ly:Math.min(a.y,b.y)+H+35};} // the label sits in the free gap under the upper end's row, never over a box
-  const y=height-14;return {d:`M${a.x+W/2} ${a.y+H} C${a.x+W/2} ${y} ${b.x+W/2} ${y} ${b.x+W/2} ${b.y+H}`,lx:(a.x+b.x)/2+W/2,ly:y-4};
- }
  if(vertical){const x1=a.x+W/2,y1=a.y+H,x2=b.x+W/2,y2=b.y,m=(y1+y2)/2;return {d:`M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`,lx:(x1+x2)/2,ly:m};}
  const x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2,m=(x1+x2)/2;
  return {d:`M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`,lx:m,ly:(y1+y2)/2-6};
