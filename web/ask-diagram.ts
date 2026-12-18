@@ -41,36 +41,49 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
  const spanAcross=across*sizeAcross+(across-1)*gapAcross;
  const top=PAD+(selfLoops?24:0),side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
- const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=vertical?PAD+24:side;
- const channel=(k:number)=>origin+k*(sizeAlong+gapAlong)+sizeAlong+(k<depth-1?gapAlong:endAlong)/2;
- const lane=(r:number)=>acrossStart+spanAcross+16+14*r;
- const laneEnd=lanes.length?lane(lanes.length-1)+14:0,labelRoom=2*Math.max(0,...lanes.map(i=>halfLabel(d.links[i].label)));
- const alongTotal=origin+depth*sizeAlong+(depth-1)*gapAlong+endAlong;
- const acrossTotal=Math.max(acrossStart+spanAcross+(vertical?side:PAD),laneEnd+(vertical?labelRoom:0));
- const width=vertical?acrossTotal:alongTotal,height=vertical?alongTotal:acrossTotal;
+ const offset=(r:number)=>4+6*r;
+ const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=Math.max(vertical?PAD+24:side,offset(lanes.length));
+ const boxEnd=acrossStart+spanAcross;
+ const lane=(r:number)=>boxEnd+16+14*r;
+ const laneLast=lanes.length?lane(lanes.length-1):boxEnd;
+ const maxHalf=Math.max(0,...lanes.map(i=>halfLabel(d.links[i].label)));
  const pos=new Map<string,PlacedNode>();
- cols.forEach((col,k)=>{const offset=(spanAcross-(col.length*sizeAcross+(col.length-1)*gapAcross))/2;col.forEach((id,i)=>{
-  const along=origin+k*(sizeAlong+gapAlong),acrossAt=acrossStart+offset+i*(sizeAcross+gapAcross);
+ cols.forEach((col,k)=>{const slack=(spanAcross-(col.length*sizeAcross+(col.length-1)*gapAcross))/2;col.forEach((id,i)=>{
+  const along=origin+k*(sizeAlong+gapAlong),acrossAt=acrossStart+slack+i*(sizeAcross+gapAcross);
   const node=d.nodes.find(n=>n.id===id)!;
   pos.set(id,{...node,x:vertical?acrossAt:along,y:vertical?along:acrossAt,w:W,h:H,step:k});
  });});
  const u=(n:PlacedNode)=>vertical?n.y:n.x,v=(n:PlacedNode)=>vertical?n.x:n.y;
  const at=(p:number,q:number)=>vertical?{x:q,y:p}:{x:p,y:q};
+ const sides=new Map<string,{port:string;node:PlacedNode;other:number}[]>();
+ const attach=(key:string,port:string,node:PlacedNode,other:PlacedNode)=>sides.set(key,[...(sides.get(key)??[]),{port,node,other:v(other)}]);
+ d.links.forEach((l,i)=>{if(l.from===l.to)return;const a=pos.get(l.from)!,b=pos.get(l.to)!,forward=b.step>a.step;
+  attach(`${l.from}>`,`${i}s`,a,b);attach(`${l.to}${forward?'<':'>'}`,`${i}d`,b,a);});
+ const port=new Map<string,number>();
+ for(const list of sides.values()){list.sort((p,q)=>p.other-q.other);list.forEach((e,k)=>port.set(e.port,v(e.node)+sizeAcross*(k+1)/(list.length+1)));}
+ const detourAt=(i:number)=>{const l=d.links[i],a=pos.get(l.from)!,b=pos.get(l.to)!,forward=b.step>a.step,r=lanes.indexOf(i),o=offset(r);
+  const c1=u(a)+sizeAlong+o,c2=forward?u(b)-o:u(b)+sizeAlong+o;
+  return {c1,c2,mid:(c1+c2)/2,ends:forward?u(b):u(b)+sizeAlong,run:lane(r)};};
+ const labelAt=new Map<number,number>();
+ if(vertical){let last=-Infinity;for(const i of [...lanes].sort((p,q)=>detourAt(p).mid-detourAt(q).mid)){const y=Math.max(detourAt(i).mid+4,last+14);labelAt.set(i,y);last=y;}}
+ const labelBottom=labelAt.size?Math.max(...labelAt.values())+4:0;
+ const alongTotal=Math.max(origin+depth*sizeAlong+(depth-1)*gapAlong+endAlong,labelBottom);
+ const acrossTotal=Math.max(boxEnd+(vertical?side:PAD),lanes.length?laneLast+(vertical?22+2*maxHalf:14):0);
+ const width=vertical?acrossTotal:alongTotal,height=vertical?alongTotal:acrossTotal;
  const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!,step=back.has(i)?depth-1:b.step;
-  if(!detour[i])return {...l,...route(a,b,vertical),step};
-  const forward=b.step>a.step,ends=forward?u(b):u(b)+sizeAlong,c1=channel(a.step),c2=channel(forward?b.step-1:b.step),run=lane(lanes.indexOf(i)),mid=(c1+c2)/2,ma=v(a)+sizeAcross/2,mb=v(b)+sizeAcross/2;
-  const pts=[[u(a)+sizeAlong,ma],[c1,ma],[c1,run],[c2,run],[c2,mb],[ends,mb]].map(([p,q])=>at(p,q));
-  const label=vertical?at(mid+4,run+6+halfLabel(l.label)):at(mid,run-4);
-  return {...l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),lx:label.x,ly:label.y,step};
+  if(l.from===l.to)return {...l,...loop(a),step};
+  const pa=port.get(`${i}s`)!,pb=port.get(`${i}d`)!;
+  if(!detour[i]){const start=u(a)+sizeAlong,m=(start+u(b))/2,p=at(start,pa),c1=at(m,pa),c2=at(m,pb),q=at(u(b),pb),lab=at(m,(pa+pb)/2+(vertical?0:-6));
+   return {...l,d:`M${p.x} ${p.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${q.x} ${q.y}`,lx:lab.x,ly:lab.y,step};}
+  const g=detourAt(i),pts=[[u(a)+sizeAlong,pa],[g.c1,pa],[g.c1,g.run],[g.c2,g.run],[g.c2,pb],[g.ends,pb]].map(([p,q])=>at(p,q));
+  const lab=vertical?at(labelAt.get(i)!,laneLast+22+halfLabel(l.label)):at(g.mid,g.run-4);
+  return {...l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),lx:lab.x,ly:lab.y,step};
  });
  return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
 }
 
-function route(a:PlacedNode,b:PlacedNode,vertical:boolean):{d:string;lx:number;ly:number}{
- if(a.id===b.id){const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,lx:x+15,ly:y-20};}
- if(vertical){const x1=a.x+W/2,y1=a.y+H,x2=b.x+W/2,y2=b.y,m=(y1+y2)/2;return {d:`M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`,lx:(x1+x2)/2,ly:m};}
- const x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2,m=(x1+x2)/2;
- return {d:`M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`,lx:m,ly:(y1+y2)/2-6};
+function loop(a:PlacedNode):{d:string;lx:number;ly:number}{
+ const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,lx:x+15,ly:y-20};
 }
 
 // A sequence: one column per participant, one row per message, in the order given.

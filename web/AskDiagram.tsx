@@ -35,7 +35,6 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
    {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${l.role==='main'||marks?.links.has(i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
     <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={l.role==='branch'||l.role==='back'?'6 5':undefined} markerEnd="url(#dg-arrow)"/>
-    {l.label&&<text x={l.lx} y={l.ly} fontSize="12" textAnchor="middle" fill="#D9CDBD" stroke="#000" strokeWidth="3" paintOrder="stroke">{l.label}</text>}
    </g>;})}
    {layout.nodes.map(n=>{const [bg,edge]=fillOf(n.role),on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),note=n.note?wrap(n.note,24)[0]:'';
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
@@ -45,6 +44,9 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
      {lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
      {note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
     </g>;})}
+   {layout.links.map((l,i)=>l.label&&<g key={`label${i}`} className={`dg-s${later(l.step)?' dg-later':''}${!marks||marks.links.has(i)?'':' dg-dim'}`} style={{'--s':l.step} as React.CSSProperties}>
+    <text x={l.lx} y={l.ly} fontSize="12" textAnchor="middle" fill="#D9CDBD" stroke="#000" strokeWidth="3" paintOrder="stroke">{l.label}</text>
+   </g>)}
   </svg>
   {legend.length>0&&<ul className="dg-legend" aria-label="Legend">{legend.map(item=><li key={item.kind+item.role}>
    {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1]}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:item.role==='branch'||item.role==='back'?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}

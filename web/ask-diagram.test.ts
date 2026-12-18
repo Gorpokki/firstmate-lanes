@@ -11,6 +11,7 @@ const sequence:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'h
 const shortcut:Diagram={kind:'flow',nodes:[{id:'start',label:'Start'},{id:'cache',label:'Cache'},{id:'done',label:'Done'}],links:[{from:'start',to:'cache'},{from:'cache',to:'done'},{from:'start',to:'done'}],choice_paths:[['start','cache','done'],['start','done']]};
 const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Retry me'},{id:'c',label:'Done'}],links:[{from:'a',to:'a',label:'retry until it passes'},{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'a',label:'loops back on failure'}]};
 const wide:Diagram={kind:'flow',nodes:[{id:'a',label:'Request'},{id:'n',label:'North'},{id:'s',label:'South'},{id:'z',label:'Arrive'}],links:[{from:'a',to:'n'},{from:'a',to:'s'},{from:'n',to:'z'},{from:'s',to:'z'},{from:'z',to:'a',label:'loops back on failure',role:'back'}]};
+const fan:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'Plan'},{id:'c',label:'Check'},{id:'d',label:'Fix'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'b',to:'d'},{from:'c',to:'a',label:'retry later',role:'back'},{from:'d',to:'a',label:'give up and restart',role:'back'}]};
 const selfRow:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'South'},{id:'c',label:'North'}],links:[{from:'a',to:'b',label:'in bad weather'},{from:'a',to:'c'},{from:'c',to:'c',label:'retry until it passes'},{from:'c',to:'a',label:'loops back on failure',role:'back'}]};
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
@@ -75,15 +76,29 @@ test('no arrow runs through a box it does not join, in either orientation',()=>{
  }
 });
 
-test('every link label sits inside the drawing and clear of every box, in either orientation',()=>{
- for(const diagram of [flow,looped,wide,selfRow]){
+test('every link label sits inside the drawing, clear of every box and of every other label, in either orientation',()=>{
+ for(const diagram of [flow,looped,wide,selfRow,fan]){
   for(const vertical of [false,true]){
-   const layout=layoutDiagram(diagram,vertical);
-   for(const link of layout.links.filter(l=>l.label)){
-    const half=link.label!.length*6.5/2,left=link.lx-half,right=link.lx+half,top=link.ly-10,bottom=link.ly+3;
+   const layout=layoutDiagram(diagram,vertical),rect=(link:(typeof layout.links)[number])=>{const half=link.label!.length*6.5/2;return {left:link.lx-half,right:link.lx+half,top:link.ly-10,bottom:link.ly+3};};
+   const labelled=layout.links.filter(l=>l.label);
+   for(const link of labelled){
+    const {left,right,top,bottom}=rect(link);
     expect(left>=0&&right<=layout.width&&top>=0&&bottom<=layout.height).toBe(true);
     expect(layout.nodes.filter(n=>right>n.x&&left<n.x+n.w&&bottom>n.y&&top<n.y+n.h).map(n=>n.id)).toEqual([]);
    }
+   labelled.forEach((p,i)=>labelled.slice(i+1).forEach(q=>{const a=rect(p),b=rect(q);expect(a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom).toBe(false);}));
+  }
+ }
+});
+
+test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
+ for(const diagram of [flow,shortcut,looped,wide,fan]){
+  for(const vertical of [false,true]){
+   const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
+   const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
+   for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++)expect(Math.hypot(ends[i][0]-ends[j][0],ends[i][1]-ends[j][1])).toBeGreaterThan(1);
+   // a crossing touches one or two sample points; running along another arrow touches a stretch of them
+   paths.forEach((p,i)=>paths.slice(i+1).forEach(q=>expect(p.filter(([x,y])=>q.some(([s,t])=>Math.abs(x-s)<0.5&&Math.abs(y-t)<0.5)).length).toBeLessThanOrEqual(2)));
   }
  }
 });
@@ -134,7 +149,7 @@ test('the card drawing renders its boxes, arrows, legend and controls, and marks
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow,choice:0}));
  for(const text of ['Two routes','Request','Fast path','no cache','on error','main path','loops back','aria-pressed','step','save svg'])expect(html).toContain(text);
  expect(html).toContain('marked');
- expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(4); // the safe box and the three arrows that are not on the path
+ expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(6); // the safe box, the three arrows and the two labels that are not on the path
  expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
  expect(html).not.toMatch(/<(script|foreignObject)\b/);
 });
