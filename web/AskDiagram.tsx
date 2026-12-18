@@ -82,13 +82,16 @@ export function saveWebm(copy:SVGSVGElement,width:number,height:number,name:stri
  const draw=(img:HTMLImageElement)=>g.drawImage(img,0,0,c.width,c.height);
  const play=()=>{
   const chunks:Blob[]=[],rec=new MediaRecorder(c.captureStream(FPS),{mimeType:'video/webm'});
+  let t0=0,hiddenAt=0;
+  // a hidden page stops the frame loop, so the recording pauses with it and the clock skips the hidden time
+  const visibility=()=>{if(document.hidden){hiddenAt=performance.now();rec.pause();}else{t0+=performance.now()-hiddenAt;rec.resume();}};
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});if(blob.size)download(blob,name);done(blob.size>0);};
-  draw(frames[0]);rec.start();const t0=performance.now();
-  const tick=()=>{const i=Math.floor((performance.now()-t0)/1000*FPS);if(i>=count)return rec.stop();draw(frames[i]);requestAnimationFrame(tick);};
+  draw(frames[0]);rec.start();t0=performance.now();document.addEventListener('visibilitychange',visibility);if(document.hidden)visibility();
+  const tick=()=>{const i=Math.floor((performance.now()-t0)/1000*FPS);if(i>=count){document.removeEventListener('visibilitychange',visibility);return rec.stop();}draw(frames[i]);requestAnimationFrame(tick);};
   requestAnimationFrame(tick);
  };
- const next=()=>{if(frames.length===count)return play();poseAt(copy,frames.length/FPS);svgImage(xml.serializeToString(copy),img=>{frames.push(img);next();},()=>done(false));};
+ const next=()=>{try{if(frames.length===count)return play();poseAt(copy,frames.length/FPS);svgImage(xml.serializeToString(copy),img=>{frames.push(img);next();},()=>done(false));}catch{done(false);}};
  next();
 }
 
