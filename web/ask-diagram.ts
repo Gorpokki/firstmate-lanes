@@ -64,26 +64,57 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const detourAt=(i:number)=>{const l=d.links[i],a=pos.get(l.from)!,b=pos.get(l.to)!,forward=b.step>a.step,r=lanes.indexOf(i),o=offset(r);
   const c1=u(a)+sizeAlong+o,c2=forward?u(b)-o:u(b)+sizeAlong+o;
   return {c1,c2,mid:(c1+c2)/2,ends:forward?u(b):u(b)+sizeAlong,run:lane(r)};};
- const labelAt=new Map<number,number>();
- if(vertical){let last=-Infinity;for(const i of [...lanes].sort((p,q)=>detourAt(p).mid-detourAt(q).mid)){const y=Math.max(detourAt(i).mid+4,last+14);labelAt.set(i,y);last=y;}}
- const labelBottom=labelAt.size?Math.max(...labelAt.values())+4:0;
- const alongTotal=Math.max(origin+depth*sizeAlong+(depth-1)*gapAlong+endAlong,labelBottom);
+ const alongTotal=origin+depth*sizeAlong+(depth-1)*gapAlong+endAlong;
  const acrossTotal=Math.max(boxEnd+(vertical?side:PAD),lanes.length?laneLast+(vertical?22+2*maxHalf:14):0);
  const width=vertical?acrossTotal:alongTotal,height=vertical?alongTotal:acrossTotal;
- const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!,step=back.has(i)?depth-1:b.step;
-  if(l.from===l.to)return {...l,...loop(a),step};
+ const built=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!,step=back.has(i)?depth-1:b.step;
+  if(l.from===l.to){const x=a.x+a.w-24,y=a.y;
+   return {link:l,d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,trace:bezier([x,y],[x,y-22],[x+30,y-22],[x+30,y]),lx:x+15,ly:y-20,step};}
   const pa=port.get(`${i}s`)!,pb=port.get(`${i}d`)!;
   if(!detour[i]){const start=u(a)+sizeAlong,m=(start+u(b))/2,p=at(start,pa),c1=at(m,pa),c2=at(m,pb),q=at(u(b),pb),lab=at(m,(pa+pb)/2+(vertical?0:-6));
-   return {...l,d:`M${p.x} ${p.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${q.x} ${q.y}`,lx:lab.x,ly:lab.y,step};}
+   return {link:l,d:`M${p.x} ${p.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${q.x} ${q.y}`,trace:bezier([p.x,p.y],[c1.x,c1.y],[c2.x,c2.y],[q.x,q.y]),lx:lab.x,ly:lab.y,step};}
   const g=detourAt(i),pts=[[u(a)+sizeAlong,pa],[g.c1,pa],[g.c1,g.run],[g.c2,g.run],[g.c2,pb],[g.ends,pb]].map(([p,q])=>at(p,q));
-  const lab=vertical?at(labelAt.get(i)!,laneLast+22+halfLabel(l.label)):at(g.mid,g.run-4);
-  return {...l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),lx:lab.x,ly:lab.y,step};
+  const lab=vertical?at(g.mid+4,laneLast+22+halfLabel(l.label)):at(g.mid,g.run-4);
+  return {link:l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),trace:polyline(pts.map(p=>[p.x,p.y] as Pt)),lx:lab.x,ly:lab.y,step};
  });
- return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
+ const spots=placeLabels(built,d.nodes.map(n=>pos.get(n.id)!),width,height);
+ return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[]};
 }
 
-function loop(a:PlacedNode):{d:string;lx:number;ly:number}{
- const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} C${x} ${y-22} ${x+30} ${y-22} ${x+30} ${y}`,lx:x+15,ly:y-20};
+type Pt=[number,number];
+type Box={l:number;r:number;t:number;b:number};
+
+function bezier(p:Pt,c1:Pt,c2:Pt,q:Pt):Pt[]{
+ const out:Pt[]=[];
+ for(let s=0;s<=40;s++){const t=s/40,m=1-t;out.push([0,1].map(k=>m*m*m*p[k]+3*m*m*t*c1[k]+3*m*t*t*c2[k]+t*t*t*q[k]) as Pt);}
+ return out;
+}
+
+function polyline(pts:Pt[]):Pt[]{
+ const out:Pt[]=[];
+ for(let k=0;k+1<pts.length;k++){const [x1,y1]=pts[k],[x2,y2]=pts[k+1],n=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/3));for(let s=0;s<n;s++)out.push([x1+(x2-x1)*s/n,y1+(y2-y1)*s/n]);}
+ out.push(pts[pts.length-1]);
+ return out;
+}
+
+// Every label takes its own spot: its preferred one when that is free, else the nearest free one inside the drawing.
+// Free means clear of every box, every other label and every other link's drawn path.
+function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],boxes:PlacedNode[],width:number,height:number):{x:number;y:number}[]{
+ const boxAt=(x:number,y:number,label:string):Box=>{const h=halfLabel(label);return {l:x-h,r:x+h,t:y-10,b:y+3};};
+ const meet=(p:Pt,q:Box)=>p[0]>q.l&&p[0]<q.r&&p[1]>q.t&&p[1]<q.b;
+ const overlap=(a:Box,b:Box)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
+ const reach=Math.max(width,height),offsets:[number,number][]=[];
+ for(let s=-reach;s<=reach;s+=4)offsets.push([s,0],[0,s]);
+ offsets.sort((p,q)=>Math.abs(p[0])+Math.abs(p[1])-Math.abs(q[0])-Math.abs(q[1]));
+ const placed:Box[]=[];
+ return items.map((item,i)=>{
+  const label=item.link.label;
+  if(!label)return {x:item.lx,y:item.ly};
+  const fits=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height&&!boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))&&!placed.some(p=>overlap(q,p))&&items.every((o,j)=>j===i||!o.trace.some(p=>meet(p,q)));};
+  const spot=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).find(s=>fits(s.x,s.y))??{x:item.lx,y:item.ly};
+  placed.push(boxAt(spot.x,spot.y,label));
+  return spot;
+ });
 }
 
 // A sequence: one column per participant, one row per message, in the order given.

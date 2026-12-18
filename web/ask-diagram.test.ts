@@ -13,6 +13,10 @@ const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'R
 const wide:Diagram={kind:'flow',nodes:[{id:'a',label:'Request'},{id:'n',label:'North'},{id:'s',label:'South'},{id:'z',label:'Arrive'}],links:[{from:'a',to:'n'},{from:'a',to:'s'},{from:'n',to:'z'},{from:'s',to:'z'},{from:'z',to:'a',label:'loops back on failure',role:'back'}]};
 const fan:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'Plan'},{id:'c',label:'Check'},{id:'d',label:'Fix'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'b',to:'d'},{from:'c',to:'a',label:'retry later',role:'back'},{from:'d',to:'a',label:'give up and restart',role:'back'}]};
 const selfRow:Diagram={kind:'flow',nodes:[{id:'a',label:'Ask'},{id:'b',label:'South'},{id:'c',label:'North'}],links:[{from:'a',to:'b',label:'in bad weather'},{from:'a',to:'c'},{from:'c',to:'c',label:'retry until it passes'},{from:'c',to:'a',label:'loops back on failure',role:'back'}]};
+const branches:Diagram={kind:'flow',nodes:[{id:'a',label:'Review'},{id:'b',label:'Ship'},{id:'c',label:'Revise'}],links:[{from:'a',to:'b',label:'when it is approved'},{from:'a',to:'c',label:'when it is rejected'}]};
+const selfAfter:Diagram={kind:'flow',nodes:[{id:'build',label:'Build'},{id:'test',label:'Test'}],links:[{from:'build',to:'test',label:'when the build passes'},{from:'test',to:'test',label:'retry'}]};
+const retries:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Work'},{id:'c',label:'Check'},{id:'d',label:'Done'}],links:[{from:'a',to:'b'},{from:'a',to:'c',label:'to c fallback'},{from:'b',to:'d'},{from:'c',to:'d'},{from:'d',to:'a',label:'retry later',role:'back'},{from:'c',to:'a',label:'give up',role:'back'}]};
+const skips:Diagram={kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'},{id:'d',label:'D'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'a',to:'d',label:'shortcut'},{from:'b',to:'d',label:'mid skip'}]};
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
  for(const vertical of [false,true]){
@@ -77,7 +81,7 @@ test('no arrow runs through a box it does not join, in either orientation',()=>{
 });
 
 test('every link label sits inside the drawing, clear of every box and of every other label, in either orientation',()=>{
- for(const diagram of [flow,looped,wide,selfRow,fan]){
+ for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),rect=(link:(typeof layout.links)[number])=>{const half=link.label!.length*6.5/2;return {left:link.lx-half,right:link.lx+half,top:link.ly-10,bottom:link.ly+3};};
    const labelled=layout.links.filter(l=>l.label);
@@ -87,12 +91,13 @@ test('every link label sits inside the drawing, clear of every box and of every 
     expect(layout.nodes.filter(n=>right>n.x&&left<n.x+n.w&&bottom>n.y&&top<n.y+n.h).map(n=>n.id)).toEqual([]);
    }
    labelled.forEach((p,i)=>labelled.slice(i+1).forEach(q=>{const a=rect(p),b=rect(q);expect(a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom).toBe(false);}));
+   labelled.forEach(p=>{const a=rect(p);layout.links.filter(q=>q!==p).forEach(q=>expect(sampled(q.d).filter(([x,y])=>x>a.left&&x<a.right&&y>a.top&&y<a.bottom)).toEqual([]));});
   }
  }
 });
 
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
- for(const diagram of [flow,shortcut,looped,wide,fan]){
+ for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips]){
   for(const vertical of [false,true]){
    const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
    const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
