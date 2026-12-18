@@ -1,5 +1,5 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
+import {choiceMarks,layoutDiagram,legendOf,wrap,type Axis,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
 import {usePageHidden} from './page-visibility';
 
 // The card's drawing: boxes and arrows from the ask's own diagram field (ADR 0007).
@@ -12,14 +12,14 @@ const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#
 const strokes:Record<string,string>={main:'#FFCC99',branch:'#B58FB8',error:'#E5484D',back:'#8F8477'};
 const fillOf=(role?:string)=>fills[role||'step']||fills.step;
 const strokeOf=(role?:string)=>strokes[role||'']||'#A89C8E';
-const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle',erd:'Tables',class:'Classes',tree:'Tree'};
+const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle',erd:'Tables',class:'Classes',tree:'Tree',timeline:'Timeline',waterfall:'Waterfall'};
 // What each end of a link shows. Flows point at their target; tables and classes mark how the two ends relate,
 // and a plain link between them, or between a parent and its child in a tree, has no head.
 type Ends={start?:string;end?:string;dashed?:boolean};
 const linkEnds:Record<string,Ends>={'one-one':{start:'one',end:'one'},'one-many':{start:'one',end:'many'},'many-many':{start:'many',end:'many'},
  inherits:{end:'tri'},realizes:{end:'tri',dashed:true},composes:{start:'diamond'},uses:{end:'open',dashed:true},branch:{end:'arrow',dashed:true},back:{end:'arrow',dashed:true}};
 const tableKind=(kind:DiagramKind)=>kind==='erd'||kind==='class';
-const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(tableKind(kind)||kind==='tree'?{}:{end:'arrow'});
+const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(tableKind(kind)||kind==='tree'||kind==='waterfall'?{}:{end:'arrow'});
 const markerUrl=(name?:string)=>name?`url(#dg-${name})`:undefined;
 // one marker per head; "auto-start-reverse" turns a start head round, so every head is drawn pointing at its box
 const MARKERS=<defs>
@@ -54,7 +54,7 @@ export function savePng(xml:string,width:number,height:number,name:string,onFail
 // A table box: the name in the header (an interface named as one above it), then one row per field,
 // its key on the left and its type on the right.
 function TableText({n}:{n:PlacedNode}){
- const head=n.role==='interface'?12:0,fit=(s:string,max:number)=>s.length>max?s.slice(0,max-1)+'…':s;
+ const head=n.role==='interface'?12:0;
  return <>
   {head>0&&<text x={n.x+n.w/2} y={n.y+13} fontSize="10.5" textAnchor="middle" fill="#C6B8A8">«interface»</text>}
   <text x={n.x+n.w/2} y={n.y+head+19} fontSize="14" fontWeight="600" textAnchor="middle" fill="#FFE6CC" fontStyle={n.role==='abstract'?'italic':undefined}>{fit(n.label,22)}</text>
@@ -64,6 +64,29 @@ function TableText({n}:{n:PlacedNode}){
    <text x={n.x+(f.key?34:8)} y={y} fontSize="12" fill="#FFE6CC">{name}</text>
    {type&&<text x={n.x+n.w-6} y={y} fontSize="11" textAnchor="end" fill="#A89C8E">{type}</text>}
   </g>;})}
+ </>;
+}
+
+const fit=(s:string,max:number)=>s.length>max?s.slice(0,max-1)+'…':s;
+
+// A time scale: a mark across the line at each tick, with its label above a level line or left of an upright one.
+function AxisLine({axis}:{axis:Axis}){
+ const level=axis.y1===axis.y2;
+ return <g className="dg-axis">
+  <line x1={axis.x1} y1={axis.y1} x2={axis.x2} y2={axis.y2} stroke="#7A6E78"/>
+  {axis.ticks.map((t,i)=><g key={i}>
+   <line x1={level?t.x:t.x-4} y1={level?t.y-4:t.y} x2={level?t.x:t.x+4} y2={level?t.y+4:t.y} stroke="#C6B8A8"/>
+   {t.label&&<text x={level?t.x:t.x-8} y={level?t.y-8:t.y+4} fontSize="11" textAnchor={level?'middle':'end'} fill="#A89C8E">{t.label}</text>}
+  </g>)}
+ </g>;
+}
+
+// A waterfall row: the label left of its bar, cut to fit before the bar, and the span's length after the bar.
+function RowText({n}:{n:PlacedNode}){
+ const left=n.labelX??0;
+ return <>
+  <text x={left} y={n.y+n.h/2+4} fontSize="12.5" fill="#FFE6CC">{fit(n.label,Math.max(4,Math.floor((n.x-left-8)/6.5)))}</text>
+  <text x={n.x+n.w+6} y={n.y+n.h/2+4} fontSize="11" fill="#A89C8E">{n.note}</text>
  </>;
 }
 
@@ -83,7 +106,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
- const tables=tableKind(diagram.kind),wide=tables||diagram.kind==='tree';
+ const tables=tableKind(diagram.kind),wide=tables||['tree','timeline','waterfall'].includes(diagram.kind);
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
@@ -108,17 +131,19 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    {MARKERS}
    {layout.frames.map(f=><g key={f.label} className="dg-frame"><rect x={f.x} y={f.y} width={f.w} height={f.h} rx={10} fill="#ffffff08" stroke="#5E5560" strokeDasharray="6 4"/><text x={f.x+10} y={f.y+15} fontSize="12" fill="#B58FB8" letterSpacing=".06em">{f.label.length>Math.floor((f.w-16)/7)?f.label.slice(0,Math.floor((f.w-16)/7)-1)+'…':f.label}</text></g>)}
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
+   {layout.axis&&<AxisLine axis={layout.axis}/>}
    {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i),ends=endsOf(diagram.kind,l.role);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
     <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={ends.dashed?'6 5':undefined} markerStart={markerUrl(ends.start)} markerEnd={markerUrl(ends.end)}/>
    </g>;})}
-   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=tables,lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
+   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=tables,lines=wrap(n.label),room=Math.floor(n.w/6.2),wrapped=n.note?wrap(n.note,room):[],note=wrapped.length>1?wrapped[0].slice(0,room-1)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>
      <Shape n={n} kind={diagram.kind} marked={!!marks?.nodes.has(n.id)}/>
      {table&&<TableText n={n}/>}
-     {!table&&lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
-     {!table&&note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
+     {n.labelX!==undefined&&<RowText n={n}/>}
+     {!table&&n.labelX===undefined&&lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
+     {!table&&n.labelX===undefined&&note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
     </g>;})}
    {layout.links.map((l,i)=>l.label&&<g key={`label${i}`} className={`dg-s${later(l.step)?' dg-later':''}${!marks||marks.links.has(i)?'':' dg-dim'}`} style={{'--s':l.step} as React.CSSProperties}>
     <text x={l.lx} y={l.ly} fontSize="12" textAnchor="middle" fill="#D9CDBD" stroke="#000" strokeWidth="3" paintOrder="stroke">{l.label}</text>

@@ -1,17 +1,20 @@
 // An ask's drawing (ADR 0007): where its boxes and arrows go, and in which step each one appears.
 // Pure layout, no DOM, so the tests can check it.
 export type DiagramField={name:string;type?:string;key?:string};
-export type DiagramNode={id:string;label:string;note?:string;role?:string;group?:string;fields?:DiagramField[]};
+export type DiagramNode={id:string;label:string;note?:string;role?:string;group?:string;fields?:DiagramField[];at?:string;start?:number;end?:number};
 export type DiagramLink={from:string;to:string;label?:string;role?:string};
-export type DiagramKind='flow'|'sequence'|'architecture'|'dataflow'|'lifecycle'|'erd'|'class'|'tree';
+export type DiagramKind='flow'|'sequence'|'architecture'|'dataflow'|'lifecycle'|'erd'|'class'|'tree'|'timeline'|'waterfall';
 export type Diagram={kind:DiagramKind;title?:string;nodes:DiagramNode[];links:DiagramLink[];choice_paths?:string[][]};
 
-export type PlacedNode=DiagramNode&{x:number;y:number;w:number;h:number;step:number};
+// labelX: a waterfall row's label sits left of its bar, starting there, instead of inside the box
+export type PlacedNode=DiagramNode&{x:number;y:number;w:number;h:number;step:number;labelX?:number};
 export type PlacedLink=DiagramLink&{d:string;lx:number;ly:number;step:number};
 export type Lifeline={x:number;y1:number;y2:number};
 // a named group of an architecture: the frame drawn round its boxes
 export type Frame={label:string;x:number;y:number;w:number;h:number};
-export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[];frames:Frame[]};
+// the time scale of a timeline or waterfall: a line with a mark, and maybe a label, at each tick
+export type Axis={x1:number;y1:number;x2:number;y2:number;ticks:{x:number;y:number;label:string}[]};
+export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[];frames:Frame[];axis?:Axis};
 
 const W=150,H=50,PAD=14;
 // a label is centred on its anchor; about 6.5px a character, so half of it reaches each side
@@ -275,8 +278,95 @@ export function layoutTree(d:Diagram,vertical:boolean):Layout{
  return {width,height,steps:Math.max(...nodes.map(n=>n.step))+1,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:[]};
 }
 
+const MIN=60000,HOUR=60*MIN,DAY=24*HOUR;
+const CLOCK_STEPS=[MIN,5*MIN,15*MIN,30*MIN,HOUR,3*HOUR,6*HOUR,12*HOUR,DAY,2*DAY,7*DAY,14*DAY,30*DAY,91*DAY,182*DAY,365*DAY,730*DAY,1826*DAY];
+// at most `most` ticks: the smallest step from the list that fits, on its multiples
+function ticksOf(min:number,max:number,steps:number[],most=6):{step:number;at:number[]}{
+ const step=steps.find(s=>(max-min)/s<=most)??steps[steps.length-1],at:number[]=[];
+ for(let v=Math.ceil(min/step)*step;v<=max;v+=step)at.push(v);
+ return {step,at};
+}
+const DURATION_STEPS=[0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
+// times are shown in UTC, so a drawing reads the same everywhere
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function clockLabel(t:number,step:number):string{
+ const d=new Date(t);
+ if(step<DAY)return d.toISOString().slice(11,16);
+ return step<365*DAY?`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`:String(d.getUTCFullYear());
+}
+export const eventTime=(t:number)=>{const iso=new Date(t).toISOString();return t%DAY?`${iso.slice(0,10)} ${iso.slice(11,16)}`:iso.slice(0,10);};
+export const duration=(ms:number)=>ms>=1000?`${+(ms/1000).toFixed(2)} s`:`${+ms.toFixed(1)} ms`;
+const linePath=(pts:Pt[])=>'M'+pts.map(p=>`${p[0]} ${p[1]}`).join(' L');
+// a date alone parses as midnight UTC, the way the server reads it
+const timeOf=(n:DiagramNode)=>Date.parse(n.at??'');
+
+// A timeline puts each event on a clock. A wide screen runs time left to right, with a band for each group of
+// events; a phone runs it top down in one column and names the group in the box. Boxes that would overlap are
+// pushed along in time order, so a crowded moment stays readable; each box shows its exact time.
+export function layoutTimeline(d:Diagram,vertical:boolean):Layout{
+ const EW=vertical?180:140,EH=46,GAP=12,times=new Map(d.nodes.map(n=>[n.id,timeOf(n)]));
+ const order=[...d.nodes].sort((a,b)=>times.get(a.id)!-times.get(b.id)!),rank=new Map(order.map((n,i)=>[n.id,i]));
+ const min=Math.min(...times.values()),max=Math.max(...times.values(),min+DAY),{step,at:tickAt}=ticksOf(min,max,CLOCK_STEPS);
+ const lanes=[...new Set(d.nodes.map(n=>n.group??''))],banded=!vertical&&lanes.some(Boolean);
+ const note=(n:DiagramNode)=>[eventTime(times.get(n.id)!),vertical?n.group:undefined,n.note].filter(Boolean).join(' · ');
+ const span=vertical?Math.max(420,(EH+GAP)*d.nodes.length):Math.max(560,(EW+GAP)*d.nodes.length/lanes.length);
+ const top=PAD+28,start=vertical?top+4:PAD+54+EW/2,pos=(t:number)=>start+(t-min)/(max-min)*span;
+ // the centre of each box along the time line, pushed clear of the box before it in its own lane, and never
+ // before an earlier event in another lane, so the boxes keep their time order across the bands
+ const centre=new Map<string,number>(),last=new Map<string,number>();let prev=-Infinity;
+ for(const n of order){const lane=vertical?'':n.group??'',room=vertical?EH+GAP:EW+GAP;
+  prev=Math.max(pos(times.get(n.id)!),(last.get(lane)??-Infinity)+room,prev);centre.set(n.id,prev);last.set(lane,prev);}
+ const band=FRAME_TOP+EH+16,laneTop=(n:DiagramNode)=>top+(banded?lanes.indexOf(n.group??'')*(band+GAP)+FRAME_TOP+4:8);
+ const ax=PAD+46;
+ const nodes:PlacedNode[]=d.nodes.map(n=>({...n,note:note(n),w:EW,h:EH,step:rank.get(n.id)!,
+  x:vertical?ax+16:centre.get(n.id)!-EW/2,y:vertical?centre.get(n.id)!:laneTop(n)}));
+ const at=new Map(nodes.map(n=>[n.id,n])),right=Math.max(...nodes.map(n=>n.x+n.w));
+ const built=d.links.map((l,i)=>{const a=at.get(l.from)!,b=at.get(l.to)!;
+  if(vertical){const x=right+12+6*i,pts:Pt[]=[[a.x+a.w,a.y+a.h/2+4],[x,a.y+a.h/2+4],[x,b.y+b.h/2-4],[b.x+b.w,b.y+b.h/2-4]];
+   return {link:l,d:linePath(pts),trace:polyline(pts),lx:x+halfLabel(l.label)+4,ly:(a.y+b.y+b.h)/2,step:Math.max(a.step,b.step)};}
+  const p:Pt=[a.x+a.w,a.y+a.h/2],q:Pt=[b.x,b.y+b.h/2],c=Math.max(40,Math.abs(q[0]-p[0])/2),c1:Pt=[p[0]+c,p[1]],c2:Pt=[q[0]-c,q[1]];
+  return {link:l,d:`M${p[0]} ${p[1]} C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${q[0]} ${q[1]}`,trace:bezier(p,c1,c2,q),lx:(p[0]+q[0])/2,ly:(p[1]+q[1])/2-6,step:Math.max(a.step,b.step)};});
+ const labelRight=Math.max(0,...built.map(b=>b.lx+halfLabel(b.link.label)));
+ const width=Math.max(right+(vertical&&built.length?12+6*built.length:0),labelRight,vertical?0:pos(max)+EW/2)+PAD;
+ const height=Math.max(...nodes.map(n=>n.y+n.h),banded?top+lanes.length*(band+GAP)-GAP:0,vertical?pos(max):0)+PAD;
+ const frames:Frame[]=banded?lanes.map((g,i)=>({label:g||'other',x:PAD,y:top+i*(band+GAP),w:width-2*PAD,h:band})):[];
+ // a wide screen labels the ticks along the top and draws a faint line down from each; a phone draws a rail with a
+ // mark at each event, whose box shows its time
+ const axis:Axis=vertical?{x1:ax,y1:top,x2:ax,y2:height-PAD,ticks:order.map(n=>({x:ax,y:centre.get(n.id)!+EH/2,label:''}))}
+  :{x1:PAD,y1:top-6,x2:width-PAD,y2:top-6,ticks:tickAt.map(t=>({x:pos(t),y:top-6,label:clockLabel(t,step)}))};
+ const spots=placeLabels(built,nodes,width,height);
+ return {width,height,steps:d.nodes.length,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),
+  lifelines:vertical?[]:tickAt.map(t=>({x:pos(t),y1:top-6,y2:height-PAD})),frames,axis};
+}
+
+// A waterfall gives each span a row, nested under its parent span, with a bar from its start to its end on a
+// shared scale. The labels sit in a column on the left, indented by depth; each bar shows its length beside it.
+export function layoutWaterfall(d:Diagram,vertical:boolean):Layout{
+ // sized to fit a card: a phone's narrow card, or a wide screen's
+ const ROWH=30,BAR=16,LW=vertical?96:170,plot=vertical?140:290,NOTE=vertical?52:60;
+ const parent=new Map(d.links.map(l=>[l.to,l.from])),depth=new Map<string,number>(),order:DiagramNode[]=[];
+ const visit=(n:DiagramNode,k:number)=>{if(depth.has(n.id))return;depth.set(n.id,k);order.push(n);d.links.filter(l=>l.from===n.id).forEach(l=>visit(d.nodes.find(m=>m.id===l.to)!,k+1));};
+ d.nodes.filter(n=>!parent.has(n.id)).forEach(n=>visit(n,0));
+ const min=Math.min(...d.nodes.map(n=>n.start??0)),max=Math.max(...d.nodes.map(n=>n.end??0)),{step,at:tickAt}=ticksOf(min,max,DURATION_STEPS.filter(s=>s>0),vertical?3:6);
+ const x0=PAD+LW,pos=(t:number)=>x0+(t-min)/(max-min||1)*plot,top=PAD+28;
+ const byStart=[...d.nodes].sort((a,b)=>(a.start??0)-(b.start??0)),rank=new Map(byStart.map((n,i)=>[n.id,i]));
+ const nodes:PlacedNode[]=order.map((n,i)=>({...n,note:duration((n.end??0)-(n.start??0)),x:pos(n.start??0),w:Math.max(3,pos(n.end??0)-pos(n.start??0)),
+  y:top+i*ROWH+(ROWH-BAR)/2,h:BAR,step:rank.get(n.id)!,labelX:PAD+depth.get(n.id)!*12}));
+ const at=new Map(nodes.map(n=>[n.id,n]));
+ // a link drops from the start of the parent bar to the child's row
+ const built=d.links.map(l=>{const a=at.get(l.from)!,b=at.get(l.to)!,x=a.x+2,pts:Pt[]=[[x,a.y+a.h],[x,b.y+b.h/2],[b.x,b.y+b.h/2]];
+  return {link:l,d:linePath(pts),trace:polyline(pts),lx:b.x-halfLabel(l.label)-6,ly:b.y-2,step:b.step};});
+ const width=x0+plot+NOTE+PAD,height=top+order.length*ROWH+PAD;
+ const label=(v:number)=>step>=1000?`${+((v-min)/1000).toFixed(2)} s`:`${v-min} ms`;
+ const spots=placeLabels(built,nodes,width,height);
+ return {width,height,steps:d.nodes.length,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),
+  lifelines:tickAt.map(t=>({x:pos(t),y1:top-6,y2:height-PAD})),frames:[],axis:{x1:x0,y1:top-6,x2:x0+plot,y2:top-6,ticks:tickAt.map(t=>({x:pos(t),y:top-6,label:label(t)}))}};
+}
+
 export function layoutDiagram(d:Diagram,vertical:boolean):Layout{
  if(d.kind==='sequence')return layoutSequence(d);
+ if(d.kind==='timeline')return layoutTimeline(d,vertical);
+ if(d.kind==='waterfall')return layoutWaterfall(d,vertical);
  if(d.kind==='erd'||d.kind==='class')return layoutTables(d,vertical);
  if(d.kind==='tree')return layoutTree(d,vertical);
  return layoutFlow(d,vertical);

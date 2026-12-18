@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // AskDiagram is an ask's optional drawing (ADR 0007): boxes and arrows the card draws itself.
@@ -23,6 +24,11 @@ type AskDiagramNode struct {
 	Group string `json:"group,omitempty"`
 	// the rows of a table box: a table's columns, or a class's members
 	Fields []AskDiagramField `json:"fields,omitempty"`
+	// a timeline event's time: RFC 3339, or a date as YYYY-MM-DD
+	At string `json:"at,omitempty"`
+	// a waterfall span, in milliseconds from the start of the trace
+	Start float64 `json:"start,omitempty"`
+	End   float64 `json:"end,omitempty"`
 }
 
 type AskDiagramField struct {
@@ -60,7 +66,11 @@ var (
 		"erd":          {},
 		"class":        {"interface": true, "abstract": true},
 		"tree":         {},
+		"timeline":     {},
+		"waterfall":    {},
 	}
+	// kinds whose boxes are placed by time, so a drawing needs no links
+	askDiagramTimed = map[string]bool{"timeline": true, "waterfall": true}
 	// the link roles a kind adds: how many rows each end joins, or how two types relate
 	askDiagramKindLinks = map[string]map[string]bool{
 		"erd":   {"one-one": true, "one-many": true, "many-many": true},
@@ -97,18 +107,49 @@ func parseAskDiagram(raw json.RawMessage, choices int) *AskDiagram {
 
 func validAskDiagram(d AskDiagram, choices int) bool {
 	extra, known := askDiagramKinds[d.Kind]
-	if !known || len(d.Links) < 1 || len(d.Links) > askDiagramMaxLinks || len(d.ChoicePaths) > choices || !shortText(d.Title, true) {
+	if !known || (len(d.Links) < 1 && !askDiagramTimed[d.Kind]) || len(d.Links) > askDiagramMaxLinks || len(d.ChoicePaths) > choices || !shortText(d.Title, true) {
 		return false
 	}
 	ids := askDiagramNodeIDs(d.Nodes, extra)
-	return ids != nil && validAskDiagramLinks(d.Links, ids, askDiagramKindLinks[d.Kind]) && validAskDiagramPaths(d.ChoicePaths, ids) && (d.Kind != "tree" || askDiagramIsTree(d))
+	return ids != nil && validAskDiagramLinks(d.Links, ids, askDiagramKindLinks[d.Kind]) && validAskDiagramPaths(d.ChoicePaths, ids) && validAskDiagramShape(d)
 }
 
-// askDiagramIsTree: one root, every other box has exactly one parent, and every box hangs from the root.
-func askDiagramIsTree(d AskDiagram) bool {
-	if len(d.Links) != len(d.Nodes)-1 {
-		return false
+// validAskDiagramShape checks what one kind needs beyond boxes and links.
+func validAskDiagramShape(d AskDiagram) bool {
+	switch d.Kind {
+	case "tree":
+		return len(d.Links) == len(d.Nodes)-1 && askDiagramIsForest(d)
+	case "timeline":
+		for _, n := range d.Nodes {
+			if _, ok := askDiagramTime(n.At); !ok {
+				return false
+			}
+		}
+	case "waterfall":
+		for _, n := range d.Nodes {
+			if n.Start < 0 || n.End <= n.Start {
+				return false
+			}
+		}
+		// a link nests a span under its parent span
+		return askDiagramIsForest(d)
 	}
+	return true
+}
+
+// askDiagramTime reads a timeline event's time: RFC 3339, or a bare date.
+func askDiagramTime(at string) (time.Time, bool) {
+	for _, layout := range []string{time.RFC3339, time.DateOnly} {
+		if t, err := time.Parse(layout, at); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// askDiagramIsForest: no box has two parents, and no box is its own ancestor. With one link fewer than boxes,
+// a forest is a single tree.
+func askDiagramIsForest(d AskDiagram) bool {
 	parent := map[string]string{}
 	for _, l := range d.Links {
 		if _, twice := parent[l.To]; twice || l.From == l.To {
@@ -116,7 +157,6 @@ func askDiagramIsTree(d AskDiagram) bool {
 		}
 		parent[l.To] = l.From
 	}
-	// with n-1 links and one parent each, the drawing is a tree when no box is its own ancestor
 	for _, n := range d.Nodes {
 		for at, hops := n.ID, 0; ; hops++ {
 			up, ok := parent[at]
