@@ -375,3 +375,17 @@ test('a waterfall whose spans sit at a huge offset draws a few ticks and finishe
  const far:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Request',start:base,end:base+512},{id:'b',label:'Query',start:base+100,end:base+400}],links:[{from:'a',to:'b'}]};
  expect(layoutDiagram(far,false).axis!.ticks.length).toBeLessThanOrEqual(7);
 });
+
+test('a short timeline keeps each box under its own time on the axis, not pushed past it',()=>{
+ const half:Diagram={kind:'timeline',nodes:[{id:'e0',label:'Start',at:'2026-03-02T09:00:00Z'},{id:'e1',label:'Mid',at:'2026-03-02T09:30:00Z'},{id:'e2',label:'Ten',at:'2026-03-02T10:00:00Z'},{id:'e3',label:'Half',at:'2026-03-02T10:30:00Z'},{id:'e4',label:'End',at:'2026-03-02T11:00:00Z'}],links:[]};
+ const l=layoutDiagram(half,false),centre=(id:string)=>{const n=l.nodes.find(m=>m.id===id)!;return n.x+n.w/2;};
+ const tick=l.axis!.ticks.find(t=>t.label==='Mar 2 10:00')!;
+ expect(Math.abs(centre('e2')-tick.x)).toBeLessThan(1);
+ const gaps=['e0','e1','e2','e3'].map((id,i)=>centre(['e1','e2','e3','e4'][i])-centre(id));
+ for(const g of gaps)expect(Math.abs(g-gaps[0])).toBeLessThan(1);
+});
+
+test('a waterfall axis rounds its labels to a tenth of a millisecond, not float noise',()=>{
+ const frac:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0.7,end:5},{id:'b',label:'Inner',start:1,end:3}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0.3 ms','1.3 ms','2.3 ms','3.3 ms','4.3 ms']);
+});
