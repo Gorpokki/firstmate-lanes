@@ -105,12 +105,14 @@ def _cluster(mesh, cell):
     return _clean(trimesh.Trimesh(vertices=centers / counts[:, None], faces=faces, process=False))
 
 
-def _reduced_lo(normalized, budget, prerequisites):
-    """The fewest-triangle reduction that passes the low-detail check; the source when none does."""
-    candidates = [_decimate(normalized, budget * step) for step in (1, 2, 4)]
+def _reduced_lo(normalized, hi, budget, prerequisites):
+    """The fewest-triangle reduction that passes the low-detail check, never more triangles than the high level
+    (the high level itself is a candidate); the source when none does."""
+    ceiling = len(hi.faces)
+    candidates = [hi] + [_decimate(normalized, budget * step) for step in (1, 2, 4)]
     candidates += [_cluster(normalized, cell) for cell in (0.04, 0.03, 0.02)]
-    for candidate in sorted((c for c in candidates if 0 < len(c.faces) < len(normalized.faces)),
-                            key=lambda c: len(c.faces)):
+    for candidate in sorted((c for c in candidates if 0 < len(c.faces) < len(normalized.faces)
+                             and len(c.faces) <= ceiling), key=lambda c: len(c.faces)):
         data, decoded = _encode(candidate)
         certificate = validate(decoded, normalized, prerequisites=prerequisites, **LO_CHECK)
         if certificate["pass"] and certificate["reference_checked"]:
@@ -151,7 +153,7 @@ def convert(mesh, forward, up, budgets=None):
     outputs, certificates = {}, {}
     for lod, budget in budgets.items():
         if lod == "lo":
-            data, certificate = _reduced_lo(normalized, budget, prerequisites)
+            data, certificate = _reduced_lo(normalized, _decode(outputs["hi"]), budget, prerequisites)
         else:
             data, certificate = _checked(normalized, budget, prerequisites)
         if not certificate["pass"] or not certificate["reference_checked"]:
