@@ -25,6 +25,21 @@ test('a flow lays out by longest path; a back link does not push its target, and
  expect(cycle.nodes.map(n=>n.step)).toEqual([0,1]);
 });
 
+test('a self-loop and a back link are drawn inside the drawing, so no part is clipped',()=>{
+ const looped:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Retry me'},{id:'c',label:'Done'}],links:[{from:'a',to:'a',label:'again'},{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'a',label:'back'}]};
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(looped,vertical);
+  for(const link of layout.links){
+   const numbers=link.d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+   for(let i=0;i<numbers.length;i+=2){
+    expect(numbers[i]).toBeGreaterThanOrEqual(0);expect(numbers[i]).toBeLessThanOrEqual(layout.width);
+    expect(numbers[i+1]).toBeGreaterThanOrEqual(0);expect(numbers[i+1]).toBeLessThanOrEqual(layout.height);
+   }
+   if(link.label){expect(link.lx).toBeLessThanOrEqual(layout.width);expect(link.ly-10).toBeGreaterThanOrEqual(0);expect(link.ly).toBeLessThanOrEqual(layout.height);}
+  }
+ }
+});
+
 test('a sequence has one column per participant and one step per message, in order',()=>{
  const layout=layoutDiagram(sequence,true);
  expect(layout.steps).toBe(4);
