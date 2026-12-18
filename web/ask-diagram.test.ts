@@ -217,6 +217,15 @@ test('an architecture puts each group in its own frame, and the frames never ove
  expect(layoutDiagram(flow,false).frames).toEqual([]);
 });
 
+test('an ungrouped box after a group is drawn after that group, in both orientations',()=>{
+ const shop:Diagram={kind:'architecture',nodes:[{id:'user',label:'Shopper'},{id:'web',label:'Web app',group:'Front end'},{id:'api',label:'Orders API',group:'Back end'},{id:'stripe',label:'Stripe'}],links:[{from:'user',to:'web'},{from:'web',to:'api'},{from:'api',to:'stripe'}]};
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(shop,vertical),step=(id:string)=>layout.nodes.find(n=>n.id===id)!.step;
+  expect(['user','web','api','stripe'].map(step)).toEqual([0,1,2,3]);
+  expect(layout.steps).toBe(4);
+ }
+});
+
 test('a data flow runs every arrow while live; a lifecycle rings its end state; a store is drawn as a drum',()=>{
  const data=renderToStaticMarkup(createElement(AskDiagram,{diagram:pipeline}));
  expect(data.match(/class="dg-s dg-flow"/g)?.length).toBe(3);

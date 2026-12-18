@@ -17,9 +17,15 @@ const W=150,H=50,PAD=14;
 const halfLabel=(text?:string)=>(text?.length??0)*3.25;
 
 // An architecture gives each group its own run of layers, in the order the groups first appear, and lays out
-// the boxes inside a group by their longest path; a link to an earlier group counts as a back link.
+// the boxes inside a group by their longest path; a link to an earlier group counts as a back link. Each run of
+// ungrouped boxes that are next to each other in the list is its own run, with no frame, in that same order.
 function groupLayers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
- const groupOf=new Map(d.nodes.map(n=>[n.id,n.group??''])),layer=new Map<string,number>(),back=new Set<number>();
+ const groupOf=new Map<string,string|number>(),layer=new Map<string,number>(),back=new Set<number>();
+ let run=0,inRun=false;
+ for(const n of d.nodes){
+  if(n.group){groupOf.set(n.id,n.group);inRun=false;}
+  else{if(!inRun)run++;inRun=true;groupOf.set(n.id,run);}
+ }
  let base=0;
  for(const g of new Set(groupOf.values())){
   const inside=d.links.flatMap((l,i)=>groupOf.get(l.from)===g&&groupOf.get(l.to)===g?[i]:[]);

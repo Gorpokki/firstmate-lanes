@@ -26,9 +26,10 @@ function exported(svg:SVGSVGElement,width:number,height:number):string{
 }
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 // PNG at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed
-function savePng(xml:string,width:number,height:number,name:string){
+function savePng(xml:string,width:number,height:number,name:string,fallback:()=>void){
  const img=new Image();
- img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return;g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>{if(b)download(b,name);},'image/png');};
+ img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return fallback();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):fallback(),'image/png');};
+ img.onerror=fallback;
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 }
 
@@ -54,8 +55,8 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};
  const label=diagram.title||kindNames[diagram.kind];
- const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),name=`${diagram.title||'diagram'}.${png?'png':'svg'}`;
-  if(png)savePng(xml,layout.width,layout.height,name);else download(new Blob([xml],{type:'image/svg+xml'}),name);};
+ const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),base=diagram.title||'diagram',svgFile=()=>download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);
+  if(png)savePng(xml,layout.width,layout.height,`${base}.png`,svgFile);else svgFile();};
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
  return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
