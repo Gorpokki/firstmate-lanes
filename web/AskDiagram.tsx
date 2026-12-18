@@ -1,5 +1,5 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
+import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
 import {usePageHidden} from './page-visibility';
 
 // The card's drawing: boxes and arrows from the ask's own diagram field (ADR 0007).
@@ -8,40 +8,79 @@ import {usePageHidden} from './page-visibility';
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 760px)').matches;
 // Colours are attributes, not classes, so a saved SVG keeps them.
-const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#1A1520','#8F8477'],check:['#1F2A22','#9CCB8F'],risk:['#33191B','#E5484D'],end:['#2A2230','#FFCC99'],outside:['#141118','#6B6170']};
+const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#1A1520','#8F8477'],check:['#1F2A22','#9CCB8F'],risk:['#33191B','#E5484D'],end:['#2A2230','#FFCC99'],outside:['#141118','#6B6170'],store:['#16202A','#7FA7C9'],wait:['#2A2418','#D9B26A']};
 const strokes:Record<string,string>={main:'#FFCC99',branch:'#B58FB8',error:'#E5484D',back:'#8F8477'};
 const fillOf=(role?:string)=>fills[role||'step']||fills.step;
 const strokeOf=(role?:string)=>strokes[role||'']||'#A89C8E';
+const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle'};
+// a saved image keeps the card's dark ground, so its light text stays readable
+const GROUND='#0E0B12';
+
+function exported(svg:SVGSVGElement,width:number,height:number):string{
+ const copy=svg.cloneNode(true) as SVGSVGElement;
+ copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('style');
+ const ground=document.createElementNS('http://www.w3.org/2000/svg','rect');
+ ground.setAttribute('width','100%');ground.setAttribute('height','100%');ground.setAttribute('fill',GROUND);
+ copy.insertBefore(ground,copy.firstChild);
+ return new XMLSerializer().serializeToString(copy);
+}
+function download(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+// PNG at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed
+export function savePng(xml:string,width:number,height:number,name:string,onFail:()=>void){
+ const img=new Image();
+ img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):onFail(),'image/png');};
+ img.onerror=onFail;
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+}
+
+// A box's outline: a data store is a drum, a state is rounded, and a lifecycle's end state has a second ring.
+function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
+ const [bg,edge]=fillOf(n.role),stroke=marked?'#FFE6CC':edge,width=marked?2.4:1.4;
+ if(n.role==='store'){const e=7,{x,y,w,h}=n;
+  return <><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 1 ${x+w} ${y+e} V${y+h-e} A${w/2} ${e} 0 0 1 ${x} ${y+h-e} Z`} fill={bg} stroke={stroke} strokeWidth={width}/><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 0 ${x+w} ${y+e}`} fill="none" stroke={stroke} strokeWidth={width}/></>;}
+ const pill=n.role==='start'||n.role==='end',rx=pill?n.h/2:kind==='lifecycle'?18:8;
+ return <>
+  <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={rx} fill={bg} stroke={stroke} strokeWidth={width} strokeDasharray={n.role==='outside'||n.role==='wait'?'4 4':undefined}/>
+  {kind==='lifecycle'&&n.role==='end'&&<rect x={n.x+4} y={n.y+4} width={n.w-8} height={n.h-8} rx={rx-4} fill="none" stroke={stroke} strokeWidth={1}/>}
+ </>;
+}
 
 export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null}){
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
- const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null);
+ const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
  const content=JSON.stringify(diagram);
- const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind==='flow'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
+ const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};
- const save=()=>{const svg=svgRef.current;if(!svg)return;const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));const a=document.createElement('a');a.href=url;a.download=`${diagram.title||'diagram'}.svg`.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- const label=diagram.title||(diagram.kind==='sequence'?'Sequence':'Flow');
+ const label=diagram.title||kindNames[diagram.kind];
+ const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),base=diagram.title||'diagram';
+  if(png){setPngFailed(false);savePng(xml,layout.width,layout.height,`${base}.png`,()=>setPngFailed(true));}
+  else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
+ // in a data flow every arrow carries data, so every arrow runs while live
+ const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
  return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>
   <figcaption className="dg-bar"><span className="dg-t">{label}</span>
    <button className="dg-b" aria-pressed={live} onClick={flip} title="Live plays the drawing step by step; Still shows it at rest">{live?'live':'still'}</button>
    <button className="dg-b" onClick={next} title="Show the drawing one step at a time">{step===null?'step':`step ${step+1} of ${layout.steps}`} ▸</button>
-   <button className="dg-b" onClick={save} title="Save the drawing as an SVG file">save svg</button>
+   <button className="dg-b" onClick={()=>save(false)} title="Save the drawing as an SVG file">save svg</button>
+   <button className="dg-b" onClick={()=>save(true)} title="Save the drawing as a PNG picture">save png</button>
+   {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
   </figcaption>
   <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
    <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker></defs>
+   {layout.frames.map(f=><g key={f.label} className="dg-frame"><rect x={f.x} y={f.y} width={f.w} height={f.h} rx={10} fill="#ffffff08" stroke="#5E5560" strokeDasharray="6 4"/><text x={f.x+10} y={f.y+15} fontSize="12" fill="#B58FB8" letterSpacing=".06em">{f.label.length>Math.floor((f.w-16)/7)?f.label.slice(0,Math.floor((f.w-16)/7)-1)+'…':f.label}</text></g>)}
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
-   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${l.role==='main'||marks?.links.has(i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
+   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
     <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={l.role==='branch'||l.role==='back'?'6 5':undefined} markerEnd="url(#dg-arrow)"/>
    </g>;})}
-   {layout.nodes.map(n=>{const [bg,edge]=fillOf(n.role),on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
+   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>
-     <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={n.role==='start'||n.role==='end'?n.h/2:8} fill={bg} stroke={marks?.nodes.has(n.id)?'#FFE6CC':edge} strokeWidth={marks?.nodes.has(n.id)?2.4:1.4} strokeDasharray={n.role==='outside'?'4 4':undefined}/>
+     <Shape n={n} kind={diagram.kind} marked={!!marks?.nodes.has(n.id)}/>
      {lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
      {note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
     </g>;})}
@@ -50,7 +89,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    </g>)}
   </svg>
   {legend.length>0&&<ul className="dg-legend" aria-label="Legend">{legend.map(item=><li key={item.kind+item.role}>
-   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1]}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:item.role==='branch'||item.role==='back'?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
+   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1],borderStyle:item.role==='outside'||item.role==='wait'?'dashed':'solid'}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:item.role==='branch'||item.role==='back'?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
  </figure>;
 }
 
@@ -62,6 +101,7 @@ const CSS=`
 .dg-b{background:none;border:1px solid #5E5560;border-radius:999px;color:var(--dim);font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;min-height:30px}
 .dg-b[aria-pressed=true]{color:var(--text);border-color:var(--text)}
 .dg-b:hover{color:var(--text)}
+.dg-err{font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:#E5484D}
 .dg-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--dim);font-size:13.5px}
 .dg-legend li{display:flex;align-items:center;gap:6px}
 .dg-legend i{width:14px;height:10px;border:1.4px solid;border-radius:3px}

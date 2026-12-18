@@ -20,6 +20,7 @@ type AskDiagramNode struct {
 	Label string `json:"label"`
 	Note  string `json:"note,omitempty"`
 	Role  string `json:"role,omitempty"`
+	Group string `json:"group,omitempty"`
 }
 
 type AskDiagramLink struct {
@@ -39,6 +40,14 @@ var (
 	askDiagramIDRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 	askDiagramNodeRole = map[string]bool{"": true, "start": true, "step": true, "check": true, "risk": true, "end": true, "outside": true}
 	askDiagramLinkRole = map[string]bool{"": true, "main": true, "branch": true, "error": true, "back": true}
+	// each kind the card draws, with the node roles it adds to the shared ones
+	askDiagramKinds = map[string]map[string]bool{
+		"flow":         {},
+		"sequence":     {},
+		"architecture": {"store": true},
+		"dataflow":     {"store": true},
+		"lifecycle":    {"wait": true},
+	}
 )
 
 // parseAskDiagram returns nil for an absent or malformed drawing, so the ask renders as it does without one.
@@ -52,7 +61,7 @@ func parseAskDiagram(raw json.RawMessage, choices int) *AskDiagram {
 	}
 	d.Title = clean(d.Title)
 	for i := range d.Nodes {
-		d.Nodes[i].Label, d.Nodes[i].Note = clean(d.Nodes[i].Label), clean(d.Nodes[i].Note)
+		d.Nodes[i].Label, d.Nodes[i].Note, d.Nodes[i].Group = clean(d.Nodes[i].Label), clean(d.Nodes[i].Note), clean(d.Nodes[i].Group)
 	}
 	for i := range d.Links {
 		d.Links[i].Label = clean(d.Links[i].Label)
@@ -64,25 +73,26 @@ func parseAskDiagram(raw json.RawMessage, choices int) *AskDiagram {
 }
 
 func validAskDiagram(d AskDiagram, choices int) bool {
-	if (d.Kind != "flow" && d.Kind != "sequence") || len(d.Links) < 1 || len(d.Links) > askDiagramMaxLinks || len(d.ChoicePaths) > choices || !shortText(d.Title, true) {
+	extra, known := askDiagramKinds[d.Kind]
+	if !known || len(d.Links) < 1 || len(d.Links) > askDiagramMaxLinks || len(d.ChoicePaths) > choices || !shortText(d.Title, true) {
 		return false
 	}
-	ids, ok := askDiagramNodeIDs(d.Nodes)
-	return ok && validAskDiagramLinks(d.Links, ids) && validAskDiagramPaths(d.ChoicePaths, ids)
+	ids := askDiagramNodeIDs(d.Nodes, extra)
+	return ids != nil && validAskDiagramLinks(d.Links, ids) && validAskDiagramPaths(d.ChoicePaths, ids)
 }
 
-func askDiagramNodeIDs(nodes []AskDiagramNode) (map[string]bool, bool) {
+func askDiagramNodeIDs(nodes []AskDiagramNode, extraRoles map[string]bool) map[string]bool {
 	if len(nodes) < 2 || len(nodes) > askDiagramMaxNodes {
-		return nil, false
+		return nil
 	}
 	ids := make(map[string]bool, len(nodes))
 	for _, n := range nodes {
-		if !askDiagramIDRe.MatchString(n.ID) || ids[n.ID] || !askDiagramNodeRole[n.Role] || !shortText(n.Label, false) || !shortText(n.Note, true) {
-			return nil, false
+		if !askDiagramIDRe.MatchString(n.ID) || ids[n.ID] || !(askDiagramNodeRole[n.Role] || extraRoles[n.Role]) || !shortText(n.Label, false) || !shortText(n.Note, true) || !shortText(n.Group, true) {
+			return nil
 		}
 		ids[n.ID] = true
 	}
-	return ids, true
+	return ids
 }
 
 func validAskDiagramLinks(links []AskDiagramLink, ids map[string]bool) bool {
