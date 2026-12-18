@@ -173,3 +173,16 @@ func TestAskDiagramTimelinesAndWaterfalls(t *testing.T) {
 		}
 	}
 }
+
+func TestAskDiagramTimesAreKeptInOneForm(t *testing.T) {
+	record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":{"kind":"timeline","nodes":[{"id":"a","label":"A","at":"2026-03-04T09:00:00,5Z"},{"id":"b","label":"B","at":"2026-03-04T9:00:00+02:00"}],"links":[]}`)))
+	if record.Asks[0].Diagram == nil {
+		t.Fatal("timeline with comma seconds and a one-digit hour was dropped")
+	}
+	want := []string{"2026-03-04T09:00:00.5Z", "2026-03-04T07:00:00Z"}
+	for i, n := range record.Asks[0].Diagram.Nodes {
+		if n.At != want[i] {
+			t.Fatalf("node %s: at=%q, want %q", n.ID, n.At, want[i])
+		}
+	}
+}

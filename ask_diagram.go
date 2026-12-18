@@ -91,6 +91,9 @@ func parseAskDiagram(raw json.RawMessage, choices int) *AskDiagram {
 	d.Title = clean(d.Title)
 	for i := range d.Nodes {
 		d.Nodes[i].Label, d.Nodes[i].Note, d.Nodes[i].Group = clean(d.Nodes[i].Label), clean(d.Nodes[i].Note), clean(d.Nodes[i].Group)
+		if t, ok := askDiagramTime(d.Nodes[i].At); ok {
+			d.Nodes[i].At = t.UTC().Format(time.RFC3339Nano)
+		}
 		for j := range d.Nodes[i].Fields {
 			f := &d.Nodes[i].Fields[j]
 			f.Name, f.Type = clean(f.Name), clean(f.Type)

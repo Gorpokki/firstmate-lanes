@@ -369,3 +369,9 @@ test('a waterfall or timeline across an enormous span still draws at most seven 
  const years:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'0000-01-01'},{id:'b',label:'End',at:'9999-12-31'}],links:[]};
  expect(layoutDiagram(years,false).axis!.ticks.length).toBeLessThanOrEqual(7);
 });
+
+test('a waterfall whose spans sit at a huge offset draws a few ticks and finishes',()=>{
+ const base=1.7e18;
+ const far:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Request',start:base,end:base+512},{id:'b',label:'Query',start:base+100,end:base+400}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(far,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+});

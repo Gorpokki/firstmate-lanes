@@ -282,11 +282,11 @@ const MIN=60000,HOUR=60*MIN,DAY=24*HOUR;
 const CLOCK_STEPS=[MIN,5*MIN,15*MIN,30*MIN,HOUR,3*HOUR,6*HOUR,12*HOUR,DAY,2*DAY,7*DAY,14*DAY,30*DAY,91*DAY,182*DAY,365*DAY,730*DAY,1826*DAY];
 // at most `most` ticks: the smallest step from the list that fits, on its multiples
 function ticksOf(min:number,max:number,steps:number[],most=6):{step:number;at:number[]}{
- const step=steps.find(s=>(max-min)/s<=most)??niceAtLeast((max-min)/most),at:number[]=[];
- for(let v=Math.ceil(min/step)*step;v<=max;v+=step)at.push(v);
+ const step=steps.find(s=>(max-min)/s<=most)??10**Math.ceil(Math.log10((max-min)/most)),at:number[]=[];
+ const first=Math.ceil(min/step),count=Math.floor(max/step)-first+1;
+ for(let i=0;i<count;i++)at.push((first+i)*step);
  return {step,at};
 }
-function niceAtLeast(x:number):number{let p=1;for(;;p*=10)for(const m of [1,2,5])if(m*p>=x)return m*p;}
 const DURATION_STEPS=[0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
 // times are shown in UTC, so a drawing reads the same everywhere
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
