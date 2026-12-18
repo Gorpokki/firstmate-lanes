@@ -296,10 +296,11 @@ The simulation keeps idle and hidden performance budgets, recorded in `web/perf/
 - **Active:** spin redraws stay at 24 frames a second or fewer, within a main-thread script budget.
 - **Fleet:** the simulation never reads `/fleet.json`.
 - **Shipyard:** with its drones and the side ship turning, and while dragged, the yard stays within the active frame and script budgets. With Motion off it draws no frames; while the page is hidden it draws no frames and makes no requests of its own. At 1440 x 900 and 1280 x 720 the yard ends inside the frame and the station does not scroll.
+- **Heat grid:** with Motion on, the drones that fly along working tiles move by transform and cause at most 2 layouts over the window.
 - **Long history:** on a home with 5,000 status lines in one lane and 30,000 in the fleet, the polled `/fleet.json` stays under 64 KB, the Lane station draws one page of at most 100 log lines, and with the ship stopped the page has no long task in steady state. The check reads three windows of one fleet reading each and uses the median window, so one task that a busy runner stretches past 50 ms does not fail it.
 
 Lane and Ask ships also stop spinning while the page is hidden.
-`web/perf/simulation-budget.mjs` serves `testdata/sample-home` with a built `fmlanes` and runs `/simulation` and the Fleet shipyard in headless Chromium, on a copy of the sample home with a lane in work. It also opens the Ask station at 390x844 on a touch phone with synthetic asks and fails when the ship's box overlaps a question, reason, choice or button, or leaves the first screen. Last, it serves a generated home with a long history and opens the Lane station of its longest lane.
+`web/perf/simulation-budget.mjs` serves `testdata/sample-home` with a built `fmlanes` and runs `/simulation`, the Fleet shipyard and the Fleet heat grid in headless Chromium, on a copy of the sample home with a lane in work. It also opens the Ask station at 390x844 on a touch phone with synthetic asks and fails when the ship's box overlaps a question, reason, choice or button, or leaves the first screen. Last, it serves a generated home with a long history and opens the Lane station of its longest lane.
 It counts ship canvas paints, requests, simulation steps and Chromium script time over fixed windows, and fails when any budget is exceeded:
 
 ```sh
