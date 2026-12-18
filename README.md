@@ -521,8 +521,8 @@ Admission verifies the current source, manifest, converter, checker, renderer an
 After duplicate, degenerate and winding repair, conversion compares the actual quantized output against its repaired source through the application's double-sided quadrant depth and triangle buffers.
 Nine fixed oblique/cardinal views detect newly missing surfaces, added surfaces and inverted normals; mathematical openness alone is diagnostic, not a rejection.
 The high level of detail is checked at 96 cells wide with a normalized depth tolerance of 0.02 and a per-view visible-loss limit of 1%, retaining source detail when reduction loses visible surfaces.
-The low level of detail is only drawn small, so it is checked at 48 cells wide with a depth tolerance of 0.08 and a visible-loss limit of 5%. The converter keeps the reduction with the fewest triangles that passes (quadric decimation or vertex clustering), and the full source when none passes.
-A ship view draws the low level only while the ship is drawn at most about 40 sub cells per hull radius, the size it was checked at; a larger ship keeps the high level.
+The low level of detail is only drawn small, so it is checked on a 48 by 48 cell square with a depth tolerance of 0.08 and a visible-loss limit of 5%. The converter keeps the reduction with the fewest triangles that passes (quadric decimation or vertex clustering), and the full source when none passes.
+A ship view draws the low level only while the ship is drawn at most 38 sub cells per hull radius, the size it was checked at; a larger ship keeps the high level.
 These sampled views do not establish completeness for off-view or subpixel geometry.
 A failed model does not hide healthy models; admission warnings explain rejected entries. The board shows them in the Keys box, and a small dot on each Keys control says they are there. `/simulation` shows them in a collapsed section.
 An outdated or altered certificate cannot serve a mesh.

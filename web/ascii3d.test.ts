@@ -24,6 +24,6 @@ test('a dense hull renders the same glyphs and colours as before the raster was 
 
 test('a ship drawn small takes the low level of detail, a large one keeps the high level',()=>{
  expect(detailFor(8*5.4/2,5.4)).toBe(0); // a yard berth: 8 sub cells per hull radius
- expect(detailFor(40*3.6/2,3.6)).toBe(0); // the size the low level is checked at
+ expect(detailFor(38*3.6/2,3.6)).toBe(0); // the size the low level is checked at
  expect(detailFor(72*3.6/2,3.6)).toBe(1); // the side panel ship
 });

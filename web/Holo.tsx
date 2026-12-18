@@ -54,12 +54,17 @@ function advance(live:Live,pose:Pose,dt:number){
 function drawShip(L:Loop,live:Live,pose:Pose){
  if(!L.ctx||!L.f)return;
  if(!live.mesh){L.ctx.clearRect(0,0,L.w*L.cw,L.h*L.ch);return;}
- const m=shipMesh(live.mesh),tone=shipHex(live.hex),V={zoom:pose.zoom,w:L.w,h:L.h,cw:L.cw,ch:L.ch};
- if(live.blast!==pose.key){pose.key=live.blast;pose.t=0;pose.phase=null;pose.blast=live.blast===null?null:startBlast(m,pose.yaw,pose.pitch,Math.floor(live.blast));}
- if(pose.blast&&pose.blast.m!==m)pose.blast=startBlast(m,pose.yaw,pose.pitch,Math.floor(live.blast??0));
+ const source=live.mesh,tone=shipHex(live.hex),V={zoom:pose.zoom,w:L.w,h:L.h,cw:L.cw,ch:L.ch};
+ if(live.blast!==pose.key){pose.key=live.blast;pose.t=0;pose.phase=null;pose.blast=live.blast===null?null:startBlast(shipMesh(source),pose.yaw,pose.pitch,Math.floor(live.blast));}
+ if(pose.blast&&pose.blast.m!==shipMesh(source))pose.blast=startBlast(shipMesh(source),pose.yaw,pose.pitch,Math.floor(live.blast??0));
  let scene,cam;
  if(pose.blast)({scene,cam}=blastFrame(pose.blast,tone,pose.prog,pose.t,pose.yaw,pose.pitch,V,live.inner));
- else{cam=carouselCam(m,pose.yaw,pose.pitch,pose.zoom,L.w*L.cw,L.h*L.ch);scene=carouselScene(shipMesh(live.mesh,detailFor(cam.ppu,L.cw)),live.status,tone,pose.prog,live.inner);}
+ else{
+  let m=shipMesh(source,0);
+  cam=carouselCam(m,pose.yaw,pose.pitch,pose.zoom,L.w*L.cw,L.h*L.ch);
+  if(detailFor(cam.ppu,L.cw)){m=shipMesh(source);cam=carouselCam(m,pose.yaw,pose.pitch,pose.zoom,L.w*L.cw,L.h*L.ch);}
+  scene=carouselScene(m,live.status,tone,pose.prog,live.inner);
+ }
  render(L.f,inHue(scene,live.hex),cam,live.mode);
  paint(L.ctx,L.f,`${FONT_PX}px ${MONO}`,'#000');
  const phase=pose.blast?blastPhase(pose.blast,pose.t,V):null;
