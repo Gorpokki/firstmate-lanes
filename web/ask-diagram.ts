@@ -405,7 +405,7 @@ export function wrap(text:string,max=19):string[]{
 // The card's live motion, in seconds. The card's CSS and the WebM save both read these, so the video plays
 // what the card plays: each step fades in and rises a few pixels, then a running path moves its dashes
 // a few times and rests.
-export const MOTION={gap:.55,fade:.45,rise:3,run:1.1,runs:3,dash:24};
+export const MOTION={gap:.55,fade:.45,rise:3,run:1.1,runs:3,dash:24,dim:.28};
 const clamp=(x:number)=>Math.min(1,Math.max(0,x));
 // CSS ease-out, cubic-bezier(0,0,.58,1): find the curve point at time x by halving, then read its height
 function easeOut(x:number):number{

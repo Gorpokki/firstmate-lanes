@@ -60,7 +60,7 @@ const records=()=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSuppor
 function poseAt(svg:SVGSVGElement,t:number){
  for(const g of svg.querySelectorAll<SVGGElement>('.dg-s')){
   const runs=g.classList.contains('dg-flow'),m=motionAt(t,Number(g.style.getPropertyValue('--s'))||0,runs);
-  g.setAttribute('opacity',String(m.opacity*(g.classList.contains('dg-dim')?.28:1)));g.setAttribute('transform',`translate(0 ${m.rise})`);
+  g.setAttribute('opacity',String(m.opacity*(g.classList.contains('dg-dim')?MOTION.dim:1)));g.setAttribute('transform',`translate(0 ${m.rise})`);
   const path=runs?g.querySelector('path'):null;
   if(path){path.dataset.dash??=path.getAttribute('stroke-dasharray')??'';
    if(m.dash===null){path.removeAttribute('stroke-dashoffset');if(path.dataset.dash)path.setAttribute('stroke-dasharray',path.dataset.dash);else path.removeAttribute('stroke-dasharray');}
@@ -217,7 +217,7 @@ const CSS=`
 .dg-legend b{width:18px;border-top:2px solid}
 .dg .dg-s{transition:opacity .2s}
 .dg .dg-later{opacity:.1}
-.dg .dg-dim{opacity:.28}
+.dg .dg-dim{opacity:${MOTION.dim}}
 .dg.live .dg-s{animation:dg-in ${MOTION.fade}s ease-out both;animation-delay:calc(var(--s) * ${MOTION.gap}s)}
 .dg.live .dg-flow path{animation:dg-run ${MOTION.run}s linear ${MOTION.runs};animation-delay:calc(var(--s) * ${MOTION.gap}s + ${MOTION.fade}s)}
 .dg.paused *{animation-play-state:paused!important}
