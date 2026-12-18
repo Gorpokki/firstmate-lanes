@@ -403,6 +403,7 @@ function FindBox(p: {
 					<span>{laneWords(lane)}</span>
 					<span className="q2">
 						{lane.asks[0]?.question ||
+							lane.asks[0]?.step ||
 							lane.asks[0]?.topic ||
 							shownText(lane.now)}
 					</span>

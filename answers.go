@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 type SittingAnswer struct {
@@ -277,7 +278,7 @@ func laneMessageable(l Lane) bool {
 // home's steering command: the same route an answer takes to the crew after the intake. No retries.
 func (s *AnswerService) Message(ctx context.Context, laneID, text string) (DeliveryResult, error) {
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
-	if text == "" || len(text) > laneMessageLimit || strings.ContainsAny(text, "\r\x00") {
+	if text == "" || utf8.RuneCountInString(text) > laneMessageLimit || strings.ContainsAny(text, "\r\x00") {
 		return DeliveryResult{}, errors.New("a message must be 1 to 4000 characters of text")
 	}
 	s.mu.Lock()

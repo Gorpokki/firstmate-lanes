@@ -50,7 +50,7 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
   </div>
  </details>;
 }
-type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;given?:SittingAnswer;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;noteRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;done:()=>void;cannot:(reason:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
+type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;given?:SittingAnswer;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;noteRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;note:(text:string)=>void;own:(text:string)=>void;done:()=>void;cannot:(reason:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
 // A to-do: a step only the user can do. Done, Can't do it (with one short reason) and Skip go back to the crew like a choice.
 function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>void;cannot:(reason:string)=>void;skip:()=>void}){
  const [why,setWhy]=useState(given?.kind==='cannot');
@@ -66,7 +66,7 @@ function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>voi
  </div>;
 }
 // One ask: its lane, how long it has waited, the question, why it matters, the choices. A choice is kept here; the sitting sends them.
-function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOpenLane,choose,own,done,cannot,skip,defer,grill,flipRaw}:CardProps){
+function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOpenLane,choose,note,own,done,cannot,skip,defer,grill,flipRaw}:CardProps){
  const {ask}=item,stepAsk=ask.form==='step',choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
  const [hover,setHover]=useState<number|null>(null);
  return <section className="card" aria-label={`${lane.name}: ${askQuestion(item)}`}>
@@ -89,7 +89,7 @@ function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOp
      <kbd>{i+1}</kbd><ChoicePicture items={ask.media} choice={i}/><span className="ol"><span>{choice.label}{choice.effect&&<small className="fx">{choice.effect}</small>}</span>{rec===i&&<em className={crewPick(item)?'':'board'}>{crewPick(item)?'★ crew pick':'☆ board suggestion'}</em>}</span>
     </button>)}
     {/* an optional note under the choices: typed before the choice, it goes to the crew with it */}
-    {choices.length>0&&<label className="note"><input ref={noteRef} name="note" maxLength={300} defaultValue={given?.kind==='choice'?given.note:''} placeholder={phone()?'Note for the crew (optional)':'Add a note for the crew, then choose (optional)'} aria-label="Note for the crew, sent with your choice" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/></label>}
+    {choices.length>0&&<label className="note"><input ref={noteRef} name="note" maxLength={300} defaultValue={given?.kind==='choice'?given.note:''} placeholder={phone()?'Note for the crew (optional)':'Add a note for the crew, then choose (optional)'} aria-label="Note for the crew, sent with your choice" autoComplete="off" onBlur={event=>note(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/></label>}
     {/* the owner's own answer, when no choice fits: on every ask. Enter keeps it; esc leaves the field */}
     <form className="ownans" onSubmit={event=>{event.preventDefault();const text=String(new FormData(event.currentTarget).get('own')??'').trim();if(text){own(text);(document.activeElement as HTMLElement|null)?.blur();}}}>
      <kbd>o</kbd><input ref={ownRef} name="own" placeholder={phone()?'Your own answer':'Type your own answer, if no choice fits'} aria-label="Your own answer" enterKeyHint="done" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}/><button type="submit" className="link">use my answer</button>
@@ -142,6 +142,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  const locked=sending||!!delivery;
  const save=(item:SittingItem,answer:SittingAnswer)=>{if(locked)return;setAnswers(old=>({...old,[item.ref]:answer}));setTrail(old=>[...old.filter(ref=>ref!==item.ref),item.ref]);setRaw(false);setView(null);};
  const choose=(i:number)=>{if(shown&&i<(shown.ask.choices?.length??0))save(shown,answerFor(shown,'choice',i,noteRef.current?.value));};
+ const changeNote=(item:SittingItem,text:string)=>{if(locked)return;setAnswers(old=>old[item.ref]?.kind==='choice'?{...old,[item.ref]:answerFor(item,'choice',old[item.ref].choice,text)}:old);};
  const defer=()=>{if(!shown||locked)return;const ref=shown.ref;setDeferred(old=>[...old,ref]);setAnswers(old=>undoAnswer(old,ref));setTrail(old=>[...old.filter(entry=>entry!==ref),ref]);setRaw(false);setView(null);};
  // back and next only look: they move between the sitting's cards and change no answer
  const goTo=(ref:string)=>{setView(ref);setList(false);setRaw(false);};
@@ -195,7 +196,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {more}
   </div></section>{n>0&&<AnswerList rows={given} sent={!!delivery}/>}</div></div>
   :<div className="stage">
-   <Card key={shown.ref} item={shown} lane={laneOf(shown)} lead={Date.parse(shown.ask.asked)===oldest} chosen={answers[shown.ref]?.kind==='choice'?answers[shown.ref].choice:undefined} given={answers[shown.ref]} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} noteRef={noteRef} onOpenLane={onOpenLane} choose={choose} own={text=>save(shown,answerFor(shown,'own',undefined,text))} done={()=>save(shown,answerFor(shown,'done'))} cannot={text=>save(shown,answerFor(shown,'cannot',undefined,text))} skip={()=>save(shown,answerFor(shown,'skip'))} defer={defer} grill={()=>save(shown,answerFor(shown,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
+   <Card key={shown.ref} item={shown} lane={laneOf(shown)} lead={Date.parse(shown.ask.asked)===oldest} chosen={answers[shown.ref]?.kind==='choice'?answers[shown.ref].choice:undefined} given={answers[shown.ref]} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} noteRef={noteRef} onOpenLane={onOpenLane} choose={choose} note={text=>changeNote(shown,text)} own={text=>save(shown,answerFor(shown,'own',undefined,text))} done={()=>save(shown,answerFor(shown,'done'))} cannot={text=>save(shown,answerFor(shown,'cannot',undefined,text))} skip={()=>save(shown,answerFor(shown,'skip'))} defer={defer} grill={()=>save(shown,answerFor(shown,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
    {paste&&n>0&&<AnswerList rows={given} sent={false}/>}
    {/* the sitting's own row, at the same place for every ask: its progress, the answers kept, the ways out */}
    <div className="sitrow"><div className="sit">

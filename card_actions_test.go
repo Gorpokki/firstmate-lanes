@@ -133,6 +133,18 @@ func TestLaneMessageGoesToTheOwningHomeOnce(t *testing.T) {
 	}
 }
 
+func TestLaneMessageLimitCountsCharacters(t *testing.T) {
+	asked := time.Now().UTC().Truncate(time.Second)
+	_, _, _, service := cardActionsHome(t, asked)
+	text := strings.Repeat("字", laneMessageLimit)
+	if result, err := service.Message(context.Background(), "design/build", text); err != nil || !result.Accepted {
+		t.Fatalf("%d characters refused: %#v %v", laneMessageLimit, result, err)
+	}
+	if _, err := service.Message(context.Background(), "design/build", text+"字"); err == nil {
+		t.Fatalf("%d characters accepted", laneMessageLimit+1)
+	}
+}
+
 func TestLaneMessageHTTPNeedsConfirmation(t *testing.T) {
 	asked := time.Now().UTC().Truncate(time.Second)
 	_, _, _, service := cardActionsHome(t, asked)
