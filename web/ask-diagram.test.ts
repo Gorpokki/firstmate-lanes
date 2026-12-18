@@ -29,6 +29,10 @@ const tables:Diagram={kind:'erd',title:'Example orders',nodes:[{id:'customer',la
 const classes:Diagram={kind:'class',nodes:[{id:'pay',label:'Payment',role:'interface',fields:[{name:'charge(amount)',type:'Receipt'}]},{id:'card',label:'CardPayment',fields:[{name:'number',type:'string'},{name:'charge(amount)',type:'Receipt'}]},{id:'base',label:'BasePayment',role:'abstract',fields:[{name:'log(entry)'}]},{id:'receipt',label:'Receipt',fields:[{name:'total',type:'number'}]}],links:[{from:'card',to:'pay',role:'realizes'},{from:'card',to:'base',role:'inherits'},{from:'card',to:'receipt',label:'returns',role:'uses'},{from:'receipt',to:'base',role:'composes'}]};
 const parts:Diagram={kind:'tree',title:'Example repository',nodes:[{id:'root',label:'repository',role:'start'},{id:'web',label:'web'},{id:'go',label:'server'},{id:'docs',label:'docs'},{id:'ui',label:'cards'},{id:'draw',label:'drawing'},{id:'adr',label:'decisions'}],links:[{from:'root',to:'web'},{from:'root',to:'go'},{from:'root',to:'docs'},{from:'web',to:'ui'},{from:'web',to:'draw',label:'layout'},{from:'docs',to:'adr'}]};
 const boxKinds=[tables,classes,parts];
+// time kinds, synthetic: release events in two groups, and the spans of one request
+const events:Diagram={kind:'timeline',title:'Example release',nodes:[{id:'cut',label:'Branch cut',at:'2026-03-02',group:'release'},{id:'build',label:'Build passes',at:'2026-03-02T15:30:00Z',group:'release'},{id:'bug',label:'Bug found',at:'2026-03-04T09:00:00Z',group:'support',role:'risk'},{id:'fix',label:'Fix merged',at:'2026-03-05T11:00:00Z',group:'release'},{id:'ship',label:'Shipped',at:'2026-03-09',group:'release',role:'end'}],links:[{from:'bug',to:'fix',label:'fixed by'}],choice_paths:[['bug','fix','ship']]};
+const spans:Diagram={kind:'waterfall',title:'Example request',nodes:[{id:'req',label:'GET /orders',start:0,end:240},{id:'auth',label:'check token',start:4,end:22},{id:'db',label:'query orders',start:25,end:180},{id:'rows',label:'read rows',start:30,end:150},{id:'render',label:'render page',start:182,end:236}],links:[{from:'req',to:'auth'},{from:'req',to:'db'},{from:'db',to:'rows'},{from:'req',to:'render'}]};
+const timeKinds=[events,spans];
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
  for(const vertical of [false,true]){
@@ -298,4 +302,123 @@ test('an arrow from a table below into a table in its own column never climbs ab
   const layout=layoutDiagram(inherits,vertical),base=layout.nodes.find(n=>n.id==='base')!,b=layout.links.find(l=>l.from==='b')!;
   expect(Math.min(...sampled(b.d).map(([,y])=>y))).toBeGreaterThanOrEqual(base.y);
  }
+});
+
+test('a timeline runs its events on a clock, in time order, with a band per group; a phone runs it top down',()=>{
+ const wide=layoutDiagram(events,false),at=(l:typeof wide,id:string)=>l.nodes.find(n=>n.id===id)!;
+ const order=['cut','build','bug','fix','ship'];
+ // later events sit further along, and each box shows its exact time in UTC
+ for(const l of [wide,layoutDiagram(events,true)]){const along=order.map(id=>l===wide?at(l,id).x:at(l,id).y);expect([...along].sort((a,b)=>a-b)).toEqual(along);expect(order.map(id=>at(l,id).step)).toEqual([0,1,2,3,4]);}
+ expect(at(wide,'cut').note).toBe('2026-03-02');
+ expect(at(wide,'build').note).toBe('2026-03-02 15:30');
+ expect(wide.frames.map(f=>f.label)).toEqual(['release','support']);
+ expect(at(wide,'bug').y).toBeGreaterThan(at(wide,'fix').y);
+ // the gap between events follows the clock: four days from the fix to shipping is wider than one day before it
+ expect(at(wide,'ship').x-at(wide,'fix').x).toBeGreaterThan(at(wide,'fix').x-at(wide,'bug').x);
+ expect(wide.axis!.ticks.length).toBeGreaterThan(1);
+ expect(wide.axis!.ticks.every(t=>new Date(t.label).toISOString().slice(0,10)===t.label)).toBe(true);
+ const phone=layoutDiagram(events,true);
+ expect(phone.frames).toEqual([]);
+ expect(at(phone,'bug').note).toBe('2026-03-04 09:00 · support');
+ expect(new Set(phone.nodes.map(n=>n.x)).size).toBe(1);
+ // a timeline needs no links
+ expect(layoutDiagram({...events,links:[]},false).nodes.length).toBe(5);
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:events}));
+ for(const text of ['dg-axis','2026-03-04','Bug found'])expect(html).toContain(text);
+});
+
+test('a waterfall nests each span under its parent and draws its bar on a shared scale',()=>{
+ for(const vertical of [false,true]){
+  const l=layoutDiagram(spans,vertical),at=(id:string)=>l.nodes.find(n=>n.id===id)!;
+  // depth first, one row each, each child indented under its parent
+  expect([...l.nodes].sort((a,b)=>a.y-b.y).map(n=>n.id)).toEqual(['req','auth','db','rows','render']);
+  expect(at('rows').labelX!).toBeGreaterThan(at('db').labelX!);
+  expect(at('db').labelX!).toBeGreaterThan(at('req').labelX!);
+  // the bars share one scale: a child's bar sits inside its parent's
+  for(const [p,c] of [['req','db'],['db','rows'],['req','render']]){expect(at(c).x).toBeGreaterThanOrEqual(at(p).x);expect(at(c).x+at(c).w).toBeLessThanOrEqual(at(p).x+at(p).w+0.001);}
+  expect((at('db').w)/(at('req').w)).toBeCloseTo(155/240);
+  expect(at('db').note).toBe('155 ms');
+  expect(l.axis!.ticks[0].label).toBe('0 ms');
+  for(const n of l.nodes)expect(n.x+n.w<=l.width&&n.labelX!>=0).toBe(true);
+ }
+ expect(layoutDiagram({...spans,nodes:spans.nodes.map(n=>({...n,end:(n.end??0)*100}))},false).nodes.find(n=>n.id==='req')!.note).toBe('24 s');
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:spans}));
+ for(const text of ['query orders','155 ms','dg-axis'])expect(html).toContain(text);
+ // a nesting line has no head
+ expect(html).not.toContain('marker-end');
+});
+
+test('a timeline axis labels a sub-day span with its date and time, so repeated ticks stay distinct',()=>{
+ const day:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-03-02'},{id:'b',label:'Next day',at:'2026-03-03'}],links:[]};
+ // a one-day span runs on six-hour steps, in UTC
+ expect(layoutDiagram(day,false).axis!.ticks.map(t=>t.label)).toEqual(['Mar 2 00:00','Mar 2 06:00','Mar 2 12:00','Mar 2 18:00','Mar 3 00:00']);
+});
+
+test('a timeline axis over several years labels each tick with its full date, on an even step',()=>{
+ // 2020-01-01 to 2030-01-01 is 3653 days: a 365-day step gives 10 ticks (too many), a 730-day step gives 5
+ const decade:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2020-01-01'},{id:'b',label:'End',at:'2030-01-01'}],links:[]};
+ const labels=layoutDiagram(decade,false).axis!.ticks.map(t=>t.label);
+ expect(labels.length).toBeGreaterThan(1);
+ expect(labels.every(l=>new Date(l).toISOString().slice(0,10)===l)).toBe(true);
+ for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(730*24*60*60*1000);
+});
+
+test('a waterfall or timeline across an enormous span still draws at most seven ticks',()=>{
+ const far:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Whole',start:0,end:1.7e18},{id:'b',label:'Part',start:0,end:1e9}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(far,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+ const years:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'0000-01-01'},{id:'b',label:'End',at:'9999-12-31'}],links:[]};
+ expect(layoutDiagram(years,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+});
+
+test('a waterfall whose spans sit at a huge offset draws a few ticks and finishes',()=>{
+ const base=1.7e18;
+ const far:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Request',start:base,end:base+512},{id:'b',label:'Query',start:base+100,end:base+400}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(far,false).axis!.ticks.length).toBeLessThanOrEqual(7);
+});
+
+test('a short timeline keeps each box under its own time on the axis, not pushed past it',()=>{
+ const half:Diagram={kind:'timeline',nodes:[{id:'e0',label:'Start',at:'2026-03-02T09:00:00Z'},{id:'e1',label:'Mid',at:'2026-03-02T09:30:00Z'},{id:'e2',label:'Ten',at:'2026-03-02T10:00:00Z'},{id:'e3',label:'Half',at:'2026-03-02T10:30:00Z'},{id:'e4',label:'End',at:'2026-03-02T11:00:00Z'}],links:[]};
+ const l=layoutDiagram(half,false),centre=(id:string)=>{const n=l.nodes.find(m=>m.id===id)!;return n.x+n.w/2;};
+ const tick=l.axis!.ticks.find(t=>t.label==='Mar 2 10:00')!;
+ expect(Math.abs(centre('e2')-tick.x)).toBeLessThan(1);
+ const gaps=['e0','e1','e2','e3'].map((id,i)=>centre(['e1','e2','e3','e4'][i])-centre(id));
+ for(const g of gaps)expect(Math.abs(g-gaps[0])).toBeLessThan(1);
+});
+
+test('a waterfall under a millisecond gets sub-millisecond axis ticks',()=>{
+ const sub:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0,end:0.8},{id:'b',label:'Inner',start:0.1,end:0.5}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(sub,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','0.2 ms','0.4 ms','0.6 ms','0.8 ms']);
+});
+
+test('a waterfall axis counts its ticks from the trace start, with no float noise',()=>{
+ const frac:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0.7,end:5},{id:'b',label:'Inner',start:1,end:3}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','1 ms','2 ms','3 ms','4 ms']);
+});
+
+test('a waterfall axis labels each tick with its offset from the trace start',()=>{
+ const off:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Whole',start:0.15,end:0.95},{id:'b',label:'Part',start:0.2,end:0.5}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(off,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','0.2 ms','0.4 ms','0.6 ms','0.8 ms']);
+});
+
+test('a waterfall note under a tenth of a millisecond keeps its digits',()=>{
+ const tiny:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0,end:0.8},{id:'b',label:'Inner',start:0.2,end:0.24}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(tiny,false).nodes.find(n=>n.id==='b')!.note).toBe('0.04 ms');
+});
+
+test('a sub-hour timeline with even gaps keeps every box under its own tick, not pushed along',()=>{
+ const quarter:Diagram={kind:'timeline',nodes:[{id:'q0',label:'A',at:'2026-03-02T09:00:00Z'},{id:'q1',label:'B',at:'2026-03-02T09:05:00Z'},{id:'q2',label:'C',at:'2026-03-02T09:10:00Z'},{id:'q3',label:'D',at:'2026-03-02T09:15:00Z'}],links:[]};
+ const l=layoutDiagram(quarter,false),centre=(id:string)=>{const n=l.nodes.find(m=>m.id===id)!;return n.x+n.w/2;};
+ for(const [id,label] of [['q0','Mar 2 09:00'],['q1','Mar 2 09:05'],['q2','Mar 2 09:10'],['q3','Mar 2 09:15']] as const){
+  const tick=l.axis!.ticks.find(t=>t.label===label)!;
+  expect(Math.abs(centre(id)-tick.x)).toBeLessThan(1);
+ }
+});
+
+test('a timeline spanning three years names the year on every tick, on an even step',()=>{
+ // 2026-01-01 to 2028-12-01 is 1065 days: a 91-day step gives 12 ticks (too many), a 182-day step gives 6
+ const span:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-01-01'},{id:'b',label:'End',at:'2028-12-01'}],links:[]};
+ const labels=layoutDiagram(span,false).axis!.ticks.map(t=>t.label);
+ expect(labels.length).toBeGreaterThan(1);
+ expect(labels.every(l=>new Date(l).toISOString().slice(0,10)===l)).toBe(true);
+ for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(182*24*60*60*1000);
 });

@@ -143,3 +143,46 @@ func TestAskDiagramTablesClassesAndTrees(t *testing.T) {
 		t.Fatalf("fields lost: %#v", f)
 	}
 }
+
+func TestAskDiagramTimelinesAndWaterfalls(t *testing.T) {
+	events := func(a, b, links string) string {
+		return `{"kind":"timeline","nodes":[{"id":"a","label":"A","at":"` + a + `","group":"deploys"},{"id":"b","label":"B","at":"` + b + `"}],"links":[` + links + `]}`
+	}
+	spans := func(a, b, links string) string {
+		return `{"kind":"waterfall","nodes":[{"id":"a","label":"request",` + a + `},{"id":"b","label":"query",` + b + `}],"links":[` + links + `]}`
+	}
+	for name, c := range map[string]struct {
+		diagram string
+		kept    bool
+	}{
+		"timeline with no links":    {events("2026-01-05", "2026-01-07T14:00:00Z", ""), true},
+		"timeline with a link":      {events("2026-01-05T09:00:00+02:00", "2026-01-07", `{"from":"a","to":"b","label":"caused"}`), true},
+		"timeline, no time":         {events("", "2026-01-07", ""), false},
+		"timeline, bad time":        {events("next week", "2026-01-07", ""), false},
+		"flow still needs a link":   {`{"kind":"flow","nodes":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"links":[]}`, false},
+		"waterfall, nested":         {spans(`"start":0,"end":120`, `"start":10,"end":70`, `{"from":"a","to":"b"}`), true},
+		"waterfall, no links":       {spans(`"start":0,"end":120`, `"start":10,"end":70`, ""), true},
+		"waterfall, no span":        {spans(`"start":0,"end":120`, `"start":10`, ""), false},
+		"waterfall, ends too early": {spans(`"start":50,"end":20`, `"start":10,"end":70`, ""), false},
+		"waterfall, before zero":    {spans(`"start":-5,"end":20`, `"start":10,"end":70`, ""), false},
+		"waterfall, a loop":         {spans(`"start":0,"end":120`, `"start":10,"end":70`, `{"from":"a","to":"b"},{"from":"b","to":"a"}`), false},
+	} {
+		record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + c.diagram)))
+		if got := record.Asks[0].Diagram != nil; got != c.kept {
+			t.Fatalf("%s: kept=%v, want %v", name, got, c.kept)
+		}
+	}
+}
+
+func TestAskDiagramTimesAreKeptInOneForm(t *testing.T) {
+	record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":{"kind":"timeline","nodes":[{"id":"a","label":"A","at":"2026-03-04T09:00:00,5Z"},{"id":"b","label":"B","at":"2026-03-04T9:00:00+02:00"}],"links":[]}`)))
+	if record.Asks[0].Diagram == nil {
+		t.Fatal("timeline with comma seconds and a one-digit hour was dropped")
+	}
+	want := []string{"2026-03-04T09:00:00.5Z", "2026-03-04T07:00:00Z"}
+	for i, n := range record.Asks[0].Diagram.Nodes {
+		if n.At != want[i] {
+			t.Fatalf("node %s: at=%q, want %q", n.ID, n.At, want[i])
+		}
+	}
+}
