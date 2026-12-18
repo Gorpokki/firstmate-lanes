@@ -307,7 +307,7 @@ const timeOf=(n:DiagramNode)=>Date.parse(n.at??'');
 export function layoutTimeline(d:Diagram,vertical:boolean):Layout{
  const EW=vertical?180:140,EH=46,GAP=12,times=new Map(d.nodes.map(n=>[n.id,timeOf(n)]));
  const order=[...d.nodes].sort((a,b)=>times.get(a.id)!-times.get(b.id)!),rank=new Map(order.map((n,i)=>[n.id,i]));
- const min=Math.min(...times.values()),max=Math.max(...times.values(),min+HOUR),{step,at:tickAt}=ticksOf(min,max,CLOCK_STEPS);
+ const min=Math.min(...times.values()),latest=Math.max(...times.values()),max=latest>min?latest:min+HOUR,{step,at:tickAt}=ticksOf(min,max,CLOCK_STEPS);
  const lanes=[...new Set(d.nodes.map(n=>n.group??''))],banded=!vertical&&lanes.some(Boolean);
  const note=(n:DiagramNode)=>[eventTime(times.get(n.id)!),vertical?n.group:undefined,n.note].filter(Boolean).join(' · ');
  const span=vertical?Math.max(420,(EH+GAP)*d.nodes.length):Math.max(560,(EW+GAP)*d.nodes.length/lanes.length);

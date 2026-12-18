@@ -389,3 +389,12 @@ test('a waterfall axis rounds its labels to a tenth of a millisecond, not float 
  const frac:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0.7,end:5},{id:'b',label:'Inner',start:1,end:3}],links:[{from:'a',to:'b'}]};
  expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0.3 ms','1.3 ms','2.3 ms','3.3 ms','4.3 ms']);
 });
+
+test('a sub-hour timeline with even gaps keeps every box under its own tick, not pushed along',()=>{
+ const quarter:Diagram={kind:'timeline',nodes:[{id:'q0',label:'A',at:'2026-03-02T09:00:00Z'},{id:'q1',label:'B',at:'2026-03-02T09:05:00Z'},{id:'q2',label:'C',at:'2026-03-02T09:10:00Z'},{id:'q3',label:'D',at:'2026-03-02T09:15:00Z'}],links:[]};
+ const l=layoutDiagram(quarter,false),centre=(id:string)=>{const n=l.nodes.find(m=>m.id===id)!;return n.x+n.w/2;};
+ for(const [id,label] of [['q0','Mar 2 09:00'],['q1','Mar 2 09:05'],['q2','Mar 2 09:10'],['q3','Mar 2 09:15']] as const){
+  const tick=l.axis!.ticks.find(t=>t.label===label)!;
+  expect(Math.abs(centre(id)-tick.x)).toBeLessThan(1);
+ }
+});
