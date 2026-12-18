@@ -187,15 +187,15 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
   };
   const ownGap=(s:{x:number;y:number})=>Math.min(...item.trace.map(([px,py])=>(px-s.x)**2+(py-s.y)**2));
   const candidates=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).filter(s=>inside(s.x,s.y));
-  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity,spotGap=Infinity;
+  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity,spotGap=Infinity,found=false;
   for(const s of candidates){
    const v=violations(s.x,s.y);
-   if(v===0){spot=s;break;}
+   if(v===0){spot=s;found=true;break;}
    if(v<spotViolations){spot=s;spotViolations=v;spotGap=ownGap(s);}
    else if(v===spotViolations){const gap=ownGap(s);if(gap<spotGap){spot=s;spotGap=gap;}}
   }
   placed.push(boxAt(spot.x,spot.y,label));
-  return {...spot,free:spotViolations===Infinity};
+  return {...spot,free:found};
  });
 }
 
