@@ -287,7 +287,7 @@ function ticksOf(min:number,max:number,steps:number[],most=6):{step:number;at:nu
  for(let i=0;i<count;i++)at.push((first+i)*step);
  return {step,at};
 }
-const DURATION_STEPS=[0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
+const DURATION_STEPS=[-3,-2,-1,0,1,2,3,4,5,6,7,8,9].flatMap(k=>[1,2,5].map(m=>m*10**k));
 // times are shown in UTC, so a drawing reads the same everywhere
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function clockLabel(t:number,step:number):string{
@@ -347,7 +347,7 @@ export function layoutWaterfall(d:Diagram,vertical:boolean):Layout{
  const parent=new Map(d.links.map(l=>[l.to,l.from])),depth=new Map<string,number>(),order:DiagramNode[]=[];
  const visit=(n:DiagramNode,k:number)=>{if(depth.has(n.id))return;depth.set(n.id,k);order.push(n);d.links.filter(l=>l.from===n.id).forEach(l=>visit(d.nodes.find(m=>m.id===l.to)!,k+1));};
  d.nodes.filter(n=>!parent.has(n.id)).forEach(n=>visit(n,0));
- const min=Math.min(...d.nodes.map(n=>n.start??0)),max=Math.max(...d.nodes.map(n=>n.end??0)),{step,at:tickAt}=ticksOf(min,max,DURATION_STEPS.filter(s=>s>0),vertical?3:6);
+ const min=Math.min(...d.nodes.map(n=>n.start??0)),max=Math.max(...d.nodes.map(n=>n.end??0)),{step,at:tickAt}=ticksOf(min,max,DURATION_STEPS,vertical?3:6);
  const x0=PAD+LW,pos=(t:number)=>x0+(t-min)/(max-min||1)*plot,top=PAD+28;
  const byStart=[...d.nodes].sort((a,b)=>(a.start??0)-(b.start??0)),rank=new Map(byStart.map((n,i)=>[n.id,i]));
  const nodes:PlacedNode[]=order.map((n,i)=>({...n,note:duration((n.end??0)-(n.start??0)),x:pos(n.start??0),w:Math.max(3,pos(n.end??0)-pos(n.start??0)),
@@ -357,7 +357,8 @@ export function layoutWaterfall(d:Diagram,vertical:boolean):Layout{
  const built=d.links.map(l=>{const a=at.get(l.from)!,b=at.get(l.to)!,x=a.x+2,pts:Pt[]=[[x,a.y+a.h],[x,b.y+b.h/2],[b.x,b.y+b.h/2]];
   return {link:l,d:linePath(pts),trace:polyline(pts),lx:b.x-halfLabel(l.label)-6,ly:b.y-2,step:b.step};});
  const width=x0+plot+NOTE+PAD,height=top+order.length*ROWH+PAD;
- const label=(v:number)=>step>=1000?`${+((v-min)/1000).toFixed(2)} s`:`${+(v-min).toFixed(1)} ms`;
+ const digits=Math.max(1,Math.ceil(-Math.log10(step)));
+ const label=(v:number)=>step>=1000?`${+((v-min)/1000).toFixed(2)} s`:`${+(v-min).toFixed(digits)} ms`;
  const spots=placeLabels(built,nodes,width,height);
  return {width,height,steps:d.nodes.length,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),
   lifelines:tickAt.map(t=>({x:pos(t),y1:top-6,y2:height-PAD})),frames:[],axis:{x1:x0,y1:top-6,x2:x0+plot,y2:top-6,ticks:tickAt.map(t=>({x:pos(t),y:top-6,label:label(t)}))}};

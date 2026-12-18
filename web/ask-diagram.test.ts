@@ -385,6 +385,11 @@ test('a short timeline keeps each box under its own time on the axis, not pushed
  for(const g of gaps)expect(Math.abs(g-gaps[0])).toBeLessThan(1);
 });
 
+test('a waterfall under a millisecond gets sub-millisecond axis ticks',()=>{
+ const sub:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0,end:0.8},{id:'b',label:'Inner',start:0.1,end:0.5}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(sub,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','0.2 ms','0.4 ms','0.6 ms','0.8 ms']);
+});
+
 test('a waterfall axis rounds its labels to a tenth of a millisecond, not float noise',()=>{
  const frac:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0.7,end:5},{id:'b',label:'Inner',start:1,end:3}],links:[{from:'a',to:'b'}]};
  expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0.3 ms','1.3 ms','2.3 ms','3.3 ms','4.3 ms']);
