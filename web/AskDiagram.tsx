@@ -59,10 +59,10 @@ function TableText({n}:{n:PlacedNode}){
   {head>0&&<text x={n.x+n.w/2} y={n.y+13} fontSize="10.5" textAnchor="middle" fill="#C6B8A8">«interface»</text>}
   <text x={n.x+n.w/2} y={n.y+head+19} fontSize="14" fontWeight="600" textAnchor="middle" fill="#FFE6CC" fontStyle={n.role==='abstract'?'italic':undefined}>{fit(n.label,22)}</text>
   <line x1={n.x} y1={n.y+head+28} x2={n.x+n.w} y2={n.y+head+28} stroke="#5E5560"/>
-  {(n.fields??[]).map((f,i)=>{const y=n.y+head+28+i*18+13;return <g key={i}>
+  {(n.fields??[]).map((f,i)=>{const y=n.y+head+28+i*18+13,name=fit(f.name,f.key?16:19),avail=n.w-(f.key?34:8)-14,room=Math.floor(avail/6.5)-name.length,type=f.type&&room>0?fit(f.type,room):undefined;return <g key={i}>
    {f.key&&<text x={n.x+6} y={y} fontSize="9.5" fill="#FFCC99" letterSpacing=".04em">{f.key.toUpperCase()}</text>}
-   <text x={n.x+(f.key?34:8)} y={y} fontSize="12" fill="#FFE6CC">{fit(f.name,f.key?16:19)}</text>
-   {f.type&&<text x={n.x+n.w-6} y={y} fontSize="11" textAnchor="end" fill="#A89C8E">{fit(f.type,10)}</text>}
+   <text x={n.x+(f.key?34:8)} y={y} fontSize="12" fill="#FFE6CC">{name}</text>
+   {type&&<text x={n.x+n.w-6} y={y} fontSize="11" textAnchor="end" fill="#A89C8E">{type}</text>}
   </g>;})}
  </>;
 }
@@ -83,7 +83,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
- const tables=tableKind(diagram.kind);
+ const tables=tableKind(diagram.kind),wide=tables||diagram.kind==='tree';
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
@@ -95,7 +95,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
   else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
- return <figure className={`dg${tables?' tables':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
+ return <figure className={`dg${wide?' wide':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>
   <figcaption className="dg-bar"><span className="dg-t">{label}</span>
    <button className="dg-b" aria-pressed={live} onClick={flip} title="Live plays the drawing step by step; Still shows it at rest">{live?'live':'still'}</button>
@@ -104,7 +104,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    <button className="dg-b" onClick={()=>save(true)} title="Save the drawing as a PNG picture">save png</button>
    {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
   </figcaption>
-  <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
+  <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{width:wide?`${layout.width}px`:undefined,maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
    {MARKERS}
    {layout.frames.map(f=><g key={f.label} className="dg-frame"><rect x={f.x} y={f.y} width={f.w} height={f.h} rx={10} fill="#ffffff08" stroke="#5E5560" strokeDasharray="6 4"/><text x={f.x+10} y={f.y+15} fontSize="12" fill="#B58FB8" letterSpacing=".06em">{f.label.length>Math.floor((f.w-16)/7)?f.label.slice(0,Math.floor((f.w-16)/7)-1)+'…':f.label}</text></g>)}
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
@@ -132,7 +132,8 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
 const CSS=`
 .dg{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
 .dg svg{width:100%;height:auto;max-height:300px;display:block}
-.dg.tables svg{max-height:none}
+.dg.wide{overflow-x:auto}
+.dg.wide svg{max-height:none}
 .dg-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
 .dg-t{font:600 13px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--peach);margin-right:auto}
 .dg-b{background:none;border:1px solid #5E5560;border-radius:999px;color:var(--dim);font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;min-height:30px}
