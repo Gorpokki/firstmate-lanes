@@ -481,7 +481,7 @@ An ask can carry one optional `diagram` (ADR 0007), which the Ask station and th
 |---|---|
 | `flow` | Boxes placed in steps by their longest path. |
 | `sequence` | One column for each node, one row for each link, in order. |
-| `architecture` | Parts of a system. Each node can name a `group`; each group gets its own frame, in the order the groups first appear, and its boxes are placed by the longest path inside it. Ungrouped nodes have no frame: each run of ungrouped nodes that sit next to each other in the list takes its own place in that order, so an outside service after a group is drawn after that group. At most 6 groups. |
+| `architecture` | Parts of a system. Each node can name a `group`; each group gets its own frame, in the order the groups first appear, and its boxes are placed by the longest path inside it. Ungrouped nodes have no frame: each run of ungrouped nodes that sit next to each other in the list takes its own place in that order, so an outside service after a group is drawn after that group. |
 | `dataflow` | A flow in which every arrow carries data, so every arrow runs while live. A `store` node is drawn as a drum. |
 | `lifecycle` | States and the moves between them. States are rounded, a `wait` state has a dashed edge, and an `end` state has a second ring. |
 

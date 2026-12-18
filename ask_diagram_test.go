@@ -91,14 +91,17 @@ func TestAskDiagramKindsAndTheirRoles(t *testing.T) {
 	}
 }
 
-func TestAskDiagramWithTooManyGroupsIsDropped(t *testing.T) {
+func TestAskDiagramKeepsDistinctGroupsOfAnyKind(t *testing.T) {
 	nodes := []string{}
-	for i := 0; i <= askDiagramMaxGroups; i++ {
+	for i := 0; i < 7; i++ {
 		id := string(rune('a' + i))
 		nodes = append(nodes, `{"id":"`+id+`","label":"N","group":"G`+id+`"}`)
 	}
-	diagram := `{"kind":"architecture","nodes":[` + strings.Join(nodes, ",") + `],"links":[{"from":"a","to":"b"}]}`
-	if record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + diagram))); record.Asks[0].Diagram != nil {
-		t.Fatal("seven groups kept")
+	for _, kind := range []string{"architecture", "lifecycle"} {
+		diagram := `{"kind":"` + kind + `","nodes":[` + strings.Join(nodes, ",") + `],"links":[{"from":"a","to":"b"}]}`
+		record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + diagram)))
+		if record.Asks[0].Diagram == nil || len(record.Asks[0].Diagram.Nodes) != 7 {
+			t.Fatalf("%s with seven distinct groups dropped: %#v", kind, record.Asks[0].Diagram)
+		}
 	}
 }

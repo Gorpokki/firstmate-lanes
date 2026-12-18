@@ -26,10 +26,10 @@ function exported(svg:SVGSVGElement,width:number,height:number):string{
 }
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 // PNG at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed
-function savePng(xml:string,width:number,height:number,name:string,fallback:()=>void){
+export function savePng(xml:string,width:number,height:number,name:string,onFail:()=>void){
  const img=new Image();
- img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return fallback();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):fallback(),'image/png');};
- img.onerror=fallback;
+ img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):onFail(),'image/png');};
+ img.onerror=onFail;
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 }
 
@@ -47,7 +47,7 @@ function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
 
 export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null}){
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
- const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null);
+ const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
@@ -55,8 +55,9 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};
  const label=diagram.title||kindNames[diagram.kind];
- const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),base=diagram.title||'diagram',svgFile=()=>download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);
-  if(png)savePng(xml,layout.width,layout.height,`${base}.png`,svgFile);else svgFile();};
+ const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),base=diagram.title||'diagram';
+  if(png){setPngFailed(false);savePng(xml,layout.width,layout.height,`${base}.png`,()=>setPngFailed(true));}
+  else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
  return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
@@ -66,6 +67,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    <button className="dg-b" onClick={next} title="Show the drawing one step at a time">{step===null?'step':`step ${step+1} of ${layout.steps}`} ▸</button>
    <button className="dg-b" onClick={()=>save(false)} title="Save the drawing as an SVG file">save svg</button>
    <button className="dg-b" onClick={()=>save(true)} title="Save the drawing as a PNG picture">save png</button>
+   {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
   </figcaption>
   <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
    <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker></defs>
@@ -99,6 +101,7 @@ const CSS=`
 .dg-b{background:none;border:1px solid #5E5560;border-radius:999px;color:var(--dim);font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;min-height:30px}
 .dg-b[aria-pressed=true]{color:var(--text);border-color:var(--text)}
 .dg-b:hover{color:var(--text)}
+.dg-err{font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:#E5484D}
 .dg-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--dim);font-size:13.5px}
 .dg-legend li{display:flex;align-items:center;gap:6px}
 .dg-legend i{width:14px;height:10px;border:1.4px solid;border-radius:3px}

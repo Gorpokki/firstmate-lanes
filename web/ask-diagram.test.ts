@@ -2,7 +2,7 @@ import {expect,test} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
-import {AskDiagram} from './AskDiagram';
+import {AskDiagram,savePng} from './AskDiagram';
 import {neighbour,shownItem,type SittingItem} from './sitting';
 import type {Ask,Lane} from './stations';
 
@@ -238,4 +238,13 @@ test('a data flow runs every arrow while live; a lifecycle rings its end state; 
  expect(life).toContain('waiting');
  const arch=renderToStaticMarkup(createElement(AskDiagram,{diagram:system,choice:0}));
  for(const text of ['Front end','Back end','Data','save png'])expect(arch).toContain(text);
+});
+
+test('a PNG the browser cannot load reports the failure to the card instead of saving another format',()=>{
+ const real=globalThis.Image,createURL=URL.createObjectURL;
+ let blobs=0;
+ globalThis.Image=class{onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(_:string){this.onerror?.();}} as unknown as typeof Image;
+ URL.createObjectURL=()=>(blobs++,'blob:none');
+ try{let failed=0;savePng('<svg/>',10,10,'diagram.png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
+ finally{globalThis.Image=real;URL.createObjectURL=createURL;}
 });

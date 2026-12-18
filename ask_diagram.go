@@ -34,8 +34,6 @@ const (
 	askDiagramMaxNodes = 12
 	askDiagramMaxLinks = 24
 	askDiagramMaxText  = 80
-	// an architecture draws one frame per group, side by side
-	askDiagramMaxGroups = 6
 )
 
 var (
@@ -79,23 +77,22 @@ func validAskDiagram(d AskDiagram, choices int) bool {
 	if !known || len(d.Links) < 1 || len(d.Links) > askDiagramMaxLinks || len(d.ChoicePaths) > choices || !shortText(d.Title, true) {
 		return false
 	}
-	ids, ok := askDiagramNodeIDs(d.Nodes, extra)
-	return ok && validAskDiagramLinks(d.Links, ids) && validAskDiagramPaths(d.ChoicePaths, ids)
+	ids := askDiagramNodeIDs(d.Nodes, extra)
+	return ids != nil && validAskDiagramLinks(d.Links, ids) && validAskDiagramPaths(d.ChoicePaths, ids)
 }
 
-func askDiagramNodeIDs(nodes []AskDiagramNode, extraRoles map[string]bool) (map[string]bool, bool) {
+func askDiagramNodeIDs(nodes []AskDiagramNode, extraRoles map[string]bool) map[string]bool {
 	if len(nodes) < 2 || len(nodes) > askDiagramMaxNodes {
-		return nil, false
+		return nil
 	}
-	ids, groups := make(map[string]bool, len(nodes)), map[string]bool{}
+	ids := make(map[string]bool, len(nodes))
 	for _, n := range nodes {
 		if !askDiagramIDRe.MatchString(n.ID) || ids[n.ID] || !(askDiagramNodeRole[n.Role] || extraRoles[n.Role]) || !shortText(n.Label, false) || !shortText(n.Note, true) || !shortText(n.Group, true) {
-			return nil, false
+			return nil
 		}
-		ids[n.ID], groups[n.Group] = true, true
+		ids[n.ID] = true
 	}
-	delete(groups, "")
-	return ids, len(groups) <= askDiagramMaxGroups
+	return ids
 }
 
 func validAskDiagramLinks(links []AskDiagramLink, ids map[string]bool) bool {
