@@ -18,7 +18,8 @@ const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',arch
 type Ends={start?:string;end?:string;dashed?:boolean};
 const linkEnds:Record<string,Ends>={'one-one':{start:'one',end:'one'},'one-many':{start:'one',end:'many'},'many-many':{start:'many',end:'many'},
  inherits:{end:'tri'},realizes:{end:'tri',dashed:true},composes:{start:'diamond'},uses:{end:'open',dashed:true},branch:{end:'arrow',dashed:true},back:{end:'arrow',dashed:true}};
-const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(kind==='erd'||kind==='class'||kind==='tree'?{}:{end:'arrow'});
+const tableKind=(kind:DiagramKind)=>kind==='erd'||kind==='class';
+const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(tableKind(kind)||kind==='tree'?{}:{end:'arrow'});
 const markerUrl=(name?:string)=>name?`url(#dg-${name})`:undefined;
 // one marker per head; "auto-start-reverse" turns a start head round, so every head is drawn pointing at its box
 const MARKERS=<defs>
@@ -71,7 +72,7 @@ function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
  const [bg,edge]=fillOf(n.role),stroke=marked?'#FFE6CC':edge,width=marked?2.4:1.4;
  if(n.role==='store'){const e=7,{x,y,w,h}=n;
   return <><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 1 ${x+w} ${y+e} V${y+h-e} A${w/2} ${e} 0 0 1 ${x} ${y+h-e} Z`} fill={bg} stroke={stroke} strokeWidth={width}/><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 0 ${x+w} ${y+e}`} fill="none" stroke={stroke} strokeWidth={width}/></>;}
- const pill=n.role==='start'||n.role==='end',rx=pill?n.h/2:kind==='lifecycle'?18:8;
+ const pill=!tableKind(kind)&&(n.role==='start'||n.role==='end'),rx=pill?n.h/2:kind==='lifecycle'?18:8;
  return <>
   <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={rx} fill={bg} stroke={stroke} strokeWidth={width} strokeDasharray={n.role==='outside'||n.role==='wait'?'4 4':undefined}/>
   {kind==='lifecycle'&&n.role==='end'&&<rect x={n.x+4} y={n.y+4} width={n.w-8} height={n.h-8} rx={rx-4} fill="none" stroke={stroke} strokeWidth={1}/>}
@@ -82,7 +83,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
- const tables=diagram.kind==='erd'||diagram.kind==='class';
+ const tables=tableKind(diagram.kind);
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
