@@ -270,8 +270,10 @@ test('the video plays the card motion: each step fades in, a running path moves 
  expect(motionAt(MOTION.fade+MOTION.run/2,0,true).dash).toBeCloseTo(-MOTION.dash/2);
  expect(motionAt(motionEnd(0,true),0,true).dash).toBeNull();
  expect(motionAt(MOTION.fade+MOTION.run/2,0,false).dash).toBeNull();
- expect(motionEnd(3,false)).toBeCloseTo(3*MOTION.gap+MOTION.fade);
- expect(motionEnd(3,true)).toBeCloseTo(3*MOTION.gap+MOTION.fade+MOTION.runs*MOTION.run);
+ // the card's CSS timing before the video: .55 s gap, .45 s fade, 1.1 s run three times
+ expect([MOTION.gap,MOTION.fade,MOTION.run,MOTION.runs]).toEqual([.55,.45,1.1,3]);
+ expect(motionEnd(3,false)).toBeCloseTo(2.1);
+ expect(motionEnd(3,true)).toBeCloseTo(5.4);
  // without a browser that records and encodes, the card offers only the formats every browser saves
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}));
  for(const text of ['save svg','save png','save jpeg'])expect(html).toContain(text);
