@@ -1,8 +1,8 @@
 import {expect,test} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
-import {AskDiagram,savePng} from './AskDiagram';
+import {choiceMarks,layoutDiagram,legendOf,motionAt,motionEnd,MOTION,wrap,type Diagram} from './ask-diagram';
+import {AskDiagram,saveImage} from './AskDiagram';
 import {neighbour,shownItem,type SittingItem} from './sitting';
 import type {Ask,Lane} from './stations';
 
@@ -250,13 +250,32 @@ test('a data flow runs every arrow while live; a lifecycle rings its end state; 
  for(const text of ['Front end','Back end','Data','save png'])expect(arch).toContain(text);
 });
 
-test('a PNG the browser cannot load reports the failure to the card instead of saving another format',()=>{
+test('a picture the browser cannot load reports the failure to the card instead of saving another format',()=>{
  const real=globalThis.Image,createURL=URL.createObjectURL;
  let blobs=0;
  globalThis.Image=class{onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(_:string){this.onerror?.();}} as unknown as typeof Image;
  URL.createObjectURL=()=>(blobs++,'blob:none');
- try{let failed=0;savePng('<svg/>',10,10,'diagram.png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
+ try{let failed=0;saveImage('<svg/>',10,10,'diagram.png','image/png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
  finally{globalThis.Image=real;URL.createObjectURL=createURL;}
+});
+
+test('the video plays the card motion: each step fades in, a running path moves only during its runs, and the cycle ends when the last part rests',()=>{
+ expect(motionAt(0,0,false)).toEqual({opacity:0,rise:MOTION.rise,dash:null});
+ // step 2 waits two gaps, then fades in over one fade; ease-out is past halfway at the midpoint
+ expect(motionAt(2*MOTION.gap,2,false).opacity).toBe(0);
+ expect(motionAt(2*MOTION.gap+MOTION.fade/2,2,false).opacity).toBeGreaterThan(.5);
+ const shown=motionAt(2*MOTION.gap+MOTION.fade,2,true);
+ expect(shown.opacity).toBeCloseTo(1);expect(shown.rise).toBeCloseTo(0);expect(shown.dash).toBeCloseTo(0);
+ // half a run in, the dashes have moved half the way; after the last run the path is solid again
+ expect(motionAt(MOTION.fade+MOTION.run/2,0,true).dash).toBeCloseTo(-MOTION.dash/2);
+ expect(motionAt(motionEnd(0,true),0,true).dash).toBeNull();
+ expect(motionAt(MOTION.fade+MOTION.run/2,0,false).dash).toBeNull();
+ expect(motionEnd(3,false)).toBeCloseTo(3*MOTION.gap+MOTION.fade);
+ expect(motionEnd(3,true)).toBeCloseTo(3*MOTION.gap+MOTION.fade+MOTION.runs*MOTION.run);
+ // without a browser that records and encodes, the card offers only the formats every browser saves
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}));
+ for(const text of ['save svg','save png','save jpeg'])expect(html).toContain(text);
+ for(const text of ['save webp','save webm'])expect(html).not.toContain(text);
 });
 
 test('a table kind draws each table on a grid with a row per field; every box stays inside the drawing',()=>{

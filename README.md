@@ -495,7 +495,8 @@ Labels, notes and titles are at most 80 characters. Node roles are `start`, `ste
 A field `name` and `type` are at most 32 characters.
 `choice_paths` is optional: entry `i` lists, in order, the node ids that choice `i` passes through. The card marks those boxes. For each pair of neighbouring ids, in order, it marks the link from the first id to the second; only when no such link exists does it mark the link from the second id back to the first. The list has no more entries than the ask has choices.
 A malformed diagram is dropped and its ask is kept.
-Each card can save its diagram as an SVG file or a PNG picture, on the card's dark ground.
+Each card can save its diagram as an SVG file, a PNG, JPEG or WebP picture, or a WebM video of one full run of its live motion, all on the card's dark ground.
+The video button is hidden when the system asks for reduced motion or the browser cannot record WebM; the WebP button is hidden when the browser cannot encode WebP.
 
 ## Add a model
 
