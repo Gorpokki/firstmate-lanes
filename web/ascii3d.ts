@@ -40,7 +40,11 @@ export function toMesh(q:Int16Array):Mesh{
  return {pos,n,key,lo,hi};
 }
 const converted=new WeakMap<Int16Array,Mesh>();
-/** The renderer's mesh of an admitted ship, converted once: its high level of detail, or its low one (level 0) for the yard. */
+// The low level of detail passes its check at 38 or more sub cells per hull radius (48 by 48 cells, 2 sub cells a cell, the
+// hull on 84% of the width or 80% of the height, and a hull spans at most 2 radii). A ship drawn at that scale or smaller
+// takes it; a larger one keeps the high level and its frames.
+export const detailFor=(pxPerRadius:number,cw:number):0|1=>pxPerRadius*SS/cw<=38?0:1;
+/** The renderer's mesh of an admitted ship, converted once: its high level of detail, or its low one (level 0) for a small ship. */
 export function shipMesh(mesh:TriangleMesh,level:0|1=1):Mesh{
  const source=mesh.lod[level];
  let result=converted.get(source);
