@@ -1,10 +1,11 @@
 import React,{useMemo,useRef,useState} from 'react';
-import {choiceMarks,layoutDiagram,legendOf,wrap,type Axis,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
+import {choiceMarks,layoutDiagram,legendOf,motionAt,motionEnd,MOTION,wrap,type Axis,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
 import {usePageHidden} from './page-visibility';
 
 // The card's drawing: boxes and arrows from the ask's own diagram field (ADR 0007).
 // Live plays the steps in once and runs the main path three times, then rests: CSS only, no frame loop,
 // so an idle card does no work, and a hidden page pauses it. Still shows every step at once, or one step at a time.
+// The WebM save draws that same motion frame by frame from MOTION, only while it records.
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 760px)').matches;
 // Colours are attributes, not classes, so a saved SVG keeps them.
@@ -34,21 +35,64 @@ const MARKERS=<defs>
 // a saved image keeps the card's dark ground, so its light text stays readable
 const GROUND='#0E0B12';
 
-function exported(svg:SVGSVGElement,width:number,height:number):string{
+function exported(svg:SVGSVGElement,width:number,height:number):SVGSVGElement{
  const copy=svg.cloneNode(true) as SVGSVGElement;
  copy.setAttribute('width',String(width));copy.setAttribute('height',String(height));copy.removeAttribute('style');
  const ground=document.createElementNS('http://www.w3.org/2000/svg','rect');
  ground.setAttribute('width','100%');ground.setAttribute('height','100%');ground.setAttribute('fill',GROUND);
  copy.insertBefore(ground,copy.firstChild);
- return new XMLSerializer().serializeToString(copy);
+ return copy;
 }
 function download(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name.replace(/[^\w. -]+/g,'-');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-// PNG at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed
-export function savePng(xml:string,width:number,height:number,name:string,onFail:()=>void){
- const img=new Image();
- img.onload=()=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?download(b,name):onFail(),'image/png');};
- img.onerror=onFail;
- img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+const svgImage=(xml:string,loaded:(img:HTMLImageElement)=>void,onFail:()=>void)=>{
+ const img=new Image();img.onload=()=>loaded(img);img.onerror=onFail;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+};
+// A picture at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed.
+// PNG, JPEG and WebP differ only in the type the canvas encodes; a browser that cannot encode the type
+// hands back a PNG, which counts as a failure rather than a file with the wrong ending.
+export function saveImage(xml:string,width:number,height:number,name:string,type:string,onFail:()=>void){
+ svgImage(xml,img=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?.type===type?download(b,name):onFail(),type);},onFail);
+}
+const encodes=(type:string)=>typeof document!=='undefined'&&document.createElement('canvas').toDataURL(type).startsWith(`data:${type}`);
+const records=()=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported('video/webm')&&typeof HTMLCanvasElement!=='undefined'&&'captureStream' in HTMLCanvasElement.prototype;
+
+// Set every part of a saved copy to where the live card has it at time t (the numbers come from MOTION).
+function poseAt(svg:SVGSVGElement,t:number){
+ for(const g of svg.querySelectorAll<SVGGElement>('.dg-s')){
+  const runs=g.classList.contains('dg-flow'),m=motionAt(t,Number(g.style.getPropertyValue('--s'))||0,runs);
+  g.setAttribute('opacity',String(m.opacity*(g.classList.contains('dg-dim')?MOTION.dim:1)));g.setAttribute('transform',`translate(0 ${m.rise})`);
+  const path=runs?g.querySelector('path'):null;
+  if(path){path.dataset.dash??=path.getAttribute('stroke-dasharray')??'';
+   if(m.dash===null){path.removeAttribute('stroke-dashoffset');if(path.dataset.dash)path.setAttribute('stroke-dasharray',path.dataset.dash);else path.removeAttribute('stroke-dasharray');}
+   else{path.setAttribute('stroke-dasharray','7 5');path.setAttribute('stroke-dashoffset',String(m.dash));}}
+ }
+}
+// WebM of one full cycle of the live motion. Every frame is drawn first from the saved copy, then the
+// frames are played onto a canvas at their real times while the browser's own MediaRecorder records it.
+const FPS=30;
+type Format='svg'|'png'|'jpeg'|'webp'|'webm';
+const saveTitles:Record<Format,string>={svg:'Save the drawing as an SVG file',png:'Save the drawing as a PNG picture',jpeg:'Save the drawing as a JPEG picture',webp:'Save the drawing as a WebP picture',webm:'Save one full run of the live drawing as a WebM video'};
+export function saveWebm(copy:SVGSVGElement,width:number,height:number,name:string,done:(ok:boolean)=>void){
+ const parts=[...copy.querySelectorAll<SVGGElement>('.dg-s')];
+ // a short rest at the end, so the last frame is not cut
+ const end=Math.max(0,...parts.map(g=>motionEnd(Number(g.style.getPropertyValue('--s'))||0,g.classList.contains('dg-flow'))))+.5;
+ const scale=Math.min(2,1920/width),c=document.createElement('canvas');c.width=Math.round(width*scale);c.height=Math.round(height*scale);
+ const g=c.getContext('2d'),frames:HTMLImageElement[]=[],count=Math.ceil(end*FPS),xml=new XMLSerializer();
+ if(!g)return done(false);
+ const draw=(img:HTMLImageElement)=>g.drawImage(img,0,0,c.width,c.height);
+ const play=()=>{
+  const chunks:Blob[]=[],rec=new MediaRecorder(c.captureStream(FPS),{mimeType:'video/webm'});
+  let t0=0,hiddenAt=0;
+  // a hidden page stops the frame loop, so the recording pauses with it and the clock skips the hidden time
+  const visibility=()=>{if(document.hidden){hiddenAt=performance.now();rec.pause();}else{t0+=performance.now()-hiddenAt;rec.resume();}};
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});if(blob.size)download(blob,name);done(blob.size>0);};
+  draw(frames[0]);rec.start();t0=performance.now();document.addEventListener('visibilitychange',visibility);if(document.hidden)visibility();
+  const tick=()=>{const i=Math.floor((performance.now()-t0)/1000*FPS);if(i>=count){document.removeEventListener('visibilitychange',visibility);return rec.stop();}draw(frames[i]);requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+ };
+ const next=()=>{try{if(frames.length===count)return play();poseAt(copy,frames.length/FPS);svgImage(xml.serializeToString(copy),img=>{frames.push(img);next();},()=>done(false));}catch{done(false);}};
+ next();
 }
 
 // A table box: the name in the header (an interface named as one above it), then one row per field,
@@ -104,8 +148,8 @@ function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
 
 export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null}){
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
- const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
- const [vertical]=useState(narrow);
+ const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[failed,setFailed]=useState<string|null>(null),[recording,setRecording]=useState(false);
+ const [vertical]=useState(narrow),[webp]=useState(()=>encodes('image/webp')),[video]=useState(()=>records()&&!reducedMotion());
  const tables=tableKind(diagram.kind),wide=tables||['tree','timeline','waterfall'].includes(diagram.kind);
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
@@ -113,9 +157,12 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};
  const label=diagram.title||kindNames[diagram.kind];
- const save=(png:boolean)=>{const svg=svgRef.current;if(!svg)return;const xml=exported(svg,layout.width,layout.height),base=diagram.title||'diagram';
-  if(png){setPngFailed(false);savePng(xml,layout.width,layout.height,`${base}.png`,()=>setPngFailed(true));}
-  else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
+ const save=(format:Format)=>{const svg=svgRef.current;if(!svg||recording)return;const copy=exported(svg,layout.width,layout.height),name=`${diagram.title||'diagram'}.${format}`;
+  setFailed(null);const fail=()=>setFailed(format);
+  if(format==='webm'){setRecording(true);saveWebm(copy,layout.width,layout.height,name,ok=>{setRecording(false);if(!ok)fail();});return;}
+  const xml=new XMLSerializer().serializeToString(copy);
+  if(format==='svg')download(new Blob([xml],{type:'image/svg+xml'}),name);else saveImage(xml,layout.width,layout.height,name,`image/${format}`,fail);};
+ const formats:Format[]=['svg','png','jpeg',...(webp?['webp' as const]:[]),...(video?['webm' as const]:[])];
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
  return <figure className={`dg${wide?' wide':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
@@ -123,9 +170,8 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
   <figcaption className="dg-bar"><span className="dg-t">{label}</span>
    <button className="dg-b" aria-pressed={live} onClick={flip} title="Live plays the drawing step by step; Still shows it at rest">{live?'live':'still'}</button>
    <button className="dg-b" onClick={next} title="Show the drawing one step at a time">{step===null?'step':`step ${step+1} of ${layout.steps}`} ▸</button>
-   <button className="dg-b" onClick={()=>save(false)} title="Save the drawing as an SVG file">save svg</button>
-   <button className="dg-b" onClick={()=>save(true)} title="Save the drawing as a PNG picture">save png</button>
-   {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
+   {formats.map(f=><button key={f} className="dg-b" onClick={()=>save(f)} disabled={recording} title={saveTitles[f]}>{f==='webm'&&recording?'recording…':`save ${f}`}</button>)}
+   {failed&&<span className="dg-err" role="alert">{failed.toUpperCase()} save failed</span>}
   </figcaption>
   <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{width:wide?`${layout.width}px`:undefined,maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
    {MARKERS}
@@ -171,12 +217,13 @@ const CSS=`
 .dg-legend b{width:18px;border-top:2px solid}
 .dg .dg-s{transition:opacity .2s}
 .dg .dg-later{opacity:.1}
-.dg .dg-dim{opacity:.28}
-.dg.live .dg-s{animation:dg-in .45s ease-out both;animation-delay:calc(var(--s) * .55s)}
-.dg.live .dg-flow path{animation:dg-run 1.1s linear 3;animation-delay:calc(var(--s) * .55s + .45s)}
+.dg .dg-dim{opacity:${MOTION.dim}}
+.dg.live .dg-s{animation:dg-in ${MOTION.fade}s ease-out both;animation-delay:calc(var(--s) * ${MOTION.gap}s)}
+.dg.live .dg-flow path{animation:dg-run ${MOTION.run}s linear ${MOTION.runs};animation-delay:calc(var(--s) * ${MOTION.gap}s + ${MOTION.fade}s)}
 .dg.paused *{animation-play-state:paused!important}
-@keyframes dg-in{from{opacity:0;transform:translateY(3px)}}
+.dg-b:disabled{opacity:.5}
+@keyframes dg-in{from{opacity:0;transform:translateY(${MOTION.rise}px)}}
 /* the dashes exist only while the path runs, so a main path at rest is solid again */
-@keyframes dg-run{from{stroke-dasharray:7 5;stroke-dashoffset:0}to{stroke-dasharray:7 5;stroke-dashoffset:-24}}
+@keyframes dg-run{from{stroke-dasharray:7 5;stroke-dashoffset:0}to{stroke-dasharray:7 5;stroke-dashoffset:-${MOTION.dash}}}
 @media (max-width:760px){.dg svg{max-height:none}.dg-b{min-height:36px;padding:8px 12px}}
 `;

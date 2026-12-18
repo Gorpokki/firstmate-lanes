@@ -1,8 +1,8 @@
-import {expect,test} from 'bun:test';
+import {expect,spyOn,test} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
-import {AskDiagram,savePng} from './AskDiagram';
+import {choiceMarks,layoutDiagram,legendOf,motionAt,motionEnd,MOTION,wrap,type Diagram} from './ask-diagram';
+import {AskDiagram,saveImage,saveWebm} from './AskDiagram';
 import {neighbour,shownItem,type SittingItem} from './sitting';
 import type {Ask,Lane} from './stations';
 
@@ -250,13 +250,34 @@ test('a data flow runs every arrow while live; a lifecycle rings its end state; 
  for(const text of ['Front end','Back end','Data','save png'])expect(arch).toContain(text);
 });
 
-test('a PNG the browser cannot load reports the failure to the card instead of saving another format',()=>{
+test('a picture the browser cannot load reports the failure to the card instead of saving another format',()=>{
  const real=globalThis.Image,createURL=URL.createObjectURL;
  let blobs=0;
  globalThis.Image=class{onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(_:string){this.onerror?.();}} as unknown as typeof Image;
  URL.createObjectURL=()=>(blobs++,'blob:none');
- try{let failed=0;savePng('<svg/>',10,10,'diagram.png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
+ try{let failed=0;saveImage('<svg/>',10,10,'diagram.png','image/png',()=>failed++);expect(failed).toBe(1);expect(blobs).toBe(0);}
  finally{globalThis.Image=real;URL.createObjectURL=createURL;}
+});
+
+test('the video plays the card motion: each step fades in, a running path moves only during its runs, and the cycle ends when the last part rests',()=>{
+ expect(motionAt(0,0,false)).toEqual({opacity:0,rise:MOTION.rise,dash:null});
+ // step 2 waits two gaps, then fades in over one fade; ease-out is past halfway at the midpoint
+ expect(motionAt(2*MOTION.gap,2,false).opacity).toBe(0);
+ expect(motionAt(2*MOTION.gap+MOTION.fade/2,2,false).opacity).toBeGreaterThan(.5);
+ const shown=motionAt(2*MOTION.gap+MOTION.fade,2,true);
+ expect(shown.opacity).toBeCloseTo(1);expect(shown.rise).toBeCloseTo(0);expect(shown.dash).toBeCloseTo(0);
+ // half a run in, the dashes have moved half the way; after the last run the path is solid again
+ expect(motionAt(MOTION.fade+MOTION.run/2,0,true).dash).toBeCloseTo(-MOTION.dash/2);
+ expect(motionAt(motionEnd(0,true),0,true).dash).toBeNull();
+ expect(motionAt(MOTION.fade+MOTION.run/2,0,false).dash).toBeNull();
+ // the card's CSS timing before the video: .55 s gap, .45 s fade, 1.1 s run three times
+ expect([MOTION.gap,MOTION.fade,MOTION.run,MOTION.runs]).toEqual([.55,.45,1.1,3]);
+ expect(motionEnd(3,false)).toBeCloseTo(2.1);
+ expect(motionEnd(3,true)).toBeCloseTo(5.4);
+ // without a browser that records and encodes, the card offers only the formats every browser saves
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}));
+ for(const text of ['save svg','save png','save jpeg'])expect(html).toContain(text);
+ for(const text of ['save webp','save webm'])expect(html).not.toContain(text);
 });
 
 test('a table kind draws each table on a grid with a row per field; every box stays inside the drawing',()=>{
@@ -421,4 +442,67 @@ test('a timeline spanning three years names the year on every tick, on an even s
  expect(labels.length).toBeGreaterThan(1);
  expect(labels.every(l=>new Date(l).toISOString().slice(0,10)===l)).toBe(true);
  for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(182*24*60*60*1000);
+});
+
+// A browser's clock, animation frames (none run while the page is hidden) and a MediaRecorder that pauses.
+function videoStage({refuse=false}:{refuse?:boolean}={}){
+ const listeners=new Set<()=>void>(),frames:(()=>void)[]=[],recorders:FakeRecorder[]=[],drawn:{id:number;recording:boolean}[]=[];
+ let images=0;
+ const stage={hidden:false,clock:0,recorders,drawn,
+  setHidden(hidden:boolean){stage.hidden=hidden;for(const l of listeners)l();},
+  advance(ms:number){for(let t=0;t<ms;t+=1000/60){stage.clock+=1000/60;if(!stage.hidden)for(const cb of frames.splice(0))cb();}},
+ };
+ class FakeRecorder{
+  state='inactive';recorded=0;since=0;ondataavailable:((e:{data:Blob})=>void)|null=null;onstop:(()=>void)|null=null;
+  constructor(){if(refuse)throw new Error('no recorder');recorders.push(this);}
+  start(){this.state='recording';this.since=stage.clock;}
+  pause(){if(this.state!=='recording')throw new Error(`pause while ${this.state}`);this.recorded+=stage.clock-this.since;this.state='paused';}
+  resume(){if(this.state!=='paused')throw new Error(`resume while ${this.state}`);this.since=stage.clock;this.state='recording';}
+  stop(){if(this.state==='inactive')throw new Error('stop while inactive');if(this.state==='recording')this.recorded+=stage.clock-this.since;this.state='inactive';this.ondataavailable?.({data:new Blob(['webm'])});this.onstop?.();}
+ }
+ class FakeImage{id=0;onload:(()=>void)|null=null;onerror:(()=>void)|null=null;set src(_:string){this.id=images++;this.onload?.();}}
+ class FakeSerializer{serializeToString(){return '<svg/>';}}
+ class FakeCanvas{
+  width=0;height=0;
+  getContext(){return {scale(){},drawImage:(img:FakeImage)=>{drawn.push({id:img.id,recording:recorders.at(-1)?.state==='recording'});}};}
+  captureStream(){return {};}
+ }
+ const installed={
+  document:{get hidden(){return stage.hidden;},createElement:(tag:string)=>tag==='canvas'?new FakeCanvas():{click(){}},addEventListener:(_:string,l:()=>void)=>{listeners.add(l);},removeEventListener:(_:string,l:()=>void)=>{listeners.delete(l);}},
+  MediaRecorder:FakeRecorder,Image:FakeImage,XMLSerializer:FakeSerializer,
+  requestAnimationFrame:(cb:()=>void)=>frames.push(cb),
+ } as Record<string,unknown>;
+ const before=Object.fromEntries(Object.keys(installed).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ const url={create:URL.createObjectURL,revoke:URL.revokeObjectURL};
+ const now=spyOn(performance,'now').mockImplementation(()=>stage.clock);
+ Object.assign(globalThis,installed);
+ URL.createObjectURL=()=>'blob:stage';URL.revokeObjectURL=()=>{};
+ return {...stage,restore(){
+  for(const k of Object.keys(installed)){const d=before[k];if(d)Object.defineProperty(globalThis,k,d);else delete (globalThis as Record<string,unknown>)[k];}
+  URL.createObjectURL=url.create;URL.revokeObjectURL=url.revoke;now.mockRestore();
+ }};
+}
+const emptyCopy=()=>({querySelectorAll:()=>[]}) as unknown as SVGSVGElement;
+
+test('a WebM saved while the tab is hidden pauses with the page: the hidden time is not recorded and every frame of the motion is',()=>{
+ const stage=videoStage(),saved:boolean[]=[];
+ try{
+  saveWebm(emptyCopy(),100,50,'diagram.webm',ok=>saved.push(ok));
+  stage.advance(200);stage.setHidden(true);stage.advance(5000);stage.setHidden(false);stage.advance(1000);
+  expect(saved).toEqual([true]);
+  // with no moving parts the cycle is the 0.5 s rest, so about 500 ms is recorded, to within one frame
+  const rec=stage.recorders[0];
+  expect(rec.recorded).toBeGreaterThanOrEqual(500);
+  expect(rec.recorded).toBeLessThan(517);
+  const shown=new Set(stage.drawn.filter(d=>d.recording).map(d=>d.id));
+  expect([...shown].sort((a,b)=>a-b)).toEqual(Array.from({length:15},(_,i)=>i));
+ }finally{stage.restore();}
+});
+
+test('a WebM the browser refuses to record reports one failed save and does not throw into the card',()=>{
+ const stage=videoStage({refuse:true}),saved:boolean[]=[];
+ try{
+  expect(()=>saveWebm(emptyCopy(),100,50,'diagram.webm',ok=>saved.push(ok))).not.toThrow();
+  expect(saved).toEqual([false]);
+ }finally{stage.restore();}
 });

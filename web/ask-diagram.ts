@@ -401,3 +401,25 @@ export function wrap(text:string,max=19):string[]{
  if(lines.length>2)cut[1]=cut[1].slice(0,max-1).replace(/…?$/,'…');
  return cut;
 }
+
+// The card's live motion, in seconds. The card's CSS and the WebM save both read these, so the video plays
+// what the card plays: each step fades in and rises a few pixels, then a running path moves its dashes
+// a few times and rests.
+export const MOTION={gap:.55,fade:.45,rise:3,run:1.1,runs:3,dash:24,dim:.28};
+const clamp=(x:number)=>Math.min(1,Math.max(0,x));
+// CSS ease-out, cubic-bezier(0,0,.58,1): find the curve point at time x by halving, then read its height
+function easeOut(x:number):number{
+ const at=(u:number,a:number,b:number)=>3*(1-u)*(1-u)*u*a+3*(1-u)*u*u*b+u*u*u;
+ if(x<=0||x>=1)return x;
+ let lo=0,hi=1;
+ for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(at(mid,0,.58)<x)lo=mid;else hi=mid;}
+ return at((lo+hi)/2,0,1);
+}
+// One part of the drawing at time t: how visible it is, how far below its place it is,
+// and, while its path runs, the dash offset (null at rest).
+export function motionAt(t:number,step:number,runs:boolean):{opacity:number;rise:number;dash:number|null}{
+ const shown=easeOut(clamp((t-step*MOTION.gap)/MOTION.fade)),from=step*MOTION.gap+MOTION.fade,ran=(t-from)/MOTION.run;
+ return {opacity:shown,rise:MOTION.rise*(1-shown),dash:runs&&ran>=0&&ran<MOTION.runs?-MOTION.dash*(ran%1):null};
+}
+// When that part comes to rest: the end of one full cycle is the latest of these.
+export const motionEnd=(step:number,runs:boolean)=>step*MOTION.gap+MOTION.fade+(runs?MOTION.run*MOTION.runs:0);
