@@ -126,7 +126,12 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
   };
   const ownGap=(s:{x:number;y:number})=>Math.min(...item.trace.map(([px,py])=>(px-s.x)**2+(py-s.y)**2));
   const candidates=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).filter(s=>inside(s.x,s.y));
-  const spot=candidates.find(s=>violations(s.x,s.y)===0)??(candidates.length?candidates.reduce((best,s)=>{const a=violations(s.x,s.y),b=violations(best.x,best.y);return a<b||a===b&&ownGap(s)<ownGap(best)?s:best;}):{x:item.lx,y:item.ly});
+  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity;
+  for(const s of candidates){
+   const v=violations(s.x,s.y);
+   if(v===0){spot=s;break;}
+   if(v<spotViolations||v===spotViolations&&ownGap(s)<ownGap(spot)){spot=s;spotViolations=v;}
+  }
   placed.push(boxAt(spot.x,spot.y,label));
   return spot;
  });
