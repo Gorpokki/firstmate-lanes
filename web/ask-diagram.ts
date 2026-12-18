@@ -123,7 +123,7 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
    let crosses=0,near=Infinity,who=-1;
    for(const p of drawn){
     if(p.j!==i&&p.x>q.l&&p.x<q.r&&p.y>q.t&&p.y<q.b)crosses=1;
-    const d=(p.x-x)**2+(p.y-y)**2;if(d<near){near=d;who=p.j;}
+    const dx=(p.x-x)**2;if(dx>=near)continue;const d=dx+(p.y-y)**2;if(d<near){near=d;who=p.j;}
    }
    return blocked*4+crosses+(who===i?0:2);
   };
