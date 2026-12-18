@@ -290,3 +290,12 @@ test('a table that points at itself keeps its loop inside the drawing, in either
  for(const vertical of [false,true]){const layout=layoutDiagram(self,vertical);
   for(const [x,y] of layout.links.flatMap(l=>sampled(l.d)))expect(x>=0&&y>=0&&x<=layout.width&&y<=layout.height).toBe(true);}
 });
+
+test('an arrow from a table below into a table in its own column never climbs above that table',()=>{
+ // base sits in the top row, b in the row below it: the arrow must not rise past base's top edge
+ const inherits:Diagram={kind:'class',nodes:[{id:'base',label:'Base'},{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'}],links:[{from:'a',to:'base',role:'inherits'},{from:'b',to:'base',role:'inherits'},{from:'c',to:'base',role:'inherits'}]};
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(inherits,vertical),base=layout.nodes.find(n=>n.id==='base')!,b=layout.links.find(l=>l.from==='b')!;
+  expect(Math.min(...sampled(b.d).map(([,y])=>y))).toBeGreaterThanOrEqual(base.y);
+ }
+});

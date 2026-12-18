@@ -234,9 +234,9 @@ export function layoutTables(d:Diagram,vertical:boolean):Layout{
   else{
    const out=so==='r'?a.x+a.w:a.x,into=si==='l'?b.x:b.x+b.w,ya=portY.get(`${i}s`)!,yb=portY.get(`${i}d`)!;
    const gx1=out+(so==='r'?o:-o),gx2=into+(si==='l'?-o:o);
-   // neighbours in one row meet in the middle of the gutter between them; anything else runs along the gutter above the target's row
-   // in one column, out to the link's own lane on the right, along it, and back in
-   if(cols===1)pts=[[out,ya],[gx1,ya],[gx1,yb],[into,yb]];
+   // neighbours in one row meet in the middle of the gutter between them; a link within one column runs along its own lane
+   // on the right; anything else runs along the gutter above the target's row
+   if(ca.c===cb.c)pts=[[out,ya],[gx1,ya],[gx1,yb],[into,yb]];
    else if(ca.r===cb.r&&Math.abs(ca.c-cb.c)===1){const mx=(out+into)/2+(i%3-1)*4;pts=[[out,ya],[mx,ya],[mx,yb],[into,yb]];}
    else{const gy=b.y-o;pts=[[out,ya],[gx1,ya],[gx1,gy],[gx2,gy],[gx2,yb],[into,yb]];}
   }
