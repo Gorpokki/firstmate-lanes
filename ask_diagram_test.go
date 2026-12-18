@@ -105,3 +105,41 @@ func TestAskDiagramKeepsDistinctGroupsOfAnyKind(t *testing.T) {
 		}
 	}
 }
+
+func TestAskDiagramTablesClassesAndTrees(t *testing.T) {
+	table := func(key, role string) string {
+		return `{"kind":"erd","nodes":[{"id":"a","label":"orders","fields":[{"name":"id","type":"int","key":"` + key + `"}]},{"id":"b","label":"lines"}],"links":[{"from":"a","to":"b","role":"` + role + `"}]}`
+	}
+	tree := func(links string) string {
+		return `{"kind":"tree","nodes":[{"id":"r","label":"R"},{"id":"a","label":"A"},{"id":"b","label":"B"}],"links":[` + links + `]}`
+	}
+	rows := strings.Repeat(`{"name":"c"},`, askDiagramMaxRows)
+	for name, c := range map[string]struct {
+		diagram string
+		kept    bool
+	}{
+		"table with a key":       {table("pk", "one-many"), true},
+		"two-role key":           {table("pk fk", "many-many"), true},
+		"unknown key":            {table("primary", ""), false},
+		"table role in a flow":   {strings.Replace(table("", "one-many"), `"erd"`, `"flow"`, 1), false},
+		"class link role":        {`{"kind":"class","nodes":[{"id":"a","label":"A","role":"interface"},{"id":"b","label":"B","role":"abstract"}],"links":[{"from":"b","to":"a","role":"realizes"}]}`, true},
+		"class role in a table":  {strings.Replace(table("", ""), `"orders"`, `"orders","role":"interface"`, 1), false},
+		"too many rows":          {`{"kind":"erd","nodes":[{"id":"a","label":"A","fields":[` + rows + `{"name":"x"}]},{"id":"b","label":"B"}],"links":[{"from":"a","to":"b"}]}`, false},
+		"empty field name":       {`{"kind":"erd","nodes":[{"id":"a","label":"A","fields":[{"name":" "}]},{"id":"b","label":"B"}],"links":[{"from":"a","to":"b"}]}`, false},
+		"long field type":        {`{"kind":"erd","nodes":[{"id":"a","label":"A","fields":[{"name":"x","type":"` + strings.Repeat("t", askDiagramMaxField+1) + `"}]},{"id":"b","label":"B"}],"links":[{"from":"a","to":"b"}]}`, false},
+		"tree":                   {tree(`{"from":"r","to":"a"},{"from":"a","to":"b"}`), true},
+		"tree, two parents":      {tree(`{"from":"r","to":"b"},{"from":"a","to":"b"}`), false},
+		"tree, a loop":           {tree(`{"from":"a","to":"b"},{"from":"b","to":"a"}`), false},
+		"tree, too many links":   {tree(`{"from":"r","to":"a"},{"from":"r","to":"b"},{"from":"a","to":"b"}`), false},
+		"tree, a box loops back": {tree(`{"from":"r","to":"a"},{"from":"b","to":"b"}`), false},
+	} {
+		record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + c.diagram)))
+		if got := record.Asks[0].Diagram != nil; got != c.kept {
+			t.Fatalf("%s: kept=%v, want %v", name, got, c.kept)
+		}
+	}
+	record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + table("fk", "one-one"))))
+	if f := record.Asks[0].Diagram.Nodes[0].Fields; len(f) != 1 || f[0].Type != "int" || f[0].Key != "fk" {
+		t.Fatalf("fields lost: %#v", f)
+	}
+}
