@@ -14,5 +14,6 @@
  "simulationFleetRequests": 0,
  "longHistoryReadingBytes": 65536,
  "logPageLines": 100,
- "longHistoryLongTasks": 0
+ "longHistoryLongTasks": 0,
+ "gridLayouts": 2
 }
