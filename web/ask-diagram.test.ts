@@ -18,6 +18,7 @@ const selfAfter:Diagram={kind:'flow',nodes:[{id:'build',label:'Build'},{id:'test
 const retries:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'Work'},{id:'c',label:'Check'},{id:'d',label:'Done'}],links:[{from:'a',to:'b'},{from:'a',to:'c',label:'to c fallback'},{from:'b',to:'d'},{from:'c',to:'d'},{from:'d',to:'a',label:'retry later',role:'back'},{from:'c',to:'a',label:'give up',role:'back'}]};
 const outerLane:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n0',to:'n1'},{from:'n0',to:'n2',label:'when approved'},{from:'n3',to:'n5'},{from:'n4',to:'n5',label:'hold'},{from:'n1',to:'n2',label:'fallback'},{from:'n1',to:'n3'}]};
 const skips:Diagram={kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'},{id:'d',label:'D'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'a',to:'d',label:'shortcut'},{from:'b',to:'d',label:'mid skip'}]};
+const twoBacks:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n2',to:'n2'},{from:'n1',to:'n1'},{from:'n1',to:'n3',label:'skip'},{from:'n4',to:'n2',label:'loops back on failure'},{from:'n2',to:'n4',label:'retry'},{from:'n2',to:'n0'},{from:'n3',to:'n5'},{from:'n5',to:'n1',label:'give up and restart'}]};
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
  for(const vertical of [false,true]){
@@ -98,7 +99,7 @@ test('every link label sits inside the drawing, clear of every box and of every 
 });
 
 test('every label sits nearer its own arrow than any other arrow, in either orientation',()=>{
- for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane]){
+ for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),paths=layout.links.map(link=>sampled(link.d));
    layout.links.forEach((link,i)=>{
@@ -171,6 +172,13 @@ test('the card drawing renders its boxes, arrows, legend and controls, and marks
  expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(6); // the safe box, the three arrows and the two labels that are not on the path
  expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
  expect(html).not.toMatch(/<(script|foreignObject)\b/);
+});
+
+test('a note too long for its box shows its first line with an ellipsis, so a cut is visible',()=>{
+ const noted:Diagram={kind:'flow',nodes:[{id:'a',label:'Ship',note:'only after the security review passes and the captain signs off'}],links:[]};
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:noted}));
+ expect(html).toContain('>only after the security…</text>');
+ expect(html).not.toContain('>review passes');
 });
 
 test('back and next move between the cards of a sitting and change no answer',()=>{

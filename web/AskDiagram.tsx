@@ -37,7 +37,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${l.role==='main'||marks?.links.has(i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
     <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={l.role==='branch'||l.role==='back'?'6 5':undefined} markerEnd="url(#dg-arrow)"/>
    </g>;})}
-   {layout.nodes.map(n=>{const [bg,edge]=fillOf(n.role),on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),note=n.note?wrap(n.note,24)[0]:'';
+   {layout.nodes.map(n=>{const [bg,edge]=fillOf(n.role),on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>

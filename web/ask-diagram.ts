@@ -45,7 +45,10 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=Math.max(vertical?PAD+24:side,offset(lanes.length));
  const boxEnd=acrossStart+spanAcross;
  const selfOverhang=vertical?Math.max(0,...d.links.flatMap(l=>l.from===l.to&&l.label?[halfLabel(l.label)-9]:[])):0;
- const lane=(r:number)=>boxEnd+16+selfOverhang+14*r;
+ const laneGap=(i:number)=>vertical&&d.links[i].label?16+2*halfLabel(d.links[i].label):14;
+ const laneAt:number[]=[];let laneRun=boxEnd+16+selfOverhang;
+ for(const i of lanes){laneAt.push(laneRun);laneRun+=laneGap(i);}
+ const lane=(r:number)=>laneAt[r];
  const laneLast=lanes.length?lane(lanes.length-1):boxEnd;
  const maxHalf=Math.max(0,...lanes.map(i=>halfLabel(d.links[i].label)));
  const pos=new Map<string,PlacedNode>();
@@ -93,7 +96,7 @@ function bezier(p:Pt,c1:Pt,c2:Pt,q:Pt):Pt[]{
 
 function polyline(pts:Pt[]):Pt[]{
  const out:Pt[]=[];
- for(let k=0;k+1<pts.length;k++){const [x1,y1]=pts[k],[x2,y2]=pts[k+1],n=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/3));for(let s=0;s<n;s++)out.push([x1+(x2-x1)*s/n,y1+(y2-y1)*s/n]);}
+ for(let k=0;k+1<pts.length;k++){const [x1,y1]=pts[k],[x2,y2]=pts[k+1],n=Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/8));for(let s=0;s<n;s++)out.push([x1+(x2-x1)*s/n,y1+(y2-y1)*s/n]);}
  out.push(pts[pts.length-1]);
  return out;
 }
@@ -126,11 +129,12 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
   };
   const ownGap=(s:{x:number;y:number})=>Math.min(...item.trace.map(([px,py])=>(px-s.x)**2+(py-s.y)**2));
   const candidates=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).filter(s=>inside(s.x,s.y));
-  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity;
+  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity,spotGap=Infinity;
   for(const s of candidates){
    const v=violations(s.x,s.y);
    if(v===0){spot=s;break;}
-   if(v<spotViolations||v===spotViolations&&ownGap(s)<ownGap(spot)){spot=s;spotViolations=v;}
+   if(v<spotViolations){spot=s;spotViolations=v;spotGap=ownGap(s);}
+   else if(v===spotViolations){const gap=ownGap(s);if(gap<spotGap){spot=s;spotGap=gap;}}
   }
   placed.push(boxAt(spot.x,spot.y,label));
   return spot;
