@@ -64,3 +64,41 @@ func TestAskDiagramTextIsCleaned(t *testing.T) {
 		t.Fatalf("control characters kept: %#v", d)
 	}
 }
+
+func TestAskDiagramKindsAndTheirRoles(t *testing.T) {
+	two := func(kind, role, group string) string {
+		return `{"kind":"` + kind + `","nodes":[{"id":"a","label":"A","role":"` + role + `","group":"` + group + `"},{"id":"b","label":"B"}],"links":[{"from":"a","to":"b"}]}`
+	}
+	for name, c := range map[string]struct {
+		diagram string
+		kept    bool
+	}{
+		"architecture with a group": {two("architecture", "store", "Back end"), true},
+		"data flow with a store":    {two("dataflow", "store", ""), true},
+		"lifecycle waiting state":   {two("lifecycle", "wait", ""), true},
+		"store in a flow":           {two("flow", "store", ""), false},
+		"waiting state in data":     {two("dataflow", "wait", ""), false},
+		"long group name":           {two("architecture", "", strings.Repeat("g", askDiagramMaxText+1)), false},
+	} {
+		record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + c.diagram)))
+		if got := record.Asks[0].Diagram != nil; got != c.kept {
+			t.Fatalf("%s: kept=%v, want %v", name, got, c.kept)
+		}
+	}
+	record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + two("architecture", "", "Back end"))))
+	if record.Asks[0].Diagram.Nodes[0].Group != "Back end" {
+		t.Fatalf("group lost: %#v", record.Asks[0].Diagram)
+	}
+}
+
+func TestAskDiagramWithTooManyGroupsIsDropped(t *testing.T) {
+	nodes := []string{}
+	for i := 0; i <= askDiagramMaxGroups; i++ {
+		id := string(rune('a' + i))
+		nodes = append(nodes, `{"id":"`+id+`","label":"N","group":"G`+id+`"}`)
+	}
+	diagram := `{"kind":"architecture","nodes":[` + strings.Join(nodes, ",") + `],"links":[{"from":"a","to":"b"}]}`
+	if record, _, _ := ParseLaneRecord([]byte(diagramTestRecord(`,"diagram":` + diagram))); record.Asks[0].Diagram != nil {
+		t.Fatal("seven groups kept")
+	}
+}

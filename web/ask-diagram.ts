@@ -1,20 +1,40 @@
 // An ask's drawing (ADR 0007): where its boxes and arrows go, and in which step each one appears.
 // Pure layout, no DOM, so the tests can check it.
-export type DiagramNode={id:string;label:string;note?:string;role?:string};
+export type DiagramNode={id:string;label:string;note?:string;role?:string;group?:string};
 export type DiagramLink={from:string;to:string;label?:string;role?:string};
-export type Diagram={kind:'flow'|'sequence';title?:string;nodes:DiagramNode[];links:DiagramLink[];choice_paths?:string[][]};
+export type DiagramKind='flow'|'sequence'|'architecture'|'dataflow'|'lifecycle';
+export type Diagram={kind:DiagramKind;title?:string;nodes:DiagramNode[];links:DiagramLink[];choice_paths?:string[][]};
 
 export type PlacedNode=DiagramNode&{x:number;y:number;w:number;h:number;step:number};
 export type PlacedLink=DiagramLink&{d:string;lx:number;ly:number;step:number};
 export type Lifeline={x:number;y1:number;y2:number};
-export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[]};
+// a named group of an architecture: the frame drawn round its boxes
+export type Frame={label:string;x:number;y:number;w:number;h:number};
+export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[];frames:Frame[]};
 
 const W=150,H=50,PAD=14;
 // a label is centred on its anchor; about 6.5px a character, so half of it reaches each side
 const halfLabel=(text?:string)=>(text?.length??0)*3.25;
 
+// An architecture gives each group its own run of layers, in the order the groups first appear, and lays out
+// the boxes inside a group by their longest path; a link to an earlier group counts as a back link.
+function groupLayers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
+ const groupOf=new Map(d.nodes.map(n=>[n.id,n.group??''])),layer=new Map<string,number>(),back=new Set<number>();
+ let base=0;
+ for(const g of new Set(groupOf.values())){
+  const inside=d.links.flatMap((l,i)=>groupOf.get(l.from)===g&&groupOf.get(l.to)===g?[i]:[]);
+  const sub=layers({kind:'flow',nodes:d.nodes.filter(n=>groupOf.get(n.id)===g),links:inside.map(i=>d.links[i])});
+  sub.back.forEach(k=>back.add(inside[k]));
+  for(const [id,k] of sub.layer)layer.set(id,base+k);
+  base+=Math.max(...sub.layer.values())+1;
+ }
+ d.links.forEach((l,i)=>{if(groupOf.get(l.from)!==groupOf.get(l.to)&&layer.get(l.to)!<layer.get(l.from)!)back.add(i);});
+ return {layer,back};
+}
+
 // Layers by longest forward path; a link marked back, or one that closes a cycle, does not push its target down.
 function layers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
+ if(d.kind==='architecture')return groupLayers(d);
  const back=new Set<number>(),seen=new Set<string>(),stack=new Set<string>();
  const out=(id:string)=>d.links.map((l,i)=>[l,i] as const).filter(([l])=>l.from===id);
  const visit=(id:string)=>{seen.add(id);stack.add(id);for(const [l,i] of out(id)){if(l.role==='back'||stack.has(l.to)||l.to===id)back.add(i);else if(!seen.has(l.to))visit(l.to);}stack.delete(id);};
@@ -40,7 +60,7 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const gapAlong=vertical?42:Math.max(58,widestGap),gapAcross=vertical?14:selfLoops?34:20;
  const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
  const spanAcross=across*sizeAcross+(across-1)*gapAcross;
- const top=PAD+(selfLoops?24:0),side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
+ const framed=d.kind==='architecture'&&d.nodes.some(n=>n.group),top=PAD+(selfLoops?24:0)+(framed?FRAME_TOP:0),side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
  const offset=(r:number)=>4+6*r;
  const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=Math.max(vertical?PAD+24:side,offset(lanes.length));
  const boxEnd=acrossStart+spanAcross;
@@ -82,7 +102,16 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
   return {link:l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),trace:polyline(pts.map(p=>[p.x,p.y] as Pt)),lx:lab.x,ly:lab.y,step};
  });
  const spots=placeLabels(built,d.nodes.map(n=>pos.get(n.id)!),width,height);
- return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[]};
+ return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:framed?framesOf([...pos.values()]):[]};
+}
+
+const FRAME_TOP=22,FRAME_PAD=10;
+// One frame round the boxes of each named group, with room for its name above them.
+function framesOf(nodes:PlacedNode[]):Frame[]{
+ const groups=[...new Set(nodes.flatMap(n=>n.group?[n.group]:[]))];
+ return groups.map(label=>{const members=nodes.filter(n=>n.group===label);
+  const l=Math.min(...members.map(n=>n.x))-FRAME_PAD,t=Math.min(...members.map(n=>n.y))-FRAME_TOP,r=Math.max(...members.map(n=>n.x+n.w))+FRAME_PAD,b=Math.max(...members.map(n=>n.y+n.h))+FRAME_PAD;
+  return {label,x:l,y:t,w:r-l,h:b-t};});
 }
 
 type Pt=[number,number];
@@ -122,7 +151,8 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
    const blocked=boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))||placed.some(p=>overlap(q,p))?1:0;
    let crosses=0,near=Infinity,who=-1;
    for(const p of drawn){
-    if(p.j!==i&&p.x>q.l&&p.x<q.r&&p.y>q.t&&p.y<q.b)crosses=1;
+    // a line that only touches the label's edge still counts, so rounding cannot put a label on a line
+    if(p.j!==i&&p.x>q.l-1&&p.x<q.r+1&&p.y>q.t-1&&p.y<q.b+1)crosses=1;
     const dx=(p.x-x)**2;if(dx>=near)continue;const d=dx+(p.y-y)**2;if(d<near){near=d;who=p.j;}
    }
    return blocked*4+crosses+(who===i?0:2);
@@ -150,7 +180,7 @@ export function layoutSequence(d:Diagram):Layout{
   if(l.from===l.to)return {...l,d:`M${x1} ${y-8} h28 v16 h-28`,lx:x1+34,ly:y-12,step:j+1};
   return {...l,d:`M${x1} ${y} L${x2} ${y}`,lx:(x1+x2)/2,ly:y-7,step:j+1};});
  const height=top+d.links.length*rowH+PAD;
- return {width:side*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2}))};
+ return {width:side*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2})),frames:[]};
 }
 
 export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?layoutSequence(d):layoutFlow(d,vertical);
@@ -164,7 +194,7 @@ export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<s
  return {nodes:new Set(path),links:new Set(steps.flatMap(([a,b])=>{const forward=between(a,b);return forward.length?forward:between(b,a);}))};
 }
 
-export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane'};
+export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane',store:'data store',wait:'waiting'};
 export const linkRoles:Record<string,string>={main:'main path',branch:'branch',error:'on failure',back:'loops back'};
 // The legend lists only the roles this drawing uses.
 export function legendOf(d:Diagram):{kind:'node'|'link';role:string;words:string}[]{

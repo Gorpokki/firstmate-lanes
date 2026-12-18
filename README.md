@@ -475,11 +475,21 @@ An ask can carry one optional `diagram` (ADR 0007), which the Ask station and th
 }
 ```
 
-`kind` is `flow` (boxes placed by their longest path) or `sequence` (one column for each node, one row for each link, in order).
+`kind` is one of:
+
+| Kind | Drawing |
+|---|---|
+| `flow` | Boxes placed in steps by their longest path. |
+| `sequence` | One column for each node, one row for each link, in order. |
+| `architecture` | Parts of a system. Each node can name a `group`; each group gets its own frame, in the order the groups first appear, and its boxes are placed by the longest path inside it. At most 6 groups. |
+| `dataflow` | A flow in which every arrow carries data, so every arrow runs while live. A `store` node is drawn as a drum. |
+| `lifecycle` | States and the moves between them. States are rounded, a `wait` state has a dashed edge, and an `end` state has a second ring. |
+
 A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` starts with a lowercase letter or digit, then uses lowercase letters, digits, `-` or `_`; it is at most 32 characters and unique.
-Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`; link roles are `main`, `branch`, `error` and `back`.
+Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`, plus `store` in an `architecture` or `dataflow` and `wait` in a `lifecycle`; link roles are `main`, `branch`, `error` and `back`.
 `choice_paths` is optional: entry `i` lists, in order, the node ids that choice `i` passes through. The card marks those boxes. For each pair of neighbouring ids, in order, it marks the link from the first id to the second; only when no such link exists does it mark the link from the second id back to the first. The list has no more entries than the ask has choices.
 A malformed diagram is dropped and its ask is kept.
+Each card can save its diagram as an SVG file or a PNG picture, on the card's dark ground.
 
 ## Add a model
 

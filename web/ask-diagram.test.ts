@@ -19,6 +19,11 @@ const retries:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'
 const outerLane:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n0',to:'n1'},{from:'n0',to:'n2',label:'when approved'},{from:'n3',to:'n5'},{from:'n4',to:'n5',label:'hold'},{from:'n1',to:'n2',label:'fallback'},{from:'n1',to:'n3'}]};
 const skips:Diagram={kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'},{id:'d',label:'D'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'a',to:'d',label:'shortcut'},{from:'b',to:'d',label:'mid skip'}]};
 const twoBacks:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n2',to:'n2'},{from:'n1',to:'n1'},{from:'n1',to:'n3',label:'skip'},{from:'n4',to:'n2',label:'loops back on failure'},{from:'n2',to:'n4',label:'retry'},{from:'n2',to:'n0'},{from:'n3',to:'n5'},{from:'n5',to:'n1',label:'give up and restart'}]};
+// the new kinds, synthetic: a three-group system, a pipeline with stores, and states with a retry
+const system:Diagram={kind:'architecture',title:'Example shop',nodes:[{id:'user',label:'Shopper',role:'outside'},{id:'web',label:'Web app',group:'Front end'},{id:'api',label:'Orders API',group:'Back end'},{id:'pay',label:'Payments',group:'Back end'},{id:'db',label:'Orders store',role:'store',group:'Data'}],links:[{from:'user',to:'web',label:'browses'},{from:'web',to:'api',role:'main'},{from:'api',to:'pay',label:'charges'},{from:'api',to:'db',role:'main'},{from:'pay',to:'web',label:'receipt',role:'back'}],choice_paths:[['user','web','api','db']]};
+const pipeline:Diagram={kind:'dataflow',nodes:[{id:'events',label:'Click events',role:'start'},{id:'clean',label:'Clean and join'},{id:'lake',label:'Raw store',role:'store'},{id:'report',label:'Weekly report',role:'end'}],links:[{from:'events',to:'clean',label:'json'},{from:'events',to:'lake',label:'raw copy'},{from:'clean',to:'report',label:'rows'}]};
+const states:Diagram={kind:'lifecycle',nodes:[{id:'new',label:'Queued',role:'start'},{id:'run',label:'Running'},{id:'hold',label:'Waiting for review',role:'wait'},{id:'done',label:'Shipped',role:'end'},{id:'fail',label:'Failed',role:'risk'}],links:[{from:'new',to:'run',label:'picked up'},{from:'run',to:'hold',label:'tests pass'},{from:'run',to:'fail',label:'error',role:'error'},{from:'hold',to:'done',label:'approved'},{from:'fail',to:'new',label:'retry',role:'back'}]};
+const graphKinds=[system,pipeline,states];
 
 test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
  for(const vertical of [false,true]){
@@ -73,7 +78,7 @@ function sampled(path:string):[number,number][]{
 }
 
 test('no arrow runs through a box it does not join, in either orientation',()=>{
- for(const diagram of [flow,shortcut,looped,wide]){
+ for(const diagram of [flow,shortcut,looped,wide,...graphKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical);
    const crossings=layout.links.flatMap(link=>{const ends=new Set([link.from,link.to]);return sampled(link.d).flatMap(([x,y])=>layout.nodes.filter(n=>!ends.has(n.id)&&x>n.x+1&&x<n.x+n.w-1&&y>n.y+1&&y<n.y+n.h-1).map(n=>`${link.from}->${link.to} through ${n.id}`));});
@@ -83,7 +88,7 @@ test('no arrow runs through a box it does not join, in either orientation',()=>{
 });
 
 test('every link label sits inside the drawing, clear of every box and of every other label, in either orientation',()=>{
- for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane]){
+ for(const diagram of [flow,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,...graphKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),rect=(link:(typeof layout.links)[number])=>{const half=link.label!.length*6.5/2;return {left:link.lx-half,right:link.lx+half,top:link.ly-10,bottom:link.ly+3};};
    const labelled=layout.links.filter(l=>l.label);
@@ -99,7 +104,7 @@ test('every link label sits inside the drawing, clear of every box and of every 
 });
 
 test('every label sits nearer its own arrow than any other arrow, in either orientation',()=>{
- for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks]){
+ for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips,outerLane,twoBacks,...graphKinds]){
   for(const vertical of [false,true]){
    const layout=layoutDiagram(diagram,vertical),paths=layout.links.map(link=>sampled(link.d));
    layout.links.forEach((link,i)=>{
@@ -112,7 +117,7 @@ test('every label sits nearer its own arrow than any other arrow, in either orie
 });
 
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
- for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips]){
+ for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips,...graphKinds]){
   for(const vertical of [false,true]){
    const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
    const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
@@ -194,4 +199,34 @@ test('back and next move between the cards of a sitting and change no answer',()
  expect(neighbour(sit,sit[0],-1)).toBeUndefined();
  expect(neighbour(sit,sit[2],1)).toBeUndefined();
  expect(neighbour(sit,undefined,-1)?.ref).toBe('three');
+});
+
+test('an architecture puts each group in its own frame, and the frames never overlap, in either orientation',()=>{
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(system,vertical),at=(id:string)=>layout.nodes.find(n=>n.id===id)!;
+  expect(layout.frames.map(f=>f.label)).toEqual(['Front end','Back end','Data']);
+  // groups take layers in the order they first appear, and a group's own links set its inner order;
+  // the shopper has no group and no frame
+  expect(['user','web','api','pay','db'].map(id=>at(id).step)).toEqual([0,1,2,3,4]);
+  for(const f of layout.frames){
+   expect(f.x>=0&&f.y>=0&&f.x+f.w<=layout.width&&f.y+f.h<=layout.height).toBe(true);
+   for(const n of layout.nodes){const inside=n.x>=f.x&&n.y>=f.y&&n.x+n.w<=f.x+f.w&&n.y+n.h<=f.y+f.h;expect(inside).toBe(n.group===f.label);}
+  }
+  layout.frames.forEach((a,i)=>layout.frames.slice(i+1).forEach(b=>expect(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h).toBe(false)));
+ }
+ expect(layoutDiagram(flow,false).frames).toEqual([]);
+});
+
+test('a data flow runs every arrow while live; a lifecycle rings its end state; a store is drawn as a drum',()=>{
+ const data=renderToStaticMarkup(createElement(AskDiagram,{diagram:pipeline}));
+ expect(data.match(/class="dg-s dg-flow"/g)?.length).toBe(3);
+ expect(data).toContain('Data flow');
+ expect(data).toContain('data store');
+ expect(data).toMatch(/<path d="M[^"]*A75 7 0 0 1/);
+ const life=renderToStaticMarkup(createElement(AskDiagram,{diagram:states}));
+ // the end box has its own outline plus an inner ring
+ expect(life.match(/<rect[^>]*fill="none"[^>]*stroke-width="1"/g)?.length).toBe(1);
+ expect(life).toContain('waiting');
+ const arch=renderToStaticMarkup(createElement(AskDiagram,{diagram:system,choice:0}));
+ for(const text of ['Front end','Back end','Data','save png'])expect(arch).toContain(text);
 });
