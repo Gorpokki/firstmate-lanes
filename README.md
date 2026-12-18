@@ -418,6 +418,15 @@ An answer to an [external ask](#external-asks) is not sent to the intake: the bo
 `FM_LANES_ANSWER_COMMAND` can select another installed intake executable, including a deterministic stand-in for isolated verification.
 Unconfirmed requests never invoke it.
 
+A choice can carry an optional note: the user types it under the choices before choosing, and it goes to the crew in the same answer line, after the choice, as ` Note: <text>`. An empty note adds nothing.
+A to-do ask is answered with Done, Can't do it (with one short reason) or Skip; each goes through the same intake, with `done`, `cannot` or `skip` as its label.
+
+The Lane station has a message box for the user's own words to that lane's crew, outside its asks.
+A send is one confirmed `POST /lane-message`, which re-reads the fleet and runs the installed `bin/fm-send.sh <task-id>` once for the lane's owning home, setting `FM_HOME`: the same steering route the intake uses to tell a crew its answer.
+The message starts with a fixed line that names the dashboard as its source, so the user's words never read as a flag of the command.
+It is refused for a lane without an owning home or a task ID, and for an empty message or one longer than 4000 characters. The box shows each send as sent, or not sent with the reason. There is no automatic retry.
+`FM_LANES_SEND_COMMAND` can select another installed steering executable, including a deterministic stand-in for isolated verification.
+
 `FM_LANES_BEADS_COMMAND` names the read-only Beads ledger command; the usage section above gives its contract.
 
 ## Structured lane records
@@ -453,6 +462,7 @@ Choice asks require two to four labelled choices with effects.
 `effort` is `quick` or `read`.
 `close` is optional and is `done` or `release`. A question-shaped ask leaves it out. An ask whose key is a held work item sets `release`, so the answer lifts the hold and does not complete the work. Any other supplied value, including an empty string or `null`, makes the ask malformed; only a missing `close` keeps the default.
 A discussion ask uses `form: "discussion"`, `topic` and a nonempty `must_decide` string array instead of `question`, `choices` and a pick.
+A to-do ask (ADR 0008) uses `form: "step"`, `step` (the step only the user can do) and `how` (how to do it) instead of `question`, `choices` and a pick; it can carry a diagram like any ask.
 Links have `id`, `title` and `url`; history entries have `at`, `state` and optional `text`.
 Use a current `asked` timestamp when trying the example; older asks disappear from sittings unless their work item remains on a current captain hold.
 The second mate belongs to the lane, not to each ask.

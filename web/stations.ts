@@ -10,8 +10,8 @@ export const reportShelf=(lane:Lane,markedHere:ReadonlySet<string>=new Set())=>{
  const read=(r:Report)=>r.read||markedHere.has(`${lane.id}|${r.key}|${r.at}`);
  return (lane.reports||[]).toSorted((a,b)=>(knownTime(b.at)||0)-(knownTime(a.at)||0)).filter(r=>!read(r));
 };
-export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;diagram?:Diagram;pictures?:{url:string;caption?:string}[];media?:Media[];explainer?:string;asked:string;answerable:boolean};
-export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[];reports?:Report[]};
+export type Ask={key:string;form:string;question?:string;topic?:string;step?:string;how?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;diagram?:Diagram;pictures?:{url:string;caption?:string}[];media?:Media[];explainer?:string;asked:string;answerable:boolean};
+export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;messageable?:boolean;asks:Ask[];reports?:Report[]};
 export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string};
 export function changedBoxLines(f:Fleet,fmt:(iso:string)=>string=iso=>new Date(iso).toLocaleString()):{look:string;none?:string}{
  if(!f.lastLookAt)return{look:'No last look saved yet'};
@@ -47,7 +47,7 @@ export function listTimeWords({lane,ask,age}:ListRow) {
  return subject?`${subject} age: ${words}`:`Updated ${words} ago`;
 }
 export const listPreview=({lane,ask}:ListRow)=>{
- if(ask)return ask.question||ask.topic||ask.key;
+ if(ask)return ask.question||ask.step||ask.topic||ask.key;
  if(returnedOnly(lane))return allHeld(lane)&&lane.holdNote?`Held: ${lane.holdNote}`:openWords(lane.invalidAsks??0,lane.held);
  const t=shownText(lane.now);
  return /^blocked\b/i.test(t)?t:`Blocked: ${t||'the crew cannot clear it'}`;

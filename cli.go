@@ -238,7 +238,7 @@ func main() {
 	reader.receiptPath = filepath.Join(config.StateDir, "accepted-asks.json")
 	reader.readPath = filepath.Join(config.StateDir, "read-reports.json")
 	look := newLastLook(filepath.Join(config.StateDir, "last-look.json"))
-	service := &AnswerService{Reader: reader, Home: *home, Command: os.Getenv("FM_LANES_ANSWER_COMMAND")}
+	service := &AnswerService{Reader: reader, Home: *home, Command: os.Getenv("FM_LANES_ANSWER_COMMAND"), SendCommand: os.Getenv("FM_LANES_SEND_COMMAND")}
 	m := model{r: reader, home: *home, every: *every, view: 1, answerService: service, look: look}
 	if err = cliSelectView(&m, *view); err != nil {
 		cliFail(err)
@@ -273,6 +273,7 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 	mux.HandleFunc("GET /external-asks/picture", externalPictureHandler(config.External))
 	mux.HandleFunc("GET /lane-media/{lane}/{file...}", laneMediaHandler(reader, home))
 	mux.HandleFunc("POST /reports/read", reportReadHandler(reader, home))
+	mux.Handle("POST /lane-message", laneMessageHandler(answers))
 	mux.HandleFunc("GET /fleet.json", func(w http.ResponseWriter, r *http.Request) {
 		fleet, err := readShippingFleet(reader, home, look)
 		if err != nil {

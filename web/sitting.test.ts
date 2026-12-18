@@ -133,3 +133,16 @@ test('a sitting of one lane takes the one-lane number and a sitting across lanes
  expect(buildSitting(fleet(x,busy),['x'],new Set(),sizes)).toHaveLength(2);
  expect(buildSitting(fleet(x,busy),['x','y'],new Set(),sizes)).toHaveLength(6);
 });
+
+test('a note goes with a choice only when it has words; a to-do answer is done, cannot with a reason, or skip',()=>{
+ const [item]=buildSitting(fleet(lane('a','Mate',[ask('a1')])));
+ expect(answerFor(item,'choice',1,'  after lunch ').note).toBe('after lunch');
+ expect('note' in answerFor(item,'choice',1,'   ')).toBe(false);
+ expect('note' in answerFor(item,'own',undefined,'words')).toBe(false);
+ const step={...ask('t1','quick','step'),question:undefined,choices:undefined,step:'Plug in the key',how:'Use the left port.'};
+ const data=fleet(lane('b','Mate',[step]));
+ const [card]=buildSitting(data);
+ const cannot=answerFor(card,'cannot',undefined,'No key here');
+ expect(cannot).toMatchObject({kind:'cannot',text:'No key here'});
+ expect(reviewAnswers(data,[answerFor(card,'done'),cannot])).toEqual([{lane:'Lane b',key:'t1',question:'Plug in the key',answer:'Done'},{lane:'Lane b',key:'t1',question:'Plug in the key',answer:"Can't do it: No key here"}]);
+});

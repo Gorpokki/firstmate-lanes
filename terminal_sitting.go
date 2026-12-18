@@ -380,6 +380,9 @@ func askQuestion(ask StationAsk) string {
 	if ask.Question != "" {
 		return ask.Question
 	}
+	if ask.Step != "" {
+		return ask.Step
+	}
 	return ask.Topic
 }
 func sittingFrame(rows []string, tag string, offsetWanted, w, h int) []string {
@@ -467,6 +470,8 @@ func (s sitting) viewAskRows() ([]string, string) {
 		for _, item := range a.MustDecide {
 			rows = append(rows, "• "+oneLine(item))
 		}
+	} else if a.Form == "step" {
+		rows = append(rows, text.Render(oneLine(a.How)))
 	} else {
 		rows = append(rows, viewChoiceRows(a)...)
 	}
