@@ -12,7 +12,7 @@ import trimesh
 sys.path.insert(0, str(Path(__file__).parent))
 from converter import main
 from mesh_convert import convert, normalize, soup
-from mesh_validation import VERSION, checker_prerequisites, validate
+from mesh_validation import LO_CHECK, VERSION, checker_prerequisites, validate
 
 
 def decode(data):
@@ -71,7 +71,7 @@ def _check_convert_source(source, repro):
     for lod, data in outputs.items():
         assert data and len(data) % 18 == 0
         encoded = decode(data)
-        check = validate(encoded, reference)
+        check = validate(encoded, reference, **(LO_CHECK if lod == "lo" else {}))
         assert check["pass"] and check["reference_checked"]
         assert certificate["validation"][lod]["pass"]
         if source is repro:
@@ -86,6 +86,17 @@ def _check_tiny_face_dropped(closed):
     for data in outputs.values():
         actual = decode(data)
         assert validate(actual)["pass"] and len(actual.faces) == 4
+
+
+def _check_dense_lo_reduced():
+    # A dense synthetic hull that reduces well: its low level of detail must not keep the full source.
+    hull = trimesh.creation.icosphere(subdivisions=5)
+    hull.apply_scale([3., .8, 1.])
+    outputs, certificate = convert(hull, "+x", "+y")
+    lo = decode(outputs["lo"])
+    assert not certificate["validation"]["lo"].get("retained_source_detail")
+    assert len(lo.faces) < len(hull.faces) // 4
+    assert validate(lo, normalize(hull, "+x", "+y")[0], **LO_CHECK)["pass"]
 
 
 def _check_workflow(repro):
@@ -154,6 +165,7 @@ def run_checks():
         _check_convert_source(source, repro)
 
     _check_tiny_face_dropped(closed)
+    _check_dense_lo_reduced()
     _check_workflow(repro)
     _check_moved_folder(repro)
 

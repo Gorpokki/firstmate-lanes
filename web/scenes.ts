@@ -202,7 +202,7 @@ export const STILL=300;
 // yard: how far the berth's ship is built: scaffold (a frame, nothing built), hull (in work), lit (needs you or waits),
 // launched (done), stalled (blocked or failed). color: its hull's colour.
 export type YardLane={id:string;name:string;yard:string;color:string;hot:boolean;failed:boolean};
-const S=7,GX=20,GZ=18; // ship scale (radius 7), berth pitch along and across the keel
+export const S=7;const GX=20,GZ=18; // ship scale (radius 7), berth pitch along and across the keel
 const PROG:Record<string,number>={scaffold:0,hull:.55,lit:1,launched:1,stalled:.5};
 const FRAME='#E09A45',CLAMP='#C8D2E6';
 export type Berth={lane:YardLane;i:number;mesh:Mesh|null;at:V3;x0:number;x1:number;zf:number;y1:number;ym:number;segs:Seg[];clamps:Seg[];lights:V3[]};

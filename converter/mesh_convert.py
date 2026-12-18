@@ -3,7 +3,7 @@
 import numpy as np
 import trimesh
 
-from mesh_validation import TOLERANCE, VERSION, checker_prerequisites, validate
+from mesh_validation import LO_CHECK, TOLERANCE, VERSION, checker_prerequisites, validate
 
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 
@@ -92,6 +92,36 @@ def _decimate(normalized, budget):
     return candidate
 
 
+def _cluster(mesh, cell):
+    """Vertex clustering: every vertex moves to the mean of its grid cell, so no point moves more than a cell.
+    Unlike quadric decimation, it keeps the open panels of a triangle soup in place."""
+    keys = np.floor(mesh.vertices / cell).astype(np.int64)
+    _, inverse, counts = np.unique(keys, axis=0, return_inverse=True, return_counts=True)
+    inverse = inverse.reshape(-1)
+    centers = np.zeros((len(counts), 3))
+    np.add.at(centers, inverse, mesh.vertices)
+    faces = inverse[mesh.faces]
+    faces = faces[(faces[:, 0] != faces[:, 1]) & (faces[:, 1] != faces[:, 2]) & (faces[:, 0] != faces[:, 2])]
+    return _clean(trimesh.Trimesh(vertices=centers / counts[:, None], faces=faces, process=False))
+
+
+def _reduced_lo(normalized, hi, budget, prerequisites):
+    """The fewest-triangle reduction that passes the low-detail check, never more triangles than the high level
+    (the high level itself is a candidate); the source when none does."""
+    ceiling = len(hi.faces)
+    candidates = [hi] + [_decimate(normalized, budget * step) for step in (1, 2, 4)]
+    candidates += [_cluster(normalized, cell) for cell in (0.04, 0.03, 0.02)]
+    for candidate in sorted((c for c in candidates if 0 < len(c.faces) < len(normalized.faces)
+                             and len(c.faces) <= ceiling), key=lambda c: len(c.faces)):
+        data, decoded = _encode(candidate)
+        certificate = validate(decoded, normalized, prerequisites=prerequisites, **LO_CHECK)
+        if certificate["pass"] and certificate["reference_checked"]:
+            return data, certificate
+    data, decoded = _encode(normalized)
+    certificate = validate(decoded, normalized, prerequisites=prerequisites, **LO_CHECK)
+    return data, {**certificate, "retained_source_detail": True}
+
+
 def _summary_certificate(certificates, transform):
     first = next(iter(certificates.values()))
     return {"pass": all(c["pass"] and c["reference_checked"]
@@ -104,25 +134,28 @@ def _summary_certificate(certificates, transform):
             "transform": transform, "validation": certificates}
 
 
+def _checked(normalized, budget, prerequisites):
+    """The budget's reduction under the recorded check; the source when the reduction fails it."""
+    candidate = _decimate(normalized, budget)
+    data, decoded = _encode(candidate)
+    certificate = validate(decoded, normalized, TOLERANCE, prerequisites=prerequisites)
+    if not certificate["pass"] and candidate is not normalized:
+        data, decoded = _encode(normalized)
+        certificate = {**validate(decoded, normalized, TOLERANCE, prerequisites=prerequisites),
+                       "retained_source_detail": True}
+    return data, certificate
+
+
 def convert(mesh, forward, up, budgets=None):
     budgets = budgets or {"hi": 4000, "lo": 900}
     normalized, transform = normalize(mesh, forward, up)
     prerequisites = checker_prerequisites()
     outputs, certificates = {}, {}
-    full = None
     for lod, budget in budgets.items():
-        candidate = _decimate(normalized, budget)
-        data, decoded = _encode(candidate)
-        certificate = validate(decoded, normalized, TOLERANCE, prerequisites=prerequisites)
-        if candidate is normalized:
-            full = data, certificate
-        if not certificate["pass"] and candidate is not normalized:
-            if full is None:
-                full_data, full_decoded = _encode(normalized)
-                full = (full_data, validate(full_decoded, normalized, TOLERANCE,
-                                             prerequisites=prerequisites))
-            data, certificate = full
-            certificate = {**certificate, "retained_source_detail": True}
+        if lod == "lo":
+            data, certificate = _reduced_lo(normalized, _decode(outputs["hi"]), budget, prerequisites)
+        else:
+            data, certificate = _checked(normalized, budget, prerequisites)
         if not certificate["pass"] or not certificate["reference_checked"]:
             raise ValueError(f"{lod} output failed validation: " +
                              "; ".join(certificate.get("errors", ["reference not checked"])))
