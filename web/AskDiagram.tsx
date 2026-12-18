@@ -82,6 +82,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
+ const tables=diagram.kind==='erd'||diagram.kind==='class';
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
@@ -93,7 +94,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
   else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
- return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
+ return <figure className={`dg${tables?' tables':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>
   <figcaption className="dg-bar"><span className="dg-t">{label}</span>
    <button className="dg-b" aria-pressed={live} onClick={flip} title="Live plays the drawing step by step; Still shows it at rest">{live?'live':'still'}</button>
@@ -109,7 +110,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i),ends=endsOf(diagram.kind,l.role);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
     <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={ends.dashed?'6 5':undefined} markerStart={markerUrl(ends.start)} markerEnd={markerUrl(ends.end)}/>
    </g>;})}
-   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=diagram.kind==='erd'||diagram.kind==='class',lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
+   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=tables,lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>
@@ -130,6 +131,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
 const CSS=`
 .dg{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
 .dg svg{width:100%;height:auto;max-height:300px;display:block}
+.dg.tables svg{max-height:none}
 .dg-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
 .dg-t{font:600 13px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--peach);margin-right:auto}
 .dg-b{background:none;border:1px solid #5E5560;border-radius:999px;color:var(--dim);font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;min-height:30px}
