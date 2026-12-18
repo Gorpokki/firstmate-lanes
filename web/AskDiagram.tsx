@@ -12,7 +12,25 @@ const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#
 const strokes:Record<string,string>={main:'#FFCC99',branch:'#B58FB8',error:'#E5484D',back:'#8F8477'};
 const fillOf=(role?:string)=>fills[role||'step']||fills.step;
 const strokeOf=(role?:string)=>strokes[role||'']||'#A89C8E';
-const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle'};
+const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle',erd:'Tables',class:'Classes',tree:'Tree'};
+// What each end of a link shows. Flows point at their target; tables and classes mark how the two ends relate,
+// and a plain link between them, or between a parent and its child in a tree, has no head.
+type Ends={start?:string;end?:string;dashed?:boolean};
+const linkEnds:Record<string,Ends>={'one-one':{start:'one',end:'one'},'one-many':{start:'one',end:'many'},'many-many':{start:'many',end:'many'},
+ inherits:{end:'tri'},realizes:{end:'tri',dashed:true},composes:{start:'diamond'},uses:{end:'open',dashed:true},branch:{end:'arrow',dashed:true},back:{end:'arrow',dashed:true}};
+const tableKind=(kind:DiagramKind)=>kind==='erd'||kind==='class';
+const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(tableKind(kind)||kind==='tree'?{}:{end:'arrow'});
+const markerUrl=(name?:string)=>name?`url(#dg-${name})`:undefined;
+// one marker per head; "auto-start-reverse" turns a start head round, so every head is drawn pointing at its box
+const MARKERS=<defs>
+ <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker>
+ <marker id="dg-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#C6B8A8" strokeWidth="1.4"/></marker>
+ <marker id="dg-tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1 1L11 6L1 11z" fill="#0E0B12" stroke="#C6B8A8" strokeWidth="1.2"/></marker>
+ <marker id="dg-diamond" viewBox="0 0 14 10" refX="13" refY="5" markerWidth="12" markerHeight="9" orient="auto-start-reverse"><path d="M1 5L7 1L13 5L7 9z" fill="#C6B8A8"/></marker>
+ <marker id="dg-one" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M5 0V10" stroke="#C6B8A8" strokeWidth="1.4"/></marker>
+ <marker id="dg-many" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 5L10 0M0 5L10 5M0 5L10 10" stroke="#C6B8A8" strokeWidth="1.3" fill="none"/></marker>
+</defs>;
+
 // a saved image keeps the card's dark ground, so its light text stays readable
 const GROUND='#0E0B12';
 
@@ -33,12 +51,28 @@ export function savePng(xml:string,width:number,height:number,name:string,onFail
  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 }
 
+// A table box: the name in the header (an interface named as one above it), then one row per field,
+// its key on the left and its type on the right.
+function TableText({n}:{n:PlacedNode}){
+ const head=n.role==='interface'?12:0,fit=(s:string,max:number)=>s.length>max?s.slice(0,max-1)+'…':s;
+ return <>
+  {head>0&&<text x={n.x+n.w/2} y={n.y+13} fontSize="10.5" textAnchor="middle" fill="#C6B8A8">«interface»</text>}
+  <text x={n.x+n.w/2} y={n.y+head+19} fontSize="14" fontWeight="600" textAnchor="middle" fill="#FFE6CC" fontStyle={n.role==='abstract'?'italic':undefined}>{fit(n.label,22)}</text>
+  <line x1={n.x} y1={n.y+head+28} x2={n.x+n.w} y2={n.y+head+28} stroke="#5E5560"/>
+  {(n.fields??[]).map((f,i)=>{const y=n.y+head+28+i*18+13,name=fit(f.name,f.key?16:19),avail=n.w-(f.key?34:8)-14,room=Math.floor(avail/6.5)-name.length,type=f.type&&room>0?fit(f.type,room):undefined;return <g key={i}>
+   {f.key&&<text x={n.x+6} y={y} fontSize="9.5" fill="#FFCC99" letterSpacing=".04em">{f.key.toUpperCase()}</text>}
+   <text x={n.x+(f.key?34:8)} y={y} fontSize="12" fill="#FFE6CC">{name}</text>
+   {type&&<text x={n.x+n.w-6} y={y} fontSize="11" textAnchor="end" fill="#A89C8E">{type}</text>}
+  </g>;})}
+ </>;
+}
+
 // A box's outline: a data store is a drum, a state is rounded, and a lifecycle's end state has a second ring.
 function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
  const [bg,edge]=fillOf(n.role),stroke=marked?'#FFE6CC':edge,width=marked?2.4:1.4;
  if(n.role==='store'){const e=7,{x,y,w,h}=n;
   return <><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 1 ${x+w} ${y+e} V${y+h-e} A${w/2} ${e} 0 0 1 ${x} ${y+h-e} Z`} fill={bg} stroke={stroke} strokeWidth={width}/><path d={`M${x} ${y+e} A${w/2} ${e} 0 0 0 ${x+w} ${y+e}`} fill="none" stroke={stroke} strokeWidth={width}/></>;}
- const pill=n.role==='start'||n.role==='end',rx=pill?n.h/2:kind==='lifecycle'?18:8;
+ const pill=!tableKind(kind)&&(n.role==='start'||n.role==='end'),rx=pill?n.h/2:kind==='lifecycle'?18:8;
  return <>
   <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={rx} fill={bg} stroke={stroke} strokeWidth={width} strokeDasharray={n.role==='outside'||n.role==='wait'?'4 4':undefined}/>
   {kind==='lifecycle'&&n.role==='end'&&<rect x={n.x+4} y={n.y+4} width={n.w-8} height={n.h-8} rx={rx-4} fill="none" stroke={stroke} strokeWidth={1}/>}
@@ -49,6 +83,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null),[pngFailed,setPngFailed]=useState(false);
  const [vertical]=useState(narrow);
+ const tables=tableKind(diagram.kind),wide=tables||diagram.kind==='tree';
  const content=JSON.stringify(diagram);
  const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind!=='sequence'),[content,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
@@ -60,7 +95,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
   else download(new Blob([xml],{type:'image/svg+xml'}),`${base}.svg`);};
  // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
- return <figure className={`dg${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
+ return <figure className={`dg${wide?' wide':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>
   <figcaption className="dg-bar"><span className="dg-t">{label}</span>
    <button className="dg-b" aria-pressed={live} onClick={flip} title="Live plays the drawing step by step; Still shows it at rest">{live?'live':'still'}</button>
@@ -69,33 +104,36 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
    <button className="dg-b" onClick={()=>save(true)} title="Save the drawing as a PNG picture">save png</button>
    {pngFailed&&<span className="dg-err" role="alert">PNG save failed</span>}
   </figcaption>
-  <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
-   <defs><marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker></defs>
+  <svg key={run} ref={svgRef} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={`${label}: ${diagram.nodes.map(n=>n.label).join(', ')}`} style={{width:wide?`${layout.width}px`:undefined,maxWidth:`${layout.width}px`}} fontFamily="'Barlow Semi Condensed','Helvetica Neue',Arial,sans-serif">
+   {MARKERS}
    {layout.frames.map(f=><g key={f.label} className="dg-frame"><rect x={f.x} y={f.y} width={f.w} height={f.h} rx={10} fill="#ffffff08" stroke="#5E5560" strokeDasharray="6 4"/><text x={f.x+10} y={f.y+15} fontSize="12" fill="#B58FB8" letterSpacing=".06em">{f.label.length>Math.floor((f.w-16)/7)?f.label.slice(0,Math.floor((f.w-16)/7)-1)+'…':f.label}</text></g>)}
    {layout.lifelines.map((l,i)=><line key={i} x1={l.x} y1={l.y1} x2={l.x} y2={l.y2} stroke="#4A424D" strokeDasharray="4 5"/>)}
-   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
-    <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={l.role==='branch'||l.role==='back'?'6 5':undefined} markerEnd="url(#dg-arrow)"/>
+   {layout.links.map((l,i)=>{const on=!marks||marks.links.has(i),ends=endsOf(diagram.kind,l.role);return <g key={i} className={`dg-s${later(l.step)?' dg-later':''}${on?'':' dg-dim'}${runs(l.role,i)?' dg-flow':''}`} style={{'--s':l.step} as React.CSSProperties}>
+    <path d={l.d} fill="none" stroke={strokeOf(l.role)} strokeWidth={marks?.links.has(i)?2.6:1.6} strokeDasharray={ends.dashed?'6 5':undefined} markerStart={markerUrl(ends.start)} markerEnd={markerUrl(ends.end)}/>
    </g>;})}
-   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
+   {layout.nodes.map(n=>{const on=!marks||marks.nodes.has(n.id),table=tables,lines=wrap(n.label),wrapped=n.note?wrap(n.note,24):[],note=wrapped.length>1?wrapped[0].slice(0,23)+'…':wrapped[0];
     const textTop=n.y+n.h/2-((lines.length-1)*15+(note?13:0))/2+5;
     return <g key={n.id} className={`dg-s${later(n.step)?' dg-later':''}${on?'':' dg-dim'}`} style={{'--s':n.step} as React.CSSProperties}>
      <title>{[n.label,n.note].filter(Boolean).join(' · ')}</title>
      <Shape n={n} kind={diagram.kind} marked={!!marks?.nodes.has(n.id)}/>
-     {lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
-     {note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
+     {table&&<TableText n={n}/>}
+     {!table&&lines.map((line,i)=><text key={i} x={n.x+n.w/2} y={textTop+i*15} fontSize="14" textAnchor="middle" fill="#FFE6CC">{line}</text>)}
+     {!table&&note&&<text x={n.x+n.w/2} y={textTop+lines.length*15-2} fontSize="11.5" textAnchor="middle" fill="#C6B8A8">{note}</text>}
     </g>;})}
    {layout.links.map((l,i)=>l.label&&<g key={`label${i}`} className={`dg-s${later(l.step)?' dg-later':''}${!marks||marks.links.has(i)?'':' dg-dim'}`} style={{'--s':l.step} as React.CSSProperties}>
     <text x={l.lx} y={l.ly} fontSize="12" textAnchor="middle" fill="#D9CDBD" stroke="#000" strokeWidth="3" paintOrder="stroke">{l.label}</text>
    </g>)}
   </svg>
   {legend.length>0&&<ul className="dg-legend" aria-label="Legend">{legend.map(item=><li key={item.kind+item.role}>
-   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1],borderStyle:item.role==='outside'||item.role==='wait'?'dashed':'solid'}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:item.role==='branch'||item.role==='back'?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
+   {item.kind==='node'?<i style={{background:fillOf(item.role)[0],borderColor:fillOf(item.role)[1],borderStyle:item.role==='outside'||item.role==='wait'?'dashed':'solid'}}/>:<b style={{borderColor:strokeOf(item.role),borderStyle:linkEnds[item.role]?.dashed?'dashed':'solid'}}/>}{item.words}</li>)}</ul>}
  </figure>;
 }
 
 const CSS=`
 .dg{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
 .dg svg{width:100%;height:auto;max-height:300px;display:block}
+.dg.wide{overflow-x:auto}
+.dg.wide svg{max-height:none}
 .dg-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px}
 .dg-t{font:600 13px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--peach);margin-right:auto}
 .dg-b{background:none;border:1px solid #5E5560;border-radius:999px;color:var(--dim);font:600 12px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;min-height:30px}

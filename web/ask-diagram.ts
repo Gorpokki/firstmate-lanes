@@ -1,8 +1,9 @@
 // An ask's drawing (ADR 0007): where its boxes and arrows go, and in which step each one appears.
 // Pure layout, no DOM, so the tests can check it.
-export type DiagramNode={id:string;label:string;note?:string;role?:string;group?:string};
+export type DiagramField={name:string;type?:string;key?:string};
+export type DiagramNode={id:string;label:string;note?:string;role?:string;group?:string;fields?:DiagramField[]};
 export type DiagramLink={from:string;to:string;label?:string;role?:string};
-export type DiagramKind='flow'|'sequence'|'architecture'|'dataflow'|'lifecycle';
+export type DiagramKind='flow'|'sequence'|'architecture'|'dataflow'|'lifecycle'|'erd'|'class'|'tree';
 export type Diagram={kind:DiagramKind;title?:string;nodes:DiagramNode[];links:DiagramLink[];choice_paths?:string[][]};
 
 export type PlacedNode=DiagramNode&{x:number;y:number;w:number;h:number;step:number};
@@ -189,7 +190,97 @@ export function layoutSequence(d:Diagram):Layout{
  return {width:side*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2})),frames:[]};
 }
 
-export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?layoutSequence(d):layoutFlow(d,vertical);
+// A table kind (erd, class): one box per node with a header and a row per field, on a grid. Links run in the gutters
+// between boxes, so a link never crosses a box; neighbours in one row join side to side.
+const TW=176,HEAD=28,ROW=18,GUT=34;
+export const tableHeight=(n:DiagramNode)=>HEAD+(n.role==='interface'?12:0)+Math.max(1,n.fields?.length??0)*ROW+8;
+
+// boxes that link to each other sit near each other: breadth first from the first box
+function tableOrder(d:Diagram):DiagramNode[]{
+ const seen:string[]=[];
+ for(const start of d.nodes){if(seen.includes(start.id))continue;const queue=[start.id];seen.push(start.id);
+  while(queue.length){const id=queue.shift()!;for(const l of d.links){const next=l.from===id?l.to:l.to===id?l.from:null;if(next&&!seen.includes(next)){seen.push(next);queue.push(next);}}}}
+ return seen.map(id=>d.nodes.find(n=>n.id===id)!);
+}
+
+export function layoutTables(d:Diagram,vertical:boolean):Layout{
+ const order=tableOrder(d),cols=vertical?1:Math.min(4,Math.ceil(Math.sqrt(order.length)));
+ const rows=Math.ceil(order.length/cols),gut=GUT+3*d.links.length;
+ // each link's own lane in a gutter; in one column every link runs in the right gutter, so a labelled lane
+ // leaves room for its label before the next lane
+ const lane:number[]=[];let run=6;
+ for(const l of d.links){lane.push(run);run+=3+(cols===1&&l.label?2*halfLabel(l.label)+8:0);}
+ const rowH=Array.from({length:rows},(_,r)=>Math.max(...order.slice(r*cols,r*cols+cols).map(tableHeight)));
+ // one column routes nothing above or left of the boxes, bar a loop over a top edge
+ const top=cols===1?PAD+24:PAD+gut,rowTop=rowH.map((_,r)=>top+rowH.slice(0,r).reduce((s,h)=>s+h+gut,0));
+ const left=cols===1?PAD:PAD+gut,colX=(c:number)=>left+c*(TW+gut);
+ const nodes:PlacedNode[]=order.map((n,i)=>({...n,x:colX(i%cols),y:rowTop[Math.floor(i/cols)],w:TW,h:tableHeight(n),step:i}));
+ const width=cols===1?left+TW+run+PAD:colX(cols)+PAD,height=rowTop[rows-1]+rowH[rows-1]+gut+PAD;
+ const cellOf=new Map(order.map((n,i)=>[n.id,{c:i%cols,r:Math.floor(i/cols)}]));
+ const at=new Map(nodes.map(n=>[n.id,n])),cell=(n:PlacedNode)=>cellOf.get(n.id)!;
+ // each link leaves the side of its box that faces the target (the right side within one column) and enters the
+ // target's facing side; the ends on one side are spread down it, ordered by where the other end sits
+ const sides=d.links.map(l=>{const ca=cell(at.get(l.from)!),cb=cell(at.get(l.to)!);return {out:cb.c>=ca.c?'r':'l',into:cb.c>ca.c?'l':'r',ca,cb};});
+ const ends=new Map<string,{i:number;end:'s'|'d';other:number}[]>();
+ d.links.forEach((l,i)=>{if(l.from===l.to)return;
+  for(const [id,side,end,other] of [[l.from,sides[i].out,'s',at.get(l.to)!.y],[l.to,sides[i].into,'d',at.get(l.from)!.y]] as const){const key=id+side;ends.set(key,[...(ends.get(key)??[]),{i,end,other}]);}});
+ const portY=new Map<string,number>();
+ for(const [key,list] of ends){const n=at.get(key.slice(0,-1))!;list.sort((p,q)=>p.other-q.other);list.forEach((e,k)=>portY.set(`${e.i}${e.end}`,n.y+HEAD/2+(n.h-HEAD/2-6)*k/Math.max(1,list.length)));}
+ const built=d.links.map((l,i)=>{
+  const a=at.get(l.from)!,b=at.get(l.to)!,{out:so,into:si,ca,cb}=sides[i],o=lane[i],step=Math.max(a.step,b.step);
+  let pts:Pt[];
+  // a table that points at itself loops over its own top edge, which no other link uses
+  if(a===b)pts=[[a.x+a.w-48,a.y],[a.x+a.w-48,a.y-18],[a.x+a.w-16,a.y-18],[a.x+a.w-16,a.y]];
+  else{
+   const out=so==='r'?a.x+a.w:a.x,into=si==='l'?b.x:b.x+b.w,ya=portY.get(`${i}s`)!,yb=portY.get(`${i}d`)!;
+   const gx1=out+(so==='r'?o:-o),gx2=into+(si==='l'?-o:o);
+   // neighbours in one row meet in the middle of the gutter between them; a link within one column runs along its own lane
+   // on the right; anything else runs along the gutter above the target's row
+   if(ca.c===cb.c)pts=[[out,ya],[gx1,ya],[gx1,yb],[into,yb]];
+   else if(ca.r===cb.r&&Math.abs(ca.c-cb.c)===1){const mx=(out+into)/2+(i%3-1)*4;pts=[[out,ya],[mx,ya],[mx,yb],[into,yb]];}
+   else{const gy=b.y-o;pts=[[out,ya],[gx1,ya],[gx1,gy],[gx2,gy],[gx2,yb],[into,yb]];}
+  }
+  pts=pts.filter((p,k)=>!k||p[0]!==pts[k-1][0]||p[1]!==pts[k-1][1]);
+  const long=pts.slice(1).map((p,k)=>[pts[k],p]).reduce((m,s)=>Math.hypot(s[1][0]-s[0][0],s[1][1]-s[0][1])>Math.hypot(m[1][0]-m[0][0],m[1][1]-m[0][1])?s:m);
+  // in one column a label starts just right of its own lane
+  const lx=(long[0][0]+long[1][0])/2+(cols===1?halfLabel(l.label)+4:0);
+  return {link:l,d:'M'+pts.map(p=>`${p[0]} ${p[1]}`).join(' L'),trace:polyline(pts),lx,ly:(long[0][1]+long[1][1])/2-4,step};
+ });
+ const spots=placeLabels(built,nodes,width,height);
+ return {width,height,steps:nodes.length,nodes:d.nodes.map(n=>at.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:[]};
+}
+
+// A tree: on a wide screen the root on top and each parent centred over its children; on a phone an outline,
+// one row per box, indented by depth. Links are elbows from parent to child.
+export function layoutTree(d:Diagram,vertical:boolean):Layout{
+ const kids=(id:string)=>d.links.filter(l=>l.from===id).map(l=>l.to);
+ const root=d.nodes.find(n=>!d.links.some(l=>l.to===n.id))??d.nodes[0];
+ const depth=new Map<string,number>(),slot=new Map<string,number>();let next=0;
+ // depth first: an outline row, or a leaf's column, in visiting order; a parent sits over the middle of its children
+ const visit=(id:string,k:number):number=>{depth.set(id,k);const cs=kids(id).filter(c=>!depth.has(c));
+  if(vertical){slot.set(id,next++);cs.forEach(c=>visit(c,k+1));return slot.get(id)!;}
+  if(!cs.length){slot.set(id,next++);return slot.get(id)!;}
+  const at=cs.map(c=>visit(c,k+1));slot.set(id,(at[0]+at[at.length-1])/2);return slot.get(id)!;};
+ visit(root.id,0);
+ for(const n of d.nodes)if(!depth.has(n.id))visit(n.id,0);
+ const indent=28,gapX=20,gapY=vertical?12:40;
+ const nodes:PlacedNode[]=d.nodes.map(n=>{const k=depth.get(n.id)!,s=slot.get(n.id)!;
+  return {...n,x:vertical?PAD+k*indent:PAD+s*(W+gapX),y:vertical?PAD+s*(H+gapY):PAD+k*(H+gapY),w:W,h:H,step:k};});
+ const at=new Map(nodes.map(n=>[n.id,n]));
+ const built=d.links.map(l=>{const a=at.get(l.from)!,b=at.get(l.to)!,mid=a.y+a.h+gapY/2;
+  const pts:Pt[]=vertical?[[a.x+14,a.y+a.h],[a.x+14,b.y+b.h/2],[b.x,b.y+b.h/2]]:[[a.x+a.w/2,a.y+a.h],[a.x+a.w/2,mid],[b.x+b.w/2,mid],[b.x+b.w/2,b.y]];
+  return {link:l,d:'M'+pts.map(p=>`${p[0]} ${p[1]}`).join(' L'),trace:polyline(pts),lx:vertical?a.x+14+halfLabel(l.label)+4:b.x+b.w/2+halfLabel(l.label)+4,ly:vertical?b.y+b.h/2-4:mid+(b.y-mid)/2+4,step:b.step};});
+ const width=Math.max(...nodes.map(n=>n.x+n.w),...built.map(b=>b.lx+halfLabel(b.link.label)))+PAD,height=Math.max(...nodes.map(n=>n.y+n.h))+PAD;
+ const spots=placeLabels(built,nodes,width,height);
+ return {width,height,steps:Math.max(...nodes.map(n=>n.step))+1,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:[]};
+}
+
+export function layoutDiagram(d:Diagram,vertical:boolean):Layout{
+ if(d.kind==='sequence')return layoutSequence(d);
+ if(d.kind==='erd'||d.kind==='class')return layoutTables(d,vertical);
+ if(d.kind==='tree')return layoutTree(d,vertical);
+ return layoutFlow(d,vertical);
+}
 
 // The boxes a choice touches, and the arrows between two of them; empty when the crew gave no path for it.
 export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<string>;links:Set<number>}|null{
@@ -200,8 +291,8 @@ export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<s
  return {nodes:new Set(path),links:new Set(steps.flatMap(([a,b])=>{const forward=between(a,b);return forward.length?forward:between(b,a);}))};
 }
 
-export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane',store:'data store',wait:'waiting'};
-export const linkRoles:Record<string,string>={main:'main path',branch:'branch',error:'on failure',back:'loops back'};
+export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane',store:'data store',wait:'waiting',interface:'interface',abstract:'abstract'};
+export const linkRoles:Record<string,string>={main:'main path',branch:'branch',error:'on failure',back:'loops back','one-one':'one to one','one-many':'one to many','many-many':'many to many',inherits:'inherits',realizes:'realizes',composes:'is made of',uses:'uses'};
 // The legend lists only the roles this drawing uses.
 export function legendOf(d:Diagram):{kind:'node'|'link';role:string;words:string}[]{
  const used=(roles:(string|undefined)[],names:Record<string,string>,kind:'node'|'link')=>Object.keys(names).filter(r=>roles.includes(r)).map(role=>({kind,role,words:names[role]}));

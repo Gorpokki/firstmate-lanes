@@ -484,9 +484,13 @@ An ask can carry one optional `diagram` (ADR 0007), which the Ask station and th
 | `architecture` | Parts of a system. Each node can name a `group`; each group gets its own frame, in the order the groups first appear, and its boxes are placed by the longest path inside it. Ungrouped nodes have no frame: each run of ungrouped nodes that sit next to each other in the list takes its own place in that order, so an outside service after a group is drawn after that group. |
 | `dataflow` | A flow in which every arrow carries data, so every arrow runs while live. A `store` node is drawn as a drum. |
 | `lifecycle` | States and the moves between them. States are rounded, a `wait` state has a dashed edge, and an `end` state has a second ring. |
+| `erd` | Tables on a grid. Each node lists up to 8 `fields` (`name`, optional `type`, optional `key`: `pk`, `fk`, `uk` or `pk fk`). Link roles `one-one`, `one-many` and `many-many` mark each end with a bar or a crow's foot. |
+| `class` | Types on a grid, drawn like tables, with their members as `fields`. Node roles `interface` and `abstract`; link roles `inherits`, `realizes`, `composes` and `uses`. |
+| `tree` | One root, and every other node has exactly one parent: the links are parent to child, one fewer than the nodes. Drawn top down on a wide screen, as an indented outline on a phone. |
 
 A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` starts with a lowercase letter or digit, then uses lowercase letters, digits, `-` or `_`; it is at most 32 characters and unique.
-Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`, plus `store` in an `architecture` or `dataflow` and `wait` in a `lifecycle`; link roles are `main`, `branch`, `error` and `back`.
+Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`, plus `store` in an `architecture` or `dataflow`, `wait` in a `lifecycle`, and `interface` and `abstract` in a `class`; link roles are `main`, `branch`, `error` and `back`, plus the `erd` and `class` roles above. In an `erd`, a `class` or a `tree`, a link with no role is a plain line with no head.
+A field `name` and `type` are at most 32 characters.
 `choice_paths` is optional: entry `i` lists, in order, the node ids that choice `i` passes through. The card marks those boxes. For each pair of neighbouring ids, in order, it marks the link from the first id to the second; only when no such link exists does it mark the link from the second id back to the first. The list has no more entries than the ask has choices.
 A malformed diagram is dropped and its ask is kept.
 Each card can save its diagram as an SVG file or a PNG picture, on the card's dark ground.
