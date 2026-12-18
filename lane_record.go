@@ -58,6 +58,7 @@ type LaneRecordAsk struct {
 	GrillPages   []LaneRecordLink   `json:"grill_pages,omitempty"`
 	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
 	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
+	Diagram      *AskDiagram        `json:"diagram,omitempty"`
 	Asked        time.Time          `json:"asked"`
 	Answerable   bool               `json:"answerable"`
 }
@@ -137,7 +138,13 @@ func checkLaneRecordFields(record LaneRecord) error {
 // decodeLaneRecordAsk unmarshals, cleans, and validates one raw ask.
 func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	var ask LaneRecordAsk
-	if err := json.Unmarshal(raw, &ask); err != nil {
+	type askFields LaneRecordAsk
+	// The diagram is read on its own: a malformed drawing drops the drawing, never the ask.
+	input := struct {
+		*askFields
+		Diagram json.RawMessage `json:"diagram"`
+	}{askFields: (*askFields)(&ask)}
+	if err := json.Unmarshal(raw, &input); err != nil {
 		return ask, false
 	}
 	// A supplied close (even "" or null) must be done or release; only a missing key keeps the default.
@@ -163,6 +170,7 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 			links[i].Title = clean(links[i].Title)
 		}
 	}
+	ask.Diagram = parseAskDiagram(input.Diagram, len(ask.Choices))
 	return ask, validLaneRecordAsk(ask)
 }
 

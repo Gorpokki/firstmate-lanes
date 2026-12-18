@@ -1,0 +1,76 @@
+import {expect,test} from 'bun:test';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
+import {AskDiagram} from './AskDiagram';
+import {neighbour,shownItem,type SittingItem} from './sitting';
+import type {Ask,Lane} from './stations';
+
+const flow:Diagram={kind:'flow',title:'Two routes',nodes:[{id:'start',label:'Request',role:'start'},{id:'fast',label:'Fast path',note:'no cache'},{id:'safe',label:'Safe path',role:'check'},{id:'done',label:'Reply',role:'end'}],links:[{from:'start',to:'fast',role:'main'},{from:'start',to:'safe',label:'on error',role:'branch'},{from:'fast',to:'done',role:'main'},{from:'safe',to:'done'},{from:'done',to:'start',label:'retry',role:'back'}],choice_paths:[['start','fast','done'],['start','safe','done']]};
+const sequence:Diagram={kind:'sequence',nodes:[{id:'board',label:'Board'},{id:'home',label:'Home'}],links:[{from:'board',to:'home',label:'answers'},{from:'home',to:'home',label:'checks'},{from:'home',to:'board',label:'result'}]};
+
+test('a flow lays out by longest path; a back link does not push its target, and every box stays inside the drawing',()=>{
+ for(const vertical of [false,true]){
+  const layout=layoutDiagram(flow,vertical),at=(id:string)=>layout.nodes.find(n=>n.id===id)!;
+  expect(['start','fast','safe','done'].map(id=>at(id).step)).toEqual([0,1,1,2]);
+  expect(layout.steps).toBe(3);
+  const along=vertical?'y':'x';
+  expect(at('start')[along]).toBeLessThan(at('fast')[along]);
+  expect(at('fast')[along]).toBeLessThan(at('done')[along]);
+  for(const n of layout.nodes){expect(n.x).toBeGreaterThanOrEqual(0);expect(n.y).toBeGreaterThanOrEqual(0);expect(n.x+n.w).toBeLessThanOrEqual(layout.width);expect(n.y+n.h).toBeLessThanOrEqual(layout.height);}
+  expect(layout.links.every(l=>l.d.startsWith('M'))).toBe(true);
+ }
+ // an unmarked cycle is broken too, so layering ends
+ const cycle=layoutDiagram({kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'}],links:[{from:'a',to:'b'},{from:'b',to:'a'}]},false);
+ expect(cycle.nodes.map(n=>n.step)).toEqual([0,1]);
+});
+
+test('a sequence has one column per participant and one step per message, in order',()=>{
+ const layout=layoutDiagram(sequence,true);
+ expect(layout.steps).toBe(4);
+ expect(layout.lifelines.length).toBe(2);
+ expect(layout.links.map(l=>l.step)).toEqual([1,2,3]);
+ expect(layout.nodes[0].x).toBeLessThan(layout.nodes[1].x);
+});
+
+test('a choice marks its path; a choice without one marks nothing',()=>{
+ const marks=choiceMarks(flow,1)!;
+ expect([...marks.nodes]).toEqual(['start','safe','done']);
+ expect([...marks.links]).toEqual([1,3,4]);
+ expect(choiceMarks(flow,null)).toBeNull();
+ expect(choiceMarks(flow,3)).toBeNull();
+ expect(choiceMarks(sequence,0)).toBeNull();
+});
+
+test('the legend names only the roles used, and long labels wrap to two lines',()=>{
+ expect(legendOf(flow).map(item=>item.words)).toEqual(['start','check','end','main path','branch','loops back']);
+ expect(legendOf(sequence)).toEqual([]);
+ expect(wrap('Keep the notes in one plain file')).toEqual(['Keep the notes in','one plain file']);
+ const long=wrap('one two three four five six seven eight nine ten');
+ expect(long.length).toBe(2);
+ expect(long[1].endsWith('…')).toBe(true);
+});
+
+test('the card drawing renders its boxes, arrows, legend and controls, and marks the hovered choice',()=>{
+ const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow,choice:0}));
+ for(const text of ['Two routes','Request','Fast path','no cache','on error','main path','loops back','aria-pressed','step','save svg'])expect(html).toContain(text);
+ expect(html).toContain('marked');
+ expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(3); // the safe box and its two arrows
+ expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
+ expect(html).not.toMatch(/<(script|foreignObject)\b/);
+});
+
+test('back and next move between the cards of a sitting and change no answer',()=>{
+ const ask=(key:string):Ask=>({key,form:'choice',question:key,reason:'r',choices:[{label:'A',effect:'a'},{label:'B',effect:'b'}],effort:'quick',asked:'2026-01-01T00:00:00Z',answerable:true});
+ const lane={id:'l',name:'l',home:'main',secondMate:'',state:'needs you',now:'',asks:[]} as Lane;
+ const sit:SittingItem[]=['one','two','three'].map((key,round)=>({lane,ask:ask(key),ref:key,round}));
+ const answers={one:{lane:'l',key:'one',kind:'choice' as const,choice:0,asked:''}};
+ expect(shownItem(sit,answers,null)?.ref).toBe('two');
+ expect(shownItem(sit,answers,'one')?.ref).toBe('one');
+ expect(shownItem(sit,answers,'gone')?.ref).toBe('two');
+ expect(neighbour(sit,sit[1],-1)?.ref).toBe('one');
+ expect(neighbour(sit,sit[1],1)?.ref).toBe('three');
+ expect(neighbour(sit,sit[0],-1)).toBeUndefined();
+ expect(neighbour(sit,sit[2],1)).toBeUndefined();
+ expect(neighbour(sit,undefined,-1)?.ref).toBe('three');
+});

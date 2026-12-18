@@ -4,7 +4,8 @@ import {ageWords,returnedWords,stateColors,type Fleet,type Lane,type Link} from 
 import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Holo} from './Holo';
-import {acceptedAsks,answerFor,answeredLanes,batchReady,minutesSince,reviewAnswers,undoAnswer,upcomingSitting,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
+import {AskDiagram} from './AskDiagram';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,minutesSince,neighbour,reviewAnswers,shownItem,undoAnswer,upcomingSitting,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
 
 export type {DeliveryResult,SittingAnswer} from './sitting';
 type AskStationProps={fleet:Fleet;active:boolean;selectedLaneIds?:string[];hiddenSelected:number;meshes?:ShipMesh[];onBack:()=>void;onConfirm?:(answers:SittingAnswer[])=>Promise<DeliveryResult[]>;onOpenLane?:(id:string)=>void;onAnswered?:(laneIds:string[])=>void};
@@ -48,10 +49,11 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
   </div>
  </details>;
 }
-type CardProps={item:SittingItem;lane:Lane;lead:boolean;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
+type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
 // One ask: its lane, how long it has waited, the question, why it matters, the choices. A choice is kept here; the sitting sends them.
-function Card({item,lane,lead,raw,hinted,meshes,ownRef,onOpenLane,choose,own,skip,defer,grill,flipRaw}:CardProps){
+function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,own,skip,defer,grill,flipRaw}:CardProps){
  const {ask}=item,choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
+ const [hover,setHover]=useState<number|null>(null);
  return <section className="card" aria-label={`${lane.name}: ${askQuestion(item)}`}>
   <div className="cbar"/>
   <div className="cmain">
@@ -62,9 +64,11 @@ function Card({item,lane,lead,raw,hinted,meshes,ownRef,onOpenLane,choose,own,ski
    <div className="qa"><h1 className="q">{askQuestion(item)}</h1>{ask.reason&&<p className="why">{ask.reason}</p>}
     {ask.form==='discussion'&&!!ask.must_decide?.length&&<ul className="must" aria-label="Must decide">{ask.must_decide.map((decision,i)=><li key={`${i}-${decision}`}>{decision}</li>)}</ul>}
    </div>
+   {/* the ask's own drawing, when the crew sent one: a choice under the pointer or focus marks its path */}
+   {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
    {raw&&<pre className="raw">{JSON.stringify(ask,(key,value)=>key==='answerable'?undefined:value,2)}</pre>}
    <div className="opts col">
-    {choices.map((choice,i)=><button key={`${i}-${choice.label}`} className={`opt${rec===i?' rec':''}`} onClick={()=>choose(i)}>
+    {choices.map((choice,i)=><button key={`${i}-${choice.label}`} className={`opt${rec===i?' rec':''}${chosen===i?' chosen':''}`} aria-pressed={chosen===i} onClick={()=>choose(i)} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)} onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}>
      <kbd>{i+1}</kbd><span className="ol"><span>{choice.label}{choice.effect&&<small className="fx">{choice.effect}</small>}</span>{rec===i&&<em className={crewPick(item)?'':'board'}>{crewPick(item)?'★ crew pick':'☆ board suggestion'}</em>}</span>
     </button>)}
     {/* the owner's own answer, when no choice fits: on every ask. Enter keeps it; esc leaves the field */}
@@ -89,17 +93,26 @@ function Card({item,lane,lead,raw,hinted,meshes,ownRef,onOpenLane,choose,own,ski
 function AnswerList({rows,sent}:{rows:[SittingItem,SittingAnswer][];sent:boolean}){
  return <div className="answers" aria-label="Answers in this sitting"><span className="lab">{sent?'Sent':'Your answers in this sitting'}</span><ol>{rows.map(([item,answer])=><li key={item.ref} className={`a-${answer.kind}`}><b>{item.lane.name}</b><span className="aq">{askQuestion(item)}</span><span className="aa">{answer.kind==='own'&&<i>your words: </i>}{answerWords(item,answer)}</span></li>)}</ol></div>;
 }
+// The sitting as a list: every card, what was answered, and which ones carry a drawing. A row opens its card.
+function SittingList({sit,answers,shown,open}:{sit:SittingItem[];answers:Answers;shown?:SittingItem;open:(ref:string)=>void}){
+ return <section className="card calm slist" aria-label="Cards in this sitting"><div className="cbar"/><div className="cmain">
+  <div className="ctop"><span className="who">This sitting · {sit.filter(item=>answers[item.ref]).length} of {sit.length} answered</span></div>
+  <ol>{sit.map((item,i)=>{const answer=answers[item.ref];return <li key={item.ref}><button className={`srow${item===shown?' cur':''}${answer?' done':''}`} onClick={()=>open(item.ref)}>
+   <kbd>{i+1}</kbd><span className="sq"><b>{item.lane.name}</b> {askQuestion(item)}</span><span className="ss">{answer?answerWords(item,answer):'open'}{item.ask.diagram?' · drawing':''}</span>
+  </button></li>;})}</ol>
+ </div></section>;
+}
 
 export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,onBack,onConfirm,onOpenLane,onAnswered}:AskStationProps){
  const [items,setItems]=useState<SittingItem[]>([]),[answers,setAnswers]=useState<Answers>({}),[deferred,setDeferred]=useState<string[]>([]),[trail,setTrail]=useState<string[]>([]),[later,setLater]=useState<string[]>([]);
- const [delivery,setDelivery]=useState<DeliveryResult[]|null>(null),[sent,setSent]=useState<ReadonlySet<string>>(new Set()),[sending,setSending]=useState(false),[error,setError]=useState(''),[raw,setRaw]=useState(false),[paste,setPaste]=useState(false),ownRef=useRef<HTMLInputElement>(null);
- const sit=items.filter(item=>!deferred.includes(item.ref)),cur=sit.find(item=>!answers[item.ref]),laneOf=(item:SittingItem)=>fleet.stationLanes.find(lane=>lane.id===item.lane.id)??item.lane;
+ const [delivery,setDelivery]=useState<DeliveryResult[]|null>(null),[sent,setSent]=useState<ReadonlySet<string>>(new Set()),[sending,setSending]=useState(false),[error,setError]=useState(''),[raw,setRaw]=useState(false),[paste,setPaste]=useState(false),[view,setView]=useState<string|null>(null),[list,setList]=useState(false),ownRef=useRef<HTMLInputElement>(null);
+ const sit=items.filter(item=>!deferred.includes(item.ref)),cur=sit.find(item=>!answers[item.ref]),shown=shownItem(sit,answers,view),at=shown?sit.indexOf(shown):-1,laneOf=(item:SittingItem)=>fleet.stationLanes.find(lane=>lane.id===item.lane.id)??item.lane;
  const given=trail.flatMap(ref=>{const item=sit.find(entry=>entry.ref===ref),answer=answers[ref];return item&&answer?[[item,answer] as [SittingItem,SittingAnswer]]:[];});
  const reviewed=given.map(([,answer])=>answer).filter(answer=>reviewAnswers(fleet,[answer]).length>0),ready=batchReady(sit,answers),n=delivery?delivery.length:reviewed.length;
  const keep=sit.filter(item=>!answers[item.ref]&&crewPick(item)),open=fleet.stationLanes.reduce((total,lane)=>total+lane.asks.filter(ask=>ask.answerable).length,0),waiting=Math.max(0,open-sit.length);
  const oldest=Math.min(...fleet.stationLanes.flatMap(lane=>lane.asks.filter(ask=>ask.answerable).map(ask=>Date.parse(ask.asked))).filter(time=>time>0));
  const canMoveOn=!cur&&(!!delivery||!n),waitLater=[...new Set([...later,...deferred])];
- const start=(next:SittingItem[])=>{setItems(next);setAnswers({});setDeferred([]);setTrail([]);setDelivery(null);setError('');setRaw(false);setPaste(false);};
+ const start=(next:SittingItem[])=>{setItems(next);setAnswers({});setDeferred([]);setTrail([]);setDelivery(null);setError('');setRaw(false);setPaste(false);setView(null);setList(false);};
  const upcoming=(quick:boolean)=>upcomingSitting(fleet,selectedLaneIds,new Set(waitLater),sent,quick);
  const nextSitting=(quick=false)=>{const next=upcoming(quick);setLater(waitLater.filter(ref=>!next.some(item=>item.ref===ref)));start(next);};
  const nextCount=canMoveOn?upcoming(false).length:0,quickCount=canMoveOn?upcoming(true).length:0;
@@ -107,9 +120,13 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  useEffect(()=>{if(active&&!items.length&&!delivery&&upcoming(false).length)nextSitting();},[fleet]);
  useEffect(()=>{onAnswered?.(answeredLanes(fleet,answers));},[fleet,answers]);
  const locked=sending||!!delivery;
- const save=(item:SittingItem,answer:SittingAnswer)=>{if(locked)return;setAnswers(old=>({...old,[item.ref]:answer}));setTrail(old=>[...old.filter(ref=>ref!==item.ref),item.ref]);setRaw(false);};
- const choose=(i:number)=>{if(cur&&i<(cur.ask.choices?.length??0))save(cur,answerFor(cur,'choice',i));};
- const defer=()=>{if(!cur||locked)return;setDeferred(old=>[...old,cur.ref]);setAnswers(old=>undoAnswer(old,cur.ref));setTrail(old=>[...old.filter(ref=>ref!==cur.ref),cur.ref]);setRaw(false);};
+ const save=(item:SittingItem,answer:SittingAnswer)=>{if(locked)return;setAnswers(old=>({...old,[item.ref]:answer}));setTrail(old=>[...old.filter(ref=>ref!==item.ref),item.ref]);setRaw(false);setView(null);};
+ const choose=(i:number)=>{if(shown&&i<(shown.ask.choices?.length??0))save(shown,answerFor(shown,'choice',i));};
+ const defer=()=>{if(!shown||locked)return;const ref=shown.ref;setDeferred(old=>[...old,ref]);setAnswers(old=>undoAnswer(old,ref));setTrail(old=>[...old.filter(entry=>entry!==ref),ref]);setRaw(false);setView(null);};
+ // back and next only look: they move between the sitting's cards and change no answer
+ const goTo=(ref:string)=>{setView(ref);setList(false);setRaw(false);};
+ // next past the last card leaves the look-back and returns to the first open card, or to the send card when all are answered
+ const move=(step:-1|1)=>{const next=neighbour(sit,shown,step);if(next)goTo(next.ref);else if(step>0&&view){setView(null);setList(false);}},back=()=>move(-1),forward=()=>{if(shown)move(1);};
  const undo=()=>{const ref=trail.at(-1);if(!ref||locked)return;setTrail(old=>old.slice(0,-1));setAnswers(old=>undoAnswer(old,ref));setDeferred(old=>old.filter(entry=>entry!==ref));};
  const keepPicks=()=>{if(locked||!keep.length)return;setAnswers(old=>({...old,...Object.fromEntries(keep.map(item=>[item.ref,answerFor(item,'choice',item.ask.pick)]))}));setTrail(old=>[...old.filter(ref=>!keep.some(item=>item.ref===ref)),...keep.map(item=>item.ref)]);setPaste(true);};
  const confirm=async()=>{if(!onConfirm||locked||!ready||!n)return;setSending(true);setError('');try{const results=await onConfirm(reviewed);setDelivery(results);setSent(old=>new Set([...old,...acceptedAsks(results,reviewed)]));}catch(e){setError(e instanceof Error?e.message:'Could not send answers.');}finally{setSending(false);}};
@@ -117,20 +134,21 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  // phone: the sitting bar and the bottom navigation change height (wrapped rows, the strip, the safe area), so the bar's place and the card's bottom padding follow what is measured
  useEffect(()=>{const root=rootRef.current,bar=root?.querySelector('.sitrow'),nav=document.querySelector('nav.tabs');if(!root||!bar||typeof ResizeObserver==='undefined')return;
   const size=()=>{root.style.setProperty('--sit-h',`${Math.ceil(bar.getBoundingClientRect().height)}px`);if(nav)root.style.setProperty('--nav-h',`${Math.ceil(nav.getBoundingClientRect().height)}px`);};
-  const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!cur]);
+  const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!shown,list]);
  const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
- const enterLane=(event:KeyboardEvent)=>{if(cur&&!(event.target instanceof HTMLElement&&event.target.closest('button,a,summary')))onOpenLane?.(cur.lane.id);};
- const keyActions=():Record<string,(()=>void)|false>=>({s:!!cur&&(()=>save(cur,answerFor(cur,'skip'))),w:!!cur&&defer,d:!!cur&&(()=>setRaw(value=>!value)),g:!!cur&&(()=>save(cur,answerFor(cur,'grill'))),o:!!cur&&(()=>ownRef.current?.focus()),u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
+ const enterLane=(event:KeyboardEvent)=>{if(shown&&!list&&!(event.target instanceof HTMLElement&&event.target.closest('button,a,summary')))onOpenLane?.(shown.lane.id);};
+ const keyActions=():Record<string,(()=>void)|false>=>({s:!!shown&&(()=>save(shown,answerFor(shown,'skip'))),w:!!shown&&defer,d:!!shown&&(()=>setRaw(value=>!value)),g:!!shown&&(()=>save(shown,answerFor(shown,'grill'))),o:!!shown&&(()=>ownRef.current?.focus()),v:sit.length>0&&(()=>setList(value=>!value)),ArrowLeft:back,ArrowRight:forward,u:undo,y:!cur&&confirm,k:keepPicks,n:nextCount>0&&(()=>nextSitting()),e:quickCount>0&&(()=>nextSitting(true)),p:n>0&&(()=>setPaste(value=>!value))});
  keyRef.current=event=>{
   if(event.metaKey||event.ctrlKey||event.altKey||event.repeat||isEditing(event.target))return;
   if(event.key==='Enter'){enterLane(event);return;}
+  if(list){const row=/^[1-9]$/.test(event.key)?sit[Number(event.key)-1]:undefined,action=row?()=>goTo(row.ref):event.key==='Escape'||event.key==='v'?()=>setList(false):undefined;if(action){event.preventDefault();action();}return;}
   const action=/^[1-9]$/.test(event.key)?()=>choose(Number(event.key)-1):keyActions()[event.key];
   if(action){event.preventDefault();action();}
  };
  useEffect(()=>{if(!active)return;const key=(event:KeyboardEvent)=>keyRef.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[active]);
  const inSitting=fleet.stationLanes.filter(lane=>!selectedLaneIds||selectedLaneIds.includes(lane.id));
  const readOnly=inSitting.reduce((total,lane)=>total+lane.asks.filter(ask=>!ask.answerable).length,0),returned=inSitting.reduce((total,lane)=>total+(lane.invalidAsks||0),0),heldCount=inSitting.reduce((total,lane)=>total+(lane.held||0),0);
- const pips=<span className="pips" role="img" aria-label={`${sit.filter(item=>answers[item.ref]).length} of ${sit.length} answered`}>{items.map(item=><i key={item.ref} className={answers[item.ref]?'done':deferred.includes(item.ref)?'skip':item===cur?'cur':undefined}/>)}</span>;
+ const pips=<span className="pips" role="img" aria-label={`${sit.filter(item=>answers[item.ref]).length} of ${sit.length} answered`}>{items.map(item=><i key={item.ref} className={`${answers[item.ref]?'done':deferred.includes(item.ref)?'skip':''}${item===shown?' cur':''}`}/>)}</span>;
  const more=(nextCount>0||quickCount>0)&&<div className="opts more"><span className="lab">More asks</span>{nextCount>0&&<button className="link" onClick={()=>nextSitting()}>next sitting: {plural(nextCount,'ask')}<K k="n"/></button>}{quickCount>0&&<button className="link" onClick={()=>nextSitting(true)}>quick sitting: {plural(quickCount,'ask')}<K k="e"/></button>}</div>;
  return <section ref={rootRef} className="ask" aria-label="Ask sitting" hidden={!active}>
   <style>{CSS}</style>
@@ -140,7 +158,9 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {readOnly>0&&<p className="why">{readOnly} read-only {readOnly===1?'ask':'asks'} cannot be answered here; Lane shows why.</p>}
    {returned>0&&<p className="why">{returnedWords(returned,heldCount)}</p>}{more}
   </div></section></div>
-  :!cur?<div className="stage"><div className="donecol"><section className="card calm"><div className="cbar"/><div className="cmain">
+  :list?<div className="stage"><SittingList sit={sit} answers={answers} shown={shown} open={goTo}/>
+   <div className="opts"><button className="link act" onClick={()=>setList(false)}>back to the cards<K k="v"/></button></div></div>
+  :!shown?<div className="stage"><div className="donecol"><section className="card calm"><div className="cbar"/><div className="cmain">
    <div className="ctop"><span className="who">{!n?'Sitting done':delivery?'Sent':'Ready to send'}</span>{pips}</div>
    <p className="big">{!n?'Nothing was chosen in this sitting.':delivery?`${plural(n,'answer')} sent to Firstmate.`:`${n} ${n===1?'answer is':'answers are'} ready.`}</p>
    {!delivery&&n>0&&<p className="why">Nothing is sent yet. Go back to change an answer, or send them all to Firstmate.</p>}
@@ -149,17 +169,19 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {!delivery&&<div className="opts">
     {n>0&&<button className="link act send" disabled={!onConfirm||!ready||sending} onClick={confirm}>{sending?'sending…':`send ${plural(n,'answer')} to Firstmate`}<K k="y"/></button>}
     <button className="link act" disabled={!trail.length||sending} onClick={undo}>go back<K k="u"/></button>
+    {sit.length>0&&<button className="link act" onClick={()=>setList(true)}>list the cards<K k="v"/></button>}
    </div>}
    {!onConfirm&&!delivery&&n>0&&<p className="why">Sending is unavailable; answers have not been sent.</p>}
    {more}
   </div></section>{n>0&&<AnswerList rows={given} sent={!!delivery}/>}</div></div>
   :<div className="stage">
-   <Card key={cur.ref} item={cur} lane={laneOf(cur)} lead={Date.parse(cur.ask.asked)===oldest} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} onOpenLane={onOpenLane} choose={choose} own={text=>save(cur,answerFor(cur,'own',undefined,text))} skip={()=>save(cur,answerFor(cur,'skip'))} defer={defer} grill={()=>save(cur,answerFor(cur,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
+   <Card key={shown.ref} item={shown} lane={laneOf(shown)} lead={Date.parse(shown.ask.asked)===oldest} chosen={answers[shown.ref]?.kind==='choice'?answers[shown.ref].choice:undefined} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} onOpenLane={onOpenLane} choose={choose} own={text=>save(shown,answerFor(shown,'own',undefined,text))} skip={()=>save(shown,answerFor(shown,'skip'))} defer={defer} grill={()=>save(shown,answerFor(shown,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
    {paste&&n>0&&<AnswerList rows={given} sent={false}/>}
    {/* the sitting's own row, at the same place for every ask: its progress, the answers kept, the ways out */}
    <div className="sitrow"><div className="sit">
     <span className="lab">This sitting</span>{pips}
-    <span className="of">{items.indexOf(cur)+1} of {items.length}</span><span className="words">{[items.filter(item=>item.ask.effort!=='quick').length,items.filter(item=>item.ask.effort==='quick').length].map((count,i)=>count?`${count} ${i?'quick':'to read'}`:'').filter(Boolean).join(', ')}</span>
+    <span className="of pager"><button className="link pg" disabled={at<=0} onClick={back} aria-label="Previous card" title="Previous card (←)">‹</button>{at+1} / {sit.length}<button className="link pg" disabled={!view&&at>=sit.length-1} onClick={forward} aria-label="Next card" title="Next card (→)">›</button></span>
+    <button className="link act" aria-pressed={list} onClick={()=>setList(true)}>list<K k="v"/></button><span className="words">{[items.filter(item=>item.ask.effort!=='quick').length,items.filter(item=>item.ask.effort==='quick').length].map((count,i)=>count?`${count} ${i?'quick':'to read'}`:'').filter(Boolean).join(', ')}</span>
     <span className="clip">{n>0&&<button className="link have" aria-expanded={paste} onClick={()=>setPaste(value=>!value)}><i className="ck">✓</i> {plural(n,'answer')} kept {paste?'▾':'▸'}<K k="p"/></button>}
      {trail.length>0&&<button className="link act" onClick={undo}>undo<K k="u"/></button>}</span>
     {hiddenSelected>0&&<span className="hid">+{hiddenSelected} ticked, hidden by the filter</span>}
@@ -255,6 +277,18 @@ const CSS=`
 .ask .picks.none{opacity:.65;cursor:default}
 .ask .br{display:none}
 .ask .pips{display:inline-flex;gap:7px}
+.ask .pager{display:inline-flex;align-items:center;gap:8px}
+.ask .link.pg{font-size:20px;padding:4px 10px;background:none;border:1px solid #5E5560;border-radius:999px}
+.ask .link.pg:disabled{opacity:.35}
+.ask .opt.chosen{background:#2A2230;border-color:var(--text)}
+.ask .slist ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ask .srow{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;background:none;border:1.5px solid #4A424D;border-radius:12px;padding:10px 16px 10px 0;color:var(--text);font-size:17px;text-align:left;overflow:hidden}
+.ask .srow kbd{align-self:stretch;width:40px;display:grid;place-items:center;background:#3A3042;color:var(--peach)}
+.ask .srow b{color:var(--peach);font-weight:600}
+.ask .srow .ss{color:var(--dim);font-size:15px}
+.ask .srow.done .ss{color:#FFF4DC}
+.ask .srow.cur{border-color:var(--peach)}
+.ask .srow:hover{background:#1D1921}
 .ask .pips i{width:13px;height:13px;border-radius:50%;border:1.5px solid #8F8477}
 .ask .pips i.done{background:var(--text);border-color:var(--text)}
 .ask .pips i.cur{border-color:var(--peach);box-shadow:0 0 0 2px #000,0 0 0 3.5px var(--peach)}
@@ -301,11 +335,14 @@ const CSS=`
 .ask .hint .link,.ask .link.act{padding:11px 12px;line-height:1}
 .ask .answers{padding-left:16px}
 .ask .answers li{grid-template-columns:1fr}
+.ask .srow{grid-template-columns:auto minmax(0,1fr);font-size:16px}
+.ask .srow .ss{grid-column:2}
 .ask .sitrow{position:fixed;left:0;right:0;bottom:var(--nav-h,var(--tabs-h));z-index:5;background:#000;margin:0;padding:6px 14px 2px;gap:0 12px;align-items:center;justify-content:flex-start}
 .ask .sitrow::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% + 1px);height:18px;background:linear-gradient(#0000,#000);pointer-events:none}
 .ask .sit,.ask .sit.out{display:contents}
 .ask .sit .lab{display:none}
 .ask .sit .link{padding:15px 0}
+.ask .sit .link.pg{padding:8px 14px;line-height:1}
 .ask .sitrow .link.act{padding:10px 9px}
 .ask .sit.out .picks{order:3;margin-left:auto}
 .ask .sit.out .more{order:4}

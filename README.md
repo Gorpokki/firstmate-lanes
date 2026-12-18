@@ -451,6 +451,34 @@ Links have `id`, `title` and `url`; history entries have `at`, `state` and optio
 Use a current `asked` timestamp when trying the example; older asks disappear from sittings unless their work item remains on a current captain hold.
 The second mate belongs to the lane, not to each ask.
 
+An ask can carry one optional `diagram` (ADR 0007), which the Ask station and the Ask cards page draw:
+
+```json
+"diagram": {
+  "kind": "flow",
+  "title": "Where the request goes",
+  "nodes": [
+    {"id": "ask", "label": "Request", "role": "start"},
+    {"id": "north", "label": "North route"},
+    {"id": "south", "label": "South route", "note": "sheltered", "role": "check"},
+    {"id": "done", "label": "Arrive", "role": "end"}
+  ],
+  "links": [
+    {"from": "ask", "to": "north", "role": "main"},
+    {"from": "ask", "to": "south", "label": "in bad weather", "role": "branch"},
+    {"from": "north", "to": "done", "role": "main"},
+    {"from": "south", "to": "done"}
+  ],
+  "choice_paths": [["ask", "north", "done"], ["ask", "south", "done"]]
+}
+```
+
+`kind` is `flow` (boxes placed by their longest path) or `sequence` (one column for each node, one row for each link, in order).
+A diagram has 2 to 12 nodes and 1 to 24 links. A node `id` is lowercase letters, digits, `-` or `_`, at most 32 characters, and unique.
+Labels, notes and titles are at most 80 characters. Node roles are `start`, `step`, `check`, `risk`, `end` and `outside`; link roles are `main`, `branch`, `error` and `back`.
+`choice_paths` is optional: entry `i` lists the node ids that choice `i` uses, and it has no more entries than the ask has choices.
+A malformed diagram is dropped and its ask is kept.
+
 ## Add a model
 
 The full executable includes the conversion workflow, certificate checks and ASCII/quadrant renderer.

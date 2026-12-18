@@ -54,3 +54,8 @@ export function reviewAnswers(fleet:Fleet,answers:SittingAnswer[]):ReviewRow[]{
 export const answeredLanes=(fleet:Fleet,answers:Readonly<Record<string,SittingAnswer>>)=>fleet.stationLanes.filter(lane=>lane.asks.length>0&&lane.asks.every(ask=>answers[refFor(lane.id,ask.key)])).map(lane=>lane.id);
 
 export const minutesSince=(iso:string,now=Date.now())=>{const time=Date.parse(iso);return Number.isFinite(time)&&time>0?Math.max(0,(now-time)/60000):Number.NaN;};
+
+// The card on screen: the one reached by back, next or the list, else the first card still without an answer.
+export const shownItem=(sit:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>,view:string|null)=>(view?sit.find(item=>item.ref===view):undefined)??sit.find(item=>!answers[item.ref]);
+// The card before or after the shown one. With no card shown (every card answered), back opens the last card.
+export const neighbour=(sit:readonly SittingItem[],shown:SittingItem|undefined,step:-1|1)=>{const at=shown?sit.indexOf(shown):sit.length;return at+step>=0?sit[at+step]:undefined;};

@@ -1,0 +1,98 @@
+// An ask's drawing (ADR 0007): where its boxes and arrows go, and in which step each one appears.
+// Pure layout, no DOM, so the tests can check it.
+export type DiagramNode={id:string;label:string;note?:string;role?:string};
+export type DiagramLink={from:string;to:string;label?:string;role?:string};
+export type Diagram={kind:'flow'|'sequence';title?:string;nodes:DiagramNode[];links:DiagramLink[];choice_paths?:string[][]};
+
+export type PlacedNode=DiagramNode&{x:number;y:number;w:number;h:number;step:number};
+export type PlacedLink=DiagramLink&{d:string;lx:number;ly:number;step:number};
+export type Lifeline={x:number;y1:number;y2:number};
+export type Layout={width:number;height:number;steps:number;nodes:PlacedNode[];links:PlacedLink[];lifelines:Lifeline[]};
+
+const W=150,H=50,PAD=14;
+
+// Layers by longest forward path; a link marked back, or one that closes a cycle, does not push its target down.
+function layers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
+ const back=new Set<number>(),seen=new Set<string>(),stack=new Set<string>();
+ const out=(id:string)=>d.links.map((l,i)=>[l,i] as const).filter(([l])=>l.from===id);
+ const visit=(id:string)=>{seen.add(id);stack.add(id);for(const [l,i] of out(id)){if(l.role==='back'||stack.has(l.to)||l.to===id)back.add(i);else if(!seen.has(l.to))visit(l.to);}stack.delete(id);};
+ for(const n of d.nodes)if(!seen.has(n.id))visit(n.id);
+ const layer=new Map(d.nodes.map(n=>[n.id,0]));
+ for(let pass=0;pass<d.nodes.length;pass++)d.links.forEach((l,i)=>{if(!back.has(i))layer.set(l.to,Math.max(layer.get(l.to)!,layer.get(l.from)!+1));});
+ return {layer,back};
+}
+
+export function layoutFlow(d:Diagram,vertical:boolean):Layout{
+ const {layer,back}=layers(d),depth=Math.max(...layer.values())+1;
+ const cols:string[][]=Array.from({length:depth},()=>[]);
+ for(const n of d.nodes)cols[layer.get(n.id)!].push(n.id);
+ // one barycenter pass: a box sits near the boxes that point to it, which removes most crossings
+ const rank=new Map<string,number>();
+ cols.forEach(col=>{col.sort((a,b)=>bary(a)-bary(b));col.forEach((id,i)=>rank.set(id,i));});
+ function bary(id:string){const from=d.links.filter(l=>l.to===id&&rank.has(l.from)).map(l=>rank.get(l.from)!);return from.length?from.reduce((s,r)=>s+r,0)/from.length:d.nodes.findIndex(n=>n.id===id)/100;}
+ const across=Math.max(...cols.map(c=>c.length)),gapAlong=vertical?42:58,gapAcross=vertical?14:20;
+ const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
+ const spanAcross=across*sizeAcross+(across-1)*gapAcross;
+ const pos=new Map<string,PlacedNode>();
+ cols.forEach((col,k)=>{const offset=(spanAcross-(col.length*sizeAcross+(col.length-1)*gapAcross))/2;col.forEach((id,i)=>{
+  const along=PAD+k*(sizeAlong+gapAlong),acrossAt=PAD+offset+i*(sizeAcross+gapAcross);
+  const node=d.nodes.find(n=>n.id===id)!;
+  pos.set(id,{...node,x:vertical?acrossAt:along,y:vertical?along:acrossAt,w:W,h:H,step:k});
+ });});
+ const width=vertical?spanAcross+PAD*2:depth*W+(depth-1)*gapAlong+PAD*2,height=vertical?depth*H+(depth-1)*gapAlong+PAD*2+24:spanAcross+PAD*2+24;
+ const links=d.links.map((l,i)=>{const a=pos.get(l.from)!,b=pos.get(l.to)!;return {...l,...route(a,b,back.has(i),vertical,height),step:back.has(i)?depth-1:b.step};});
+ return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links,lifelines:[]};
+}
+
+function route(a:PlacedNode,b:PlacedNode,isBack:boolean,vertical:boolean,height:number):{d:string;lx:number;ly:number}{
+ if(a.id===b.id){const x=a.x+a.w-24,y=a.y;return {d:`M${x} ${y} c0 -22 30 -22 30 0`,lx:x+15,ly:y-20};}
+ if(isBack){ // around the outside, below (or right of) every box
+  if(vertical){const x=Math.max(a.x,b.x)+W+8;return {d:`M${a.x+W} ${a.y+H/2} C${x+20} ${a.y+H/2} ${x+20} ${b.y+H/2} ${b.x+W} ${b.y+H/2}`,lx:x+4,ly:(a.y+b.y)/2+H/2};}
+  const y=height-14;return {d:`M${a.x+W/2} ${a.y+H} C${a.x+W/2} ${y} ${b.x+W/2} ${y} ${b.x+W/2} ${b.y+H}`,lx:(a.x+b.x)/2+W/2,ly:y-4};
+ }
+ if(vertical){const x1=a.x+W/2,y1=a.y+H,x2=b.x+W/2,y2=b.y,m=(y1+y2)/2;return {d:`M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}`,lx:(x1+x2)/2,ly:m};}
+ const x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2,m=(x1+x2)/2;
+ return {d:`M${x1} ${y1} C${m} ${y1} ${m} ${y2} ${x2} ${y2}`,lx:m,ly:(y1+y2)/2-6};
+}
+
+// A sequence: one column per participant, one row per message, in the order given.
+export function layoutSequence(d:Diagram):Layout{
+ const colW=Math.max(120,W),rowH=44,top=PAD+H+18;
+ const nodes=d.nodes.map((n,i)=>({...n,x:PAD+i*colW+(colW-W)/2+8,y:PAD,w:W-16,h:H,step:0}));
+ const mid=(id:string)=>{const n=nodes.find(item=>item.id===id)!;return n.x+n.w/2;};
+ const links=d.links.map((l,j)=>{const y=top+j*rowH+rowH/2,x1=mid(l.from),x2=mid(l.to);
+  if(l.from===l.to)return {...l,d:`M${x1} ${y-8} h28 v16 h-28`,lx:x1+34,ly:y-12,step:j+1};
+  return {...l,d:`M${x1} ${y} L${x2} ${y}`,lx:(x1+x2)/2,ly:y-7,step:j+1};});
+ const height=top+d.links.length*rowH+PAD;
+ return {width:PAD*2+d.nodes.length*colW,height,steps:d.links.length+1,nodes,links,lifelines:nodes.map(n=>({x:n.x+n.w/2,y1:n.y+n.h,y2:height-PAD/2}))};
+}
+
+export const layoutDiagram=(d:Diagram,vertical:boolean)=>d.kind==='sequence'?layoutSequence(d):layoutFlow(d,vertical);
+
+// The boxes a choice touches, and the arrows between two of them; empty when the crew gave no path for it.
+export function choiceMarks(d:Diagram,choice:number|null|undefined):{nodes:Set<string>;links:Set<number>}|null{
+ const path=choice==null?undefined:d.choice_paths?.[choice];
+ if(!path?.length)return null;
+ const nodes=new Set(path);
+ return {nodes,links:new Set(d.links.flatMap((l,i)=>nodes.has(l.from)&&nodes.has(l.to)?[i]:[]))};
+}
+
+export const nodeRoles:Record<string,string>={start:'start',step:'step',check:'check',risk:'risk',end:'end',outside:'outside the lane'};
+export const linkRoles:Record<string,string>={main:'main path',branch:'branch',error:'on failure',back:'loops back'};
+// The legend lists only the roles this drawing uses.
+export function legendOf(d:Diagram):{kind:'node'|'link';role:string;words:string}[]{
+ const used=(roles:(string|undefined)[],names:Record<string,string>,kind:'node'|'link')=>Object.keys(names).filter(r=>roles.includes(r)).map(role=>({kind,role,words:names[role]}));
+ return [...used(d.nodes.map(n=>n.role),nodeRoles,'node'),...used(d.links.map(l=>l.role),linkRoles,'link')];
+}
+
+// At most two lines of about `max` characters; a longer label ends in an ellipsis.
+export function wrap(text:string,max=19):string[]{
+ const lines:string[]=[];let line='';
+ for(const word of text.split(/\s+/).filter(Boolean)){
+  if(!line)line=word;else if((line+' '+word).length<=max)line+=' '+word;else{lines.push(line);line=word;}
+ }
+ if(line)lines.push(line);
+ const cut=lines.slice(0,2).map(l=>l.length>max?l.slice(0,max-1)+'…':l);
+ if(lines.length>2)cut[1]=cut[1].slice(0,max-1).replace(/…?$/,'…');
+ return cut;
+}
