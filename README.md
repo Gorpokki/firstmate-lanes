@@ -324,6 +324,7 @@ The **Simulation budget** GitHub workflow builds the web bundle from source, run
 |---|---|
 | `a`, `l`, `f`, `enter` | Ask, List, Fleet, selected Lane |
 | `z` | Show or hide the rest of the board on the web Ask station |
+| `←`, `→`, `i` | Web Ask: previous or next card; list the sitting's cards (`esc` closes the list) |
 | `/`, `c`, `?`, `esc` | Web: find a lane, changed lanes, keys, close a box |
 | `space` | Tick the focused List lane; pause/resume a Lane or Ask ship |
 | `v` | Web: ship view, ASCII lit, ASCII flat or bars |

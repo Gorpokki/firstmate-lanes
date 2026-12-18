@@ -44,7 +44,8 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const offset=(r:number)=>4+6*r;
  const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=Math.max(vertical?PAD+24:side,offset(lanes.length));
  const boxEnd=acrossStart+spanAcross;
- const lane=(r:number)=>boxEnd+16+14*r;
+ const selfOverhang=vertical?Math.max(0,...d.links.flatMap(l=>l.from===l.to&&l.label?[halfLabel(l.label)-9]:[])):0;
+ const lane=(r:number)=>boxEnd+16+selfOverhang+14*r;
  const laneLast=lanes.length?lane(lanes.length-1):boxEnd;
  const maxHalf=Math.max(0,...lanes.map(i=>halfLabel(d.links[i].label)));
  const pos=new Map<string,PlacedNode>();
@@ -97,20 +98,22 @@ function polyline(pts:Pt[]):Pt[]{
  return out;
 }
 
-// Every label takes its own spot: its preferred one when that is free, else the nearest free one inside the drawing.
-// Free means clear of every box, every other label and every other link's drawn path.
+// Every label takes its own spot: its preferred one when that is free, else the nearest free one within reach.
+// Free means clear of every box, every other label and every other link's drawn path, and nearer to its own
+// link's drawn path than to any other link's.
 function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],boxes:PlacedNode[],width:number,height:number):{x:number;y:number}[]{
  const boxAt=(x:number,y:number,label:string):Box=>{const h=halfLabel(label);return {l:x-h,r:x+h,t:y-10,b:y+3};};
  const meet=(p:Pt,q:Box)=>p[0]>q.l&&p[0]<q.r&&p[1]>q.t&&p[1]<q.b;
  const overlap=(a:Box,b:Box)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
- const reach=Math.max(width,height),offsets:[number,number][]=[];
+ const nearestLink=(x:number,y:number)=>{let best=Infinity,who=-1;items.forEach((o,j)=>o.trace.forEach(([px,py])=>{const d=(px-x)**2+(py-y)**2;if(d<best){best=d;who=j;}}));return who;};
+ const reach=Math.min(96,Math.max(width,height)),offsets:[number,number][]=[];
  for(let s=-reach;s<=reach;s+=4)offsets.push([s,0],[0,s]);
  offsets.sort((p,q)=>Math.abs(p[0])+Math.abs(p[1])-Math.abs(q[0])-Math.abs(q[1]));
  const placed:Box[]=[];
  return items.map((item,i)=>{
   const label=item.link.label;
   if(!label)return {x:item.lx,y:item.ly};
-  const fits=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height&&!boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))&&!placed.some(p=>overlap(q,p))&&items.every((o,j)=>j===i||!o.trace.some(p=>meet(p,q)));};
+  const fits=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height&&!boxes.some(n=>overlap(q,{l:n.x,r:n.x+n.w,t:n.y,b:n.y+n.h}))&&!placed.some(p=>overlap(q,p))&&items.every((o,j)=>j===i||!o.trace.some(p=>meet(p,q)))&&nearestLink(x,y)===i;};
   const spot=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).find(s=>fits(s.x,s.y))??{x:item.lx,y:item.ly};
   placed.push(boxAt(spot.x,spot.y,label));
   return spot;

@@ -1,4 +1,4 @@
-import React,{useRef,useState} from 'react';
+import React,{useMemo,useRef,useState} from 'react';
 import {choiceMarks,layoutDiagram,legendOf,wrap,type Diagram} from './ask-diagram';
 import {usePageHidden} from './page-visibility';
 
@@ -17,7 +17,7 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
  const [live,setLive]=useState(()=>!reducedMotion()),[run,setRun]=useState(0),[step,setStep]=useState<number|null>(null);
  const hidden=usePageHidden(),svgRef=useRef<SVGSVGElement>(null);
  const [vertical]=useState(narrow);
- const layout=layoutDiagram(diagram,vertical&&diagram.kind==='flow'),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
+ const layout=useMemo(()=>layoutDiagram(diagram,vertical&&diagram.kind==='flow'),[diagram,vertical]),marks=choiceMarks(diagram,choice),legend=legendOf(diagram);
  const later=(s:number)=>!live&&step!==null&&s>step;
  const flip=()=>{setLive(value=>!value);setStep(null);setRun(value=>value+1);};
  const next=()=>{setLive(false);setStep(value=>value===null?0:value+1>=layout.steps?null:value+1);};

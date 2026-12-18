@@ -96,6 +96,19 @@ test('every link label sits inside the drawing, clear of every box and of every 
  }
 });
 
+test('every label sits nearer its own arrow than any other arrow, in either orientation',()=>{
+ for(const diagram of [flow,shortcut,looped,wide,selfRow,fan,branches,selfAfter,retries,skips]){
+  for(const vertical of [false,true]){
+   const layout=layoutDiagram(diagram,vertical),paths=layout.links.map(link=>sampled(link.d));
+   layout.links.forEach((link,i)=>{
+    if(!link.label)return;
+    const nearest=paths.flatMap((p,j)=>p.map(([x,y])=>({j,d:Math.hypot(x-link.lx,y-link.ly)}))).reduce((a,b)=>b.d<a.d?b:a).j;
+    expect(`${link.from}->${link.to} ${link.label} nearest ${nearest}`).toBe(`${link.from}->${link.to} ${link.label} nearest ${i}`);
+   });
+  }
+ }
+});
+
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
  for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips]){
   for(const vertical of [false,true]){
