@@ -119,12 +119,34 @@ type Tri={vx:Float32Array;vy:Float32Array;vz:Float32Array;qx:Float32Array;qy:Flo
 type Cells={tri:Int32Array;obj:Int16Array;lit:Float32Array;bnd:Uint8Array};
 type Edges={edge:Uint8Array;cut:Uint8Array};
 
-// One triangle into the sub cells: its view normal, its light, then a depth-tested barycentric fill.
+// One triangle into the sub cells: a depth-tested barycentric fill, which takes the triangle's light when it first wins
+// a sub cell.
 function fillTriangle(f:Frame,T:Tri,g:number,oi:number){
- const W=f.w*SS,H=f.h*SS,{vx,vy,vz,qx,qy}=T;
+ const W=f.w*SS,H=f.h*SS,{vz,qx,qy}=T;
  const E=(a:number,b:number,px:number,py:number)=>(px-qx[a])*(qy[b]-qy[a])-(py-qy[a])*(qx[b]-qx[a]);
  const area=E(0,1,qx[2],qy[2]);
  if(Math.abs(area)<1e-9)return;
+ const x0=Math.max(0,Math.floor(Math.min(qx[0],qx[1],qx[2]))),x1=Math.min(W-1,Math.ceil(Math.max(qx[0],qx[1],qx[2])));
+ const y0=Math.max(0,Math.floor(Math.min(qy[0],qy[1],qy[2]))),y1=Math.min(H-1,Math.ceil(Math.max(qy[0],qy[1],qy[2])));
+ let bright=-1;const sa=Math.sign(area);
+ // the edge functions E(1,2,…) and E(2,0,…) written out, in the same order of operations, so they give the same values
+ const x1q=qx[1],y1q=qy[1],x2q=qx[2],y2q=qy[2],dy12=y2q-y1q,dx12=x2q-x1q,dy20=qy[0]-y2q,dx20=qx[0]-x2q,z0=vz[0],z1=vz[1],z2=vz[2],{sd}=f;
+ for(let y=y0;y<=y1;y++){
+  const py=y+.5,ra=(py-y1q)*dx12,rb=(py-y2q)*dx20;
+  for(let x=x0;x<=x1;x++){
+   const px=x+.5,ea=(px-x1q)*dy12-ra,eb=(px-x2q)*dy20-rb;
+   if(ea*sa<0||eb*sa<0)continue; // outside an edge, known before the divisions
+   const wa=ea/area,wb=eb/area,wc=1-wa-wb;
+   if(wc<0)continue;
+   const d=-(wa*z0+wb*z1+wc*z2),si=y*W+x;
+   if(d<sd[si]){if(bright<0)bright=light(f,T,g);sd[si]=d;f.sb[si]=bright;f.st[si]=g;f.so[si]=oi;}
+  }
+ }
+}
+// a triangle's view normal, kept for the face edges, and its light: worked out only when it first wins a sub cell, as
+// most triangles of a dense hull are smaller than a sub cell and win none
+function light(f:Frame,T:Tri,g:number){
+ const {vx,vy,vz}=T;
  let nx=(vy[1]-vy[0])*(vz[2]-vz[0])-(vz[1]-vz[0])*(vy[2]-vy[0]);
  let ny=(vz[1]-vz[0])*(vx[2]-vx[0])-(vx[1]-vx[0])*(vz[2]-vz[0]);
  let nz=(vx[1]-vx[0])*(vy[2]-vy[0])-(vy[1]-vy[0])*(vx[2]-vx[0]);
@@ -134,15 +156,7 @@ function fillTriangle(f:Frame,T:Tri,g:number,oi:number){
  f.nrm[3*g]=nx;f.nrm[3*g+1]=ny;f.nrm[3*g+2]=nz;
  const key=Math.max(0,nx*KEY[0]+ny*KEY[1]+nz*KEY[2]),fill=Math.max(0,nx*FILL[0]+ny*FILL[1]+nz*FILL[2]);
  const spec=Math.pow(Math.max(0,nx*HALF[0]+ny*HALF[1]+nz*HALF[2]),40);
- const bright=.04+.85*key+.18*fill+.4*(1-nz)**3+.9*spec; // glow applies after exposure
- const x0=Math.max(0,Math.floor(Math.min(qx[0],qx[1],qx[2]))),x1=Math.min(W-1,Math.ceil(Math.max(qx[0],qx[1],qx[2])));
- const y0=Math.max(0,Math.floor(Math.min(qy[0],qy[1],qy[2]))),y1=Math.min(H-1,Math.ceil(Math.max(qy[0],qy[1],qy[2])));
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-  const wa=E(1,2,x+.5,y+.5)/area,wb=E(2,0,x+.5,y+.5)/area,wc=1-wa-wb;
-  if(wa<0||wb<0||wc<0)continue;
-  const d=-(wa*vz[0]+wb*vz[1]+wc*vz[2]),si=y*W+x;
-  if(d<f.sd[si]){f.sd[si]=d;f.sb[si]=bright;f.st[si]=g;f.so[si]=oi;}
- }
+ return .04+.85*key+.18*fill+.4*(1-nz)**3+.9*spec; // glow applies after exposure
 }
 function raster(f:Frame,scene:Scene,cam:Cam){
  const kx=cam.ppu/(f.cw/SS),ky=cam.ppu/(f.ch/SS); // sub cells per world unit
