@@ -390,9 +390,19 @@ test('a waterfall under a millisecond gets sub-millisecond axis ticks',()=>{
  expect(layoutDiagram(sub,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','0.2 ms','0.4 ms','0.6 ms','0.8 ms']);
 });
 
-test('a waterfall axis rounds its labels to a tenth of a millisecond, not float noise',()=>{
+test('a waterfall axis counts its ticks from the trace start, with no float noise',()=>{
  const frac:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0.7,end:5},{id:'b',label:'Inner',start:1,end:3}],links:[{from:'a',to:'b'}]};
- expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0.3 ms','1.3 ms','2.3 ms','3.3 ms','4.3 ms']);
+ expect(layoutDiagram(frac,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','1 ms','2 ms','3 ms','4 ms']);
+});
+
+test('a waterfall axis labels each tick with its offset from the trace start',()=>{
+ const off:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Whole',start:0.15,end:0.95},{id:'b',label:'Part',start:0.2,end:0.5}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(off,false).axis!.ticks.map(t=>t.label)).toEqual(['0 ms','0.2 ms','0.4 ms','0.6 ms','0.8 ms']);
+});
+
+test('a waterfall note under a tenth of a millisecond keeps its digits',()=>{
+ const tiny:Diagram={kind:'waterfall',nodes:[{id:'a',label:'Outer',start:0,end:0.8},{id:'b',label:'Inner',start:0.2,end:0.24}],links:[{from:'a',to:'b'}]};
+ expect(layoutDiagram(tiny,false).nodes.find(n=>n.id==='b')!.note).toBe('0.04 ms');
 });
 
 test('a sub-hour timeline with even gaps keeps every box under its own tick, not pushed along',()=>{

@@ -283,7 +283,7 @@ const CLOCK_STEPS=[MIN,5*MIN,15*MIN,30*MIN,HOUR,3*HOUR,6*HOUR,12*HOUR,DAY,2*DAY,
 // at most `most` ticks: the smallest step from the list that fits, on its multiples
 function ticksOf(min:number,max:number,steps:number[],most=6):{step:number;at:number[]}{
  const step=steps.find(s=>(max-min)/s<=most)??10**Math.ceil(Math.log10((max-min)/most)),at:number[]=[];
- const first=Math.ceil(min/step),count=Math.floor(max/step)-first+1;
+ const first=Math.ceil(min/step-1e-9),count=Math.floor(max/step+1e-9)-first+1;
  for(let i=0;i<count;i++)at.push((first+i)*step);
  return {step,at};
 }
@@ -295,7 +295,7 @@ function clockLabel(t:number,step:number):string{
  return step<DAY?`${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${iso.slice(11,16)}`:iso.slice(0,10);
 }
 export const eventTime=(t:number)=>{const iso=new Date(t).toISOString();return t%DAY?`${iso.slice(0,10)} ${iso.slice(11,16)}`:iso.slice(0,10);};
-export const duration=(ms:number)=>ms>=1000?`${+(ms/1000).toFixed(2)} s`:`${+ms.toFixed(1)} ms`;
+export const duration=(ms:number)=>ms>=1000?`${+(ms/1000).toFixed(2)} s`:`${ms<1?+ms.toPrecision(2):+ms.toFixed(1)} ms`;
 const linePath=(pts:Pt[])=>'M'+pts.map(p=>`${p[0]} ${p[1]}`).join(' L');
 // a date alone parses as midnight UTC, the way the server reads it
 const timeOf=(n:DiagramNode)=>Date.parse(n.at??'');
@@ -347,7 +347,7 @@ export function layoutWaterfall(d:Diagram,vertical:boolean):Layout{
  const parent=new Map(d.links.map(l=>[l.to,l.from])),depth=new Map<string,number>(),order:DiagramNode[]=[];
  const visit=(n:DiagramNode,k:number)=>{if(depth.has(n.id))return;depth.set(n.id,k);order.push(n);d.links.filter(l=>l.from===n.id).forEach(l=>visit(d.nodes.find(m=>m.id===l.to)!,k+1));};
  d.nodes.filter(n=>!parent.has(n.id)).forEach(n=>visit(n,0));
- const min=Math.min(...d.nodes.map(n=>n.start??0)),max=Math.max(...d.nodes.map(n=>n.end??0)),{step,at:tickAt}=ticksOf(min,max,DURATION_STEPS,vertical?3:6);
+ const min=Math.min(...d.nodes.map(n=>n.start??0)),max=Math.max(...d.nodes.map(n=>n.end??0)),{step,at:tickAt}=ticksOf(0,max-min,DURATION_STEPS,vertical?3:6);
  const x0=PAD+LW,pos=(t:number)=>x0+(t-min)/(max-min||1)*plot,top=PAD+28;
  const byStart=[...d.nodes].sort((a,b)=>(a.start??0)-(b.start??0)),rank=new Map(byStart.map((n,i)=>[n.id,i]));
  const nodes:PlacedNode[]=order.map((n,i)=>({...n,note:duration((n.end??0)-(n.start??0)),x:pos(n.start??0),w:Math.max(3,pos(n.end??0)-pos(n.start??0)),
@@ -358,10 +358,10 @@ export function layoutWaterfall(d:Diagram,vertical:boolean):Layout{
   return {link:l,d:linePath(pts),trace:polyline(pts),lx:b.x-halfLabel(l.label)-6,ly:b.y-2,step:b.step};});
  const width=x0+plot+NOTE+PAD,height=top+order.length*ROWH+PAD;
  const digits=Math.max(1,Math.ceil(-Math.log10(step)));
- const label=(v:number)=>step>=1000?`${+((v-min)/1000).toFixed(2)} s`:`${+(v-min).toFixed(digits)} ms`;
+ const label=(t:number)=>step>=1000?`${+(t/1000).toFixed(2)} s`:`${+t.toFixed(digits)} ms`;
  const spots=placeLabels(built,nodes,width,height);
  return {width,height,steps:d.nodes.length,nodes,links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),
-  lifelines:tickAt.map(t=>({x:pos(t),y1:top-6,y2:height-PAD})),frames:[],axis:{x1:x0,y1:top-6,x2:x0+plot,y2:top-6,ticks:tickAt.map(t=>({x:pos(t),y:top-6,label:label(t)}))}};
+  lifelines:tickAt.map(t=>({x:pos(min+t),y1:top-6,y2:height-PAD})),frames:[],axis:{x1:x0,y1:top-6,x2:x0+plot,y2:top-6,ticks:tickAt.map(t=>({x:pos(min+t),y:top-6,label:label(t)}))}};
 }
 
 export function layoutDiagram(d:Diagram,vertical:boolean):Layout{
