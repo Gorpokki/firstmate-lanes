@@ -113,6 +113,15 @@ test('a sitting shows four asks unless the reader picks another number, one for 
  setSittingSize({lane:4,mixed:4});
 });
 
+test('a quick sitting takes its number from its quick asks alone, so one lane of quick asks gets the one-lane number',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const x=lane('x','M',[ask('x1','quick','choice',t(1)),ask('x2','quick','choice',t(2)),ask('x3','quick','choice',t(3))]);
+ const y=lane('y','M',[ask('y1','read','choice',t(4))]);
+ const sizes={lane:2,mixed:6};
+ expect(upcomingSitting(fleet(x,y),undefined,new Set(),new Set(),true,sizes).map(item=>item.ask.key)).toEqual(['x1','x2']);
+ expect(upcomingSitting(fleet(x,y),undefined,new Set(),new Set(),false,sizes).map(item=>item.ask.key)).toEqual(['x1','x2','x3','y1']);
+});
+
 test('a sitting of one lane takes the one-lane number and a sitting across lanes the mixed number, whatever lanes are ticked',()=>{
  const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
  const x=lane('x','M',[1,2,3,4,5,6].map(d=>ask(`x${d}`,'read','choice',t(d))));

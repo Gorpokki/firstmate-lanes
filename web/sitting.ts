@@ -41,10 +41,10 @@ export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:nu
 
 // The next sitting leaves out deferred and sent asks, even while the fleet read still shows them; once nothing else waits, the deferred asks come back.
 export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,waiting:ReadonlySet<string>,sent:ReadonlySet<string>,quick:boolean,sizes:SittingSize=DEFAULT_SITTING_SIZE):SittingItem[]{
- const open:Fleet={...fleet,stationLanes:fleet.stationLanes.map(lane=>({...lane,asks:lane.asks.filter(ask=>!sent.has(askInstance(lane.id,ask.key,ask.asked)))}))};
+ const open:Fleet={...fleet,stationLanes:fleet.stationLanes.map(lane=>({...lane,asks:lane.asks.filter(ask=>!sent.has(askInstance(lane.id,ask.key,ask.asked))&&(!quick||ask.effort==='quick'))}))};
  const next=buildSitting(open,selectedLaneIds,waiting,sizes);
- if(quick)return next.filter(item=>item.ask.effort==='quick');
- return next.length?next:buildSitting(open,selectedLaneIds,undefined,sizes);
+ if(quick||next.length)return next;
+ return buildSitting(open,selectedLaneIds,undefined,sizes);
 }
 
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.
