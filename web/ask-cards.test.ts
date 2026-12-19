@@ -2,7 +2,7 @@ import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
-import {askInstance} from './sitting';
+import {answerFor,askInstance,type SittingAnswer} from './sitting';
 import {AskCards,Choices,deal} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
 
@@ -146,7 +146,20 @@ test('a stop past a work-through card ends the check-in: no next deck is offered
  const at=(position:string|null|undefined)=>deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set<string>(),at:{[SAVED_DECK]:position},answers:{},deferred,rested:new Set<string>(),mine:{},pickState:{deferred}});
  const stopped=at(null),untouched=at(undefined);
  expect([stopped.halted,stopped.next]).toEqual([true,undefined]);
- expect([untouched.halted,untouched.next?.name]).toEqual([false,'build']);
+ expect([untouched.halted,untouched.next]).toEqual([false,undefined]);
+});
+
+test('while a work-through card waits at High, its saved deck is the only deck that opens; the other decks lock until it is answered',()=>{
+ const f=fleet([lane('a','build',[choice]),lane('b','review',[think])]);
+ const waitId=askInstance('a',choice.key,choice.asked),deferred={[waitId]:DEFER_CAP};
+ const atHigh=(open:string|null,answers:Record<string,SittingAnswer>,position?:string|null)=>deal({fleet:f,energy:'high',open,later:new Set<string>(),at:{[SAVED_DECK]:position},answers,deferred,rested:new Set<string>(),mine:{},pickState:{deferred}});
+ const home=atHigh(null,{});
+ expect([home.shown.map(d=>d.name),home.locked,home.next?.name]).toEqual([[SAVED_DECK,'review'],SAVED_DECK,SAVED_DECK]);
+ const stopped=atHigh(SAVED_DECK,{},null);
+ expect([stopped.halted,stopped.locked,stopped.next]).toEqual([true,SAVED_DECK,undefined]);
+ const skipped={[waitId]:answerFor({lane:lane('a','build',[choice]),ask:choice,ref:waitId,round:0},'skip')};
+ const answered=atHigh(SAVED_DECK,skipped);
+ expect([answered.locked,answered.next?.name]).toEqual([undefined,'review']);
 });
 
 test('Next on an answered card of a full sitting returns to the unanswered work-through card, not the deck end',()=>{

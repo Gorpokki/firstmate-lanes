@@ -34,7 +34,7 @@ function CheckIn({counts,pick}:{counts:Record<Energy,number>;pick:(e:Energy)=>vo
  </section>;
 }
 
-function Tile({deck,n,answered,mine,started,open}:{deck:Deck;n:number;answered:number;mine:Weights;started:boolean;open:()=>void}){
+function Tile({deck,n,answered,mine,started,blocked,open}:{deck:Deck;n:number;answered:number;mine:Weights;started:boolean;blocked:boolean;open:()=>void}){
  const total=deck.cards.length;
  return <section className={`ad-tile${total?'':' empty'}${deck.name===SAVED_DECK?' saved':''}`} aria-label={deck.name}>
   <h2>{deck.name}</h2>
@@ -42,7 +42,8 @@ function Tile({deck,n,answered,mine,started,open}:{deck:Deck;n:number;answered:n
   <div className="ad-bar" role="img" aria-label={`${answered} of ${total} answered`}><i style={{width:`${total?answered/total*100:0}%`}}/></div>
   <p className="ad-dim">{[total&&plural(pointsOf(deck.cards,mine),'point'),deck.name===SAVED_DECK&&'saved by you, comes first',answered&&`${answered} answered, not sent`,deck.readOnly&&`${deck.readOnly} read only`].filter(Boolean).join(' · ')}</p>
   {deck.returned>0&&<p className="ad-dim">{returnedWords(deck.returned,deck.held)}</p>}
-  {total?<button className="ad-go" onClick={open}>{started?'Continue':'Start'} · {total}<K k={String(n)}/></button>:<span className="ad-none">Nothing to answer here</span>}
+  {blocked&&<p className="ad-dim">Locked until the saved card is worked through</p>}
+  {total?<button className="ad-go" disabled={blocked} onClick={open}>{started?'Continue':'Start'} · {total}<K k={String(n)}/></button>:<span className="ad-none">Nothing to answer here</span>}
  </section>;
 }
 
@@ -181,13 +182,13 @@ function DeckNav({first,later,canDefer,step,held,answered,on}:NavProps){
  </nav>;
 }
 
-type ListProps={shown:Deck[];energy:Energy;counts:Record<'quick'|'think'|'deep',number>;answers:Answers;mine:Weights;started:Record<string,unknown>;checkIn:()=>void;openDeck:(d:Deck)=>void};
-// The decks for the energy the user checked in with, one tile per deck.
-function DeckList({shown,energy,counts,answers,mine,started,checkIn,openDeck}:ListProps){
+type ListProps={shown:Deck[];energy:Energy;counts:Record<'quick'|'think'|'deep',number>;answers:Answers;mine:Weights;started:Record<string,unknown>;locked?:string;checkIn:()=>void;openDeck:(d:Deck)=>void};
+// The decks for the energy the user checked in with, one tile per deck. While a work-through card waits, only its deck opens.
+function DeckList({shown,energy,counts,answers,mine,started,locked,checkIn,openDeck}:ListProps){
  return <>
   <p className="ad-energynow">Energy: <b>{ENERGY[energy].label}</b> · {ENERGY[energy].words} <button className="ad-link" onClick={checkIn}>change<K k="e"/></button></p>
   {!shown.length&&<p className="ad-big" role="status">Nothing for this energy. {counts.quick+counts.think+counts.deep} cards wait for another check-in.</p>}
-  <div className="ad-grid">{shown.map((d,i)=><Tile key={d.name} deck={d} n={i+1} answered={d.cards.filter(c=>answers[c.id]).length} mine={mine} started={d.name in started} open={()=>openDeck(d)}/>)}</div>
+  <div className="ad-grid">{shown.map((d,i)=><Tile key={d.name} deck={d} n={i+1} answered={d.cards.filter(c=>answers[c.id]).length} mine={mine} started={d.name in started} blocked={!!locked&&d.name!==locked} open={()=>openDeck(d)}/>)}</div>
  </>;
 }
 
@@ -263,11 +264,13 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const cur=currentId(order,deck&&at[deck.name],id=>!!answers[id]);
  const card=deck?.cards.find(c=>c.id===cur);
  const waiting=deck?waitingCard(deck.cards,deferred,answers):undefined,halted=!!waiting&&!card;
- const next=halted?undefined:shown.find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
+ // while a work-through card waits in the saved deck, that deck is the only one to open
+ const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
+ const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
  const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
  const shownLater=laterShown(deck,later,deferred);
- return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater};
+ return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
 
 // The counts for the page header and the check-in: open cards by weight, cards per energy level, and overdue cards.
@@ -282,10 +285,10 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
  const pickState={mine,dealt,deferred,gone,putOff,pinned};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
- const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
+ const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
  const stop=()=>goTo(null);
- const openDeck=(d:Deck)=>{setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
+ const openDeck=(d:Deck)=>{if(locked&&d.name!==locked)return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
@@ -324,7 +327,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
     <p className="ad-dim">A pick marks the card; Next moves on. Nothing goes to Firstmate until you send.</p>
    </>:<DeckEnd deck={deck} answers={answers} full={full} delivery={delivery[deck.name]} sending={sending} error={sendError} canSend={!!onConfirm} next={next} left={total} halted={halted} send={send} goTo={goTo} openNext={openNext} leave={leave}/>}
   </section>
-  :<Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home>}
+  :<Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home>}
  </main>;
 }
 

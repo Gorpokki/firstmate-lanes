@@ -98,7 +98,7 @@ _Avoid_: stack, pile, group
 
 **Quick answer**, **Deep session**:
 The Low deck of the quick asks from every lane, and a High check-in, whose first deck holds the asks the user saved for it.
-_Avoid_: low energy, high energy
+_Avoid_: quick pull, low energy, high energy
 
 **Work-through card**:
 A deferred card past the defer limit, or one deferred once that has waited seven days since it was asked: it comes after a break, cannot be deferred again, and is not passed until it has an answer: the user picks what blocks it (a grill request, the crew decides, or their own answer; on a to-do card, Can't do it or Skip). Every check-in counts these as overdue.
