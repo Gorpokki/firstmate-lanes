@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,landing,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {askInstance} from './sitting';
 import {AskCards,Choices,deal} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -85,7 +85,7 @@ test('a sitting is full at eight points (Quick 1, Think 2, Deep 4), or at the si
 
 test('think later moves a card to the end of its deck; back and next walk the order, past the end is the deck end',()=>{
  const deck=askDecks(fleet([lane('a','build',[choice,{...choice,key:'two'},older])]),'low')[0],[first,second,third]=deck.cards.map(card=>card.id);
- const order=deckOrder(deck,new Set([first]));
+ const order=deckOrder(deck,new Set([first]),{});
  expect(order).toEqual([second,third,first]);
  expect([stepFrom(order,second,1),stepFrom(order,first,1),stepFrom(order,null,-1),stepFrom(order,second,-1)]).toEqual([third,null,first,second]);
 });
@@ -149,13 +149,25 @@ test('a stop past a work-through card ends the check-in: no next deck is offered
  expect([untouched.halted,untouched.next?.name]).toEqual([false,'build']);
 });
 
-test('a move that reaches the end of a deck lands on the work-through card still waiting in it',()=>{
- const waits={...choice,key:'waits-pick'},later={...choice,key:'later-pick',asked:new Date().toISOString()};
- const f=fleet([lane('a','build',[waits,later])]);
- const waitId=askInstance('a',waits.key,waits.asked),laterId=askInstance('a',later.key,later.asked);
- const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set<string>(),at:{[SAVED_DECK]:laterId},answers:{},deferred:{[waitId]:DEFER_CAP,[laterId]:1},rested:new Set<string>(),mine:{},pickState:{deferred:{[waitId]:DEFER_CAP,[laterId]:1}}});
- expect(stepFrom(d.order,laterId,1)).toBeNull();
- expect(d.waiting?.id).toBe(waitId);
- expect(landing(stepFrom(d.order,laterId,1),d.waiting)).toBe(waitId);
- expect(landing(null,undefined)).toBeNull();
+test('Next on an answered card of a full sitting returns to the unanswered work-through card, not the deck end',()=>{
+ const waits={...choice,key:'wait-pick'};
+ const recent=(ms:number)=>new Date(Date.now()-ms).toISOString();
+ const d1={...discussion,key:'d1',asked:recent(2000)},d2={...discussion,key:'d2',asked:recent(1000)};
+ const f=fleet([lane('a','build',[waits,d1,d2])]);
+ const [waitId,d1Id,d2Id]=[waits,d1,d2].map(ask=>askInstance('a',ask.key,ask.asked));
+ const deferred={[waitId]:DEFER_CAP,[d1Id]:1,[d2Id]:1};
+ const skip=(ask:Ask)=>({lane:'a',key:ask.key,kind:'skip' as const,asked:ask.asked});
+ const answers={[d1Id]:skip(d1),[d2Id]:skip(d2)};
+ const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set<string>(),at:{[SAVED_DECK]:d1Id},answers,deferred,rested:new Set<string>(),mine:{},pickState:{deferred}});
+ expect([d.full,d.cur,d.waiting?.id]).toEqual([true,d1Id,waitId]);
+ expect(moveTarget(d.order,d.cur,1,{answers,full:d.full,waiting:d.waiting})).toBe(waitId);
+ expect(moveTarget(d.order,d.cur,1,{answers,full:false,waiting:d.waiting})).toBe(d2Id);
+});
+
+test('a work-through card stays first in its deck when the user had marked it think later',()=>{
+ const waits={...choice,key:'wait-pick'},fresh={...choice,key:'fresh-pick',asked:new Date(Date.now()-1000).toISOString()};
+ const f=fleet([lane('a','build',[waits,fresh])]);
+ const waitId=askInstance('a',waits.key,waits.asked),freshId=askInstance('a',fresh.key,fresh.asked);
+ const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set([waitId]),at:{},answers:{},deferred:{[waitId]:DEFER_CAP,[freshId]:1},rested:new Set<string>(),mine:{},pickState:{deferred:{[waitId]:DEFER_CAP,[freshId]:1}}});
+ expect(d.order).toEqual([waitId,freshId]);
 });

@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -246,7 +246,7 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
  // an open deck stays open after its last cards are sent, to show what was sent and offer the next deck
  const deck=open===null?undefined:shown.find(d=>d.name===open)??emptyDeck(open);
- const order=deck?deckOrder(deck,later):[];
+ const order=deck?deckOrder(deck,later,deferred):[];
  // a card that left the deck (answered elsewhere, deferred, reweighed, or gone from the feed) gives way to the first open card
  const cur=currentId(order,deck&&at[deck.name],id=>!!answers[id]);
  const card=deck?.cards.find(c=>c.id===cur);
@@ -271,17 +271,16 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const pickState={mine,dealt,deferred,gone,putOff,pinned};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
- const park=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
- const goTo=(id:string|null)=>park(landing(id,waiting));
- const stop=()=>park(null);
+ const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
+ const stop=()=>goTo(null);
  const openDeck=(d:Deck)=>{setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
  // Next stops at the send card once the sitting is full; Back walks freely
- const move=(step:-1|1)=>{if(halted||(step>0&&held))return;goTo(step>0&&card&&answers[card.id]&&full?null:stepFrom(order,cur,step));};
- const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(stepFrom(order,cur,1));};
- const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));goTo(stepFrom(order,cur,1));};
+ const move=(step:-1|1)=>{if(halted||(step>0&&held))return;goTo(moveTarget(order,cur,step,{answers,full,waiting}));};
+ const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
+ const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
  const weigh=(weight:Weight)=>{if(!card)return;const list={...mine,[card.id]:weight};setMine(list);storeWeights(list);setPinned(old=>new Set(old).add(card.id));goTo(card.id);};
  const send=async()=>{
   const batch=deck?deck.cards.map(c=>answers[c.id]).filter(Boolean):[];

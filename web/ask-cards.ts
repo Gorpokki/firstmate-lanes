@@ -44,6 +44,9 @@ export const overdueCount=(cards:readonly AskCard[],deferred:Deferrals)=>cards.f
 export const waitingCard=(cards:readonly AskCard[],deferred:Deferrals,answers:Readonly<Record<string,SittingAnswer>>)=>cards.find(card=>mustWorkNow(card,deferred,!!answers[card.id]));
 // A move that reaches the end of a deck lands on the work-through card still waiting in it.
 export const landing=(id:string|null,waiting?:AskCard)=>id===null&&waiting?waiting.id:id;
+// Next in a full sitting, from a card already answered, goes to the deck's end, which lands on the waiting card.
+export const moveTarget=(order:readonly string[],cur:string|null,step:-1|1,{answers,full,waiting}:{answers:Readonly<Record<string,SittingAnswer>>;full:boolean;waiting?:AskCard})=>
+ landing(step>0&&full&&cur!==null&&!!answers[cur]?null:stepFrom(order,cur,step),waiting);
 
 export const contextOf=(lane:Lane)=>lane.secondMate||lane.name;
 const cardOf=(lane:Lane,ask:Ask):AskCard=>({lane,ask,id:askInstance(lane.id,ask.key,ask.asked)});
@@ -100,8 +103,11 @@ export function energyCounts(fleet:Fleet|null,picks:Picks):Record<Energy,number>
  return {low:count('low'),ok:count('ok'),high:count('high')};
 }
 
-// The order a deck is worked in: its cards, with the ones marked to think about later moved to its end.
-export const deckOrder=(deck:Deck,later:ReadonlySet<string>)=>[...deck.cards.filter(card=>!later.has(card.id)),...deck.cards.filter(card=>later.has(card.id))].map(card=>card.id);
+// The order a deck is worked in: work-through cards first, then its cards with the ones marked to think about later moved to its end.
+export const deckOrder=(deck:Deck,later:ReadonlySet<string>,deferred:Deferrals)=>{
+ const forced=(card:AskCard)=>mustWork(card,deferred);
+ return [...deck.cards.filter(forced),...deck.cards.filter(card=>!forced(card)&&!later.has(card.id)),...deck.cards.filter(card=>!forced(card)&&later.has(card.id))].map(card=>card.id);
+};
 // The card after or before one in that order; null past the end means the deck's end card.
 export const stepFrom=(order:readonly string[],at:string|null,step:-1|1):string|null=>{
  const i=at===null?order.length:order.indexOf(at);
