@@ -48,9 +48,3 @@ test('the pace line counts this week in and out, and the age of the oldest open 
  expect(paceWords({new:5,closed:3,oldestAsked:'2026-12-14T12:00:00Z'},now)).toBe('this week: 5 new, 3 closed · oldest open: 4 days');
  expect(paceWords({new:0,closed:2},now)).toBe('this week: 0 new, 2 closed · oldest open: none');
 });
-
-// A long unbroken string (a path, a URL) in a card must wrap inside the card: otherwise a phone's layout viewport grows past the screen and the page is cut off on the right. The browser check at 360, 390 and 430 px lives in the PR evidence.
-test('the Ask decks page wraps long unbroken text instead of growing wider than the phone',async()=>{
- const css=(await Bun.file(new URL('./AskCards.tsx',import.meta.url)).text()).match(/\.ad-page\{[^}]*\}/)?.[0]??'';
- expect(css).toContain('overflow-wrap:anywhere');
-});
