@@ -1,9 +1,9 @@
 import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,landing,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {askInstance} from './sitting';
-import {AskCards,Choices} from './AskCards';
+import {AskCards,Choices,deal} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
 
 const choice:Ask={key:'pick-store',form:'choice',question:'Which store keeps the example notes?',reason:'The notes move next week.',choices:[{label:'Files',effect:'One file per note'},{label:'Database',effect:'One table'}],pick:1,pick_reason:'Search is faster.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true};
@@ -138,4 +138,24 @@ test('the overdue count names the deferred asks past the cap, and none of them i
  expect(overdueCount(openCards(f),deferred)).toBe(2);
  expect(askDecks(f,'low',{deferred}).map(keys)).toEqual([]);
  expect(askDecks(f,'ok',{deferred}).map(keys)).toEqual([]);
+});
+
+test('a stop past a work-through card ends the check-in: no next deck is offered, and the deck does not reopen',()=>{
+ const f=fleet([lane('a','build',[choice,think])]);
+ const id=askInstance('a',choice.key,choice.asked),deferred={[id]:DEFER_CAP};
+ const at=(position:string|null|undefined)=>deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set<string>(),at:{[SAVED_DECK]:position},answers:{},deferred,rested:new Set<string>(),mine:{},pickState:{deferred}});
+ const stopped=at(null),untouched=at(undefined);
+ expect([stopped.halted,stopped.next]).toEqual([true,undefined]);
+ expect([untouched.halted,untouched.next?.name]).toEqual([false,'build']);
+});
+
+test('a move that reaches the end of a deck lands on the work-through card still waiting in it',()=>{
+ const waits={...choice,key:'waits-pick'},later={...choice,key:'later-pick',asked:new Date().toISOString()};
+ const f=fleet([lane('a','build',[waits,later])]);
+ const waitId=askInstance('a',waits.key,waits.asked),laterId=askInstance('a',later.key,later.asked);
+ const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set<string>(),at:{[SAVED_DECK]:laterId},answers:{},deferred:{[waitId]:DEFER_CAP,[laterId]:1},rested:new Set<string>(),mine:{},pickState:{deferred:{[waitId]:DEFER_CAP,[laterId]:1}}});
+ expect(stepFrom(d.order,laterId,1)).toBeNull();
+ expect(d.waiting?.id).toBe(waitId);
+ expect(landing(stepFrom(d.order,laterId,1),d.waiting)).toBe(waitId);
+ expect(landing(null,undefined)).toBeNull();
 });

@@ -41,6 +41,9 @@ export const mustWork=(card:AskCard,deferred:Deferrals)=>{
 };
 export const mustWorkNow=(card:AskCard,deferred:Deferrals,answered:boolean)=>!answered&&mustWork(card,deferred);
 export const overdueCount=(cards:readonly AskCard[],deferred:Deferrals)=>cards.filter(card=>card.ask.answerable&&mustWork(card,deferred)).length;
+export const waitingCard=(cards:readonly AskCard[],deferred:Deferrals,answers:Readonly<Record<string,SittingAnswer>>)=>cards.find(card=>mustWorkNow(card,deferred,!!answers[card.id]));
+// A move that reaches the end of a deck lands on the work-through card still waiting in it.
+export const landing=(id:string|null,waiting?:AskCard)=>id===null&&waiting?waiting.id:id;
 
 export const contextOf=(lane:Lane)=>lane.secondMate||lane.name;
 const cardOf=(lane:Lane,ask:Ask):AskCard=>({lane,ask,id:askInstance(lane.id,ask.key,ask.asked)});
