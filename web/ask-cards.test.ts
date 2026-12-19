@@ -164,6 +164,15 @@ test('Next on an answered card of a full sitting returns to the unanswered work-
  expect(moveTarget(d.order,d.cur,1,{answers,full:false,waiting:d.waiting})).toBe(d2Id);
 });
 
+test('a work-through card shows no think-later mark, while a card not yet forced keeps its own',()=>{
+ const waits={...choice,key:'wait-pick'},fresh={...choice,key:'fresh-pick',asked:new Date(Date.now()-1000).toISOString()};
+ const f=fleet([lane('a','build',[waits,fresh])]);
+ const waitId=askInstance('a',waits.key,waits.asked),freshId=askInstance('a',fresh.key,fresh.asked);
+ const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set([waitId,freshId]),at:{},answers:{},deferred:{[waitId]:DEFER_CAP,[freshId]:1},rested:new Set<string>(),mine:{},pickState:{deferred:{[waitId]:DEFER_CAP,[freshId]:1}}});
+ expect([d.shownLater.has(waitId),d.shownLater.has(freshId)]).toEqual([false,true]);
+ expect(d.order).toEqual([waitId,freshId]);
+});
+
 test('a work-through card stays first in its deck when the user had marked it think later',()=>{
  const waits={...choice,key:'wait-pick'},fresh={...choice,key:'fresh-pick',asked:new Date(Date.now()-1000).toISOString()};
  const f=fleet([lane('a','build',[waits,fresh])]);
