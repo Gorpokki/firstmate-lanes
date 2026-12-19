@@ -3,7 +3,7 @@ import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {answerFor,askInstance,type SittingAnswer} from './sitting';
-import {AskCards,Choices,deal} from './AskCards';
+import {AskCards,Choices,DeckList,deal,openable} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
 
 const choice:Ask={key:'pick-store',form:'choice',question:'Which store keeps the example notes?',reason:'The notes move next week.',choices:[{label:'Files',effect:'One file per note'},{label:'Database',effect:'One table'}],pick:1,pick_reason:'Search is faster.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true};
@@ -160,6 +160,19 @@ test('while a work-through card waits at High, its saved deck is the only deck t
  const skipped={[waitId]:answerFor({lane:lane('a','build',[choice]),ask:choice,ref:waitId,round:0},'skip')};
  const answered=atHigh(SAVED_DECK,skipped);
  expect([answered.locked,answered.next?.name]).toEqual([undefined,'review']);
+});
+
+test('while the saved deck is locked, the other deck tile is disabled with its reason; openable admits only the saved deck',()=>{
+ const f=fleet([lane('a','build',[choice]),lane('b','review',[think])]);
+ const waitId=askInstance('a',choice.key,choice.asked),deferred={[waitId]:DEFER_CAP};
+ const shown=askDecks(f,'high',{deferred});
+ const list=(locked:string|undefined)=>renderToStaticMarkup(createElement(DeckList,{shown,energy:'high',counts:{quick:0,think:0,deep:0},answers:{},mine:{},started:{},locked,checkIn:()=>{},openDeck:()=>{}}));
+ const tile=(html:string,name:string)=>html.split('<section').find(part=>part.includes(`aria-label="${name}"`))!;
+ const locked=list(SAVED_DECK),free=list(undefined);
+ expect([tile(locked,SAVED_DECK).includes('disabled=""'),tile(locked,'review').includes('disabled=""')]).toEqual([false,true]);
+ expect(tile(locked,'review')).toContain('Locked until the saved card is worked through');
+ expect(tile(free,'review').includes('disabled=""')).toBe(false);
+ expect([openable(SAVED_DECK,'review'),openable(SAVED_DECK,SAVED_DECK),openable(undefined,'review')]).toEqual([false,true,true]);
 });
 
 test('Next on an answered card of a full sitting returns to the unanswered work-through card, not the deck end',()=>{

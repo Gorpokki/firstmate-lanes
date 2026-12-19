@@ -184,11 +184,11 @@ function DeckNav({first,later,canDefer,step,held,answered,on}:NavProps){
 
 type ListProps={shown:Deck[];energy:Energy;counts:Record<'quick'|'think'|'deep',number>;answers:Answers;mine:Weights;started:Record<string,unknown>;locked?:string;checkIn:()=>void;openDeck:(d:Deck)=>void};
 // The decks for the energy the user checked in with, one tile per deck. While a work-through card waits, only its deck opens.
-function DeckList({shown,energy,counts,answers,mine,started,locked,checkIn,openDeck}:ListProps){
+export function DeckList({shown,energy,counts,answers,mine,started,locked,checkIn,openDeck}:ListProps){
  return <>
   <p className="ad-energynow">Energy: <b>{ENERGY[energy].label}</b> · {ENERGY[energy].words} <button className="ad-link" onClick={checkIn}>change<K k="e"/></button></p>
   {!shown.length&&<p className="ad-big" role="status">Nothing for this energy. {counts.quick+counts.think+counts.deep} cards wait for another check-in.</p>}
-  <div className="ad-grid">{shown.map((d,i)=><Tile key={d.name} deck={d} n={i+1} answered={d.cards.filter(c=>answers[c.id]).length} mine={mine} started={d.name in started} blocked={!!locked&&d.name!==locked} open={()=>openDeck(d)}/>)}</div>
+  <div className="ad-grid">{shown.map((d,i)=><Tile key={d.name} deck={d} n={i+1} answered={d.cards.filter(c=>answers[c.id]).length} mine={mine} started={d.name in started} blocked={!openable(locked,d.name)} open={()=>openDeck(d)}/>)}</div>
  </>;
 }
 
@@ -254,6 +254,8 @@ function laterShown(deck:Deck|undefined,later:ReadonlySet<string>,deferred:Defer
 }
 
 type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
+// A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
+export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
@@ -288,7 +290,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
  const stop=()=>goTo(null);
- const openDeck=(d:Deck)=>{if(locked&&d.name!==locked)return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
+ const openDeck=(d:Deck)=>{if(!openable(locked,d.name))return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
