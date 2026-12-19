@@ -248,7 +248,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  };
  const leave=()=>setOpen(null),openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
- const cardKeys=(c:AskCard):Record<string,(()=>void)|false>=>({Enter:()=>move(1),ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),t:!forced&&thinkLater,d:!forced&&defer,w:reweigh,x:()=>goTo(null),k:pickCards.length>0&&(()=>setPicks(true)),s:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'skip'))),g:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'grill'))),o:()=>ownRef.current?.focus(),Escape:leave});
+ const cardKeys=(c:AskCard):Record<string,(()=>void)|false>=>({Enter:()=>move(1),ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),t:!forced&&thinkLater,d:!forced&&defer,w:reweigh,x:()=>goTo(null),k:pickCards.length>0&&(()=>setPicks(true)),s:()=>save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'grill'))),o:()=>ownRef.current?.focus(),Escape:leave});
  const keys=():Record<string,(()=>void)|false>=>{
   if(picks)return {k:()=>setPicks(false),Escape:()=>setPicks(false)};
   if(needsBreak)return {Enter:rest,Escape:leave};
