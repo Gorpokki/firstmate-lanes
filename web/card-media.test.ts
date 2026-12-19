@@ -9,11 +9,9 @@ const report=(key:string,at:string,read=false)=>({key,title:`Report ${key}`,summ
 const lane:Lane={id:'mate/route',name:'Route',home:'main',secondMate:'mate',state:'working',now:'n',asks:[],reports:[report('a','2026-01-01T00:00:00Z'),report('b','2026-01-02T00:00:00Z',true),report('c','2026-01-03T00:00:00Z')]};
 const media=(file:string,kind:Media['kind'],extra:Partial<Media>={}):Media=>({file,kind,url:`/lane-media/x/${file}`,...extra});
 
-test('the shelf puts unread reports newest first and keeps a report marked here as read',()=>{
- expect(reportShelf(lane).unread.map(r=>r.key)).toEqual(['c','a']);
- const shelf=reportShelf(lane,new Set(['mate/route|c|2026-01-03T00:00:00Z']));
- expect(shelf.unread.map(r=>r.key)).toEqual(['a']);
- expect(shelf.read.map(r=>r.key)).toEqual(['c','b']);
+test('the shelf lists unread reports newest first and drops a report marked here as read',()=>{
+ expect(reportShelf(lane).map(r=>r.key)).toEqual(['c','a']);
+ expect(reportShelf(lane,new Set(['mate/route|c|2026-01-03T00:00:00Z'])).map(r=>r.key)).toEqual(['a']);
 });
 
 test('a card shows pictures, a before and after pair, a video and a page, and each choice picture beside its choice',()=>{

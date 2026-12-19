@@ -50,13 +50,12 @@ function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
   <ol>{rows.toReversed().map((item,i)=><li key={i} tabIndex={0}><span className="at" title={item.at}>{when(item.at)}</span><b style={{color:logColor(item.state)}}>{item.state}</b><span className="tx">{item.text} <small>· {duration(item.lasted)}</small></span></li>)}</ol>
  </div>;
 }
-// The lane's reports shelf: finished-work reports and explainers, each kept here until it is marked read. Read ones stay
-// under their own tab. The mark goes to the board's own state, so every screen that reads the board sees it.
+// The lane's reports shelf: finished-work reports and explainers, each kept here until it is marked read. The mark goes to
+// the board's own state, so every screen that reads the board sees it.
 function ReportsShelf({lane}:{lane:Lane}){
- const [marked,setMarked]=useState<ReadonlySet<string>>(new Set()),[tab,setTab]=useState<'unread'|'read'>('unread'),[error,setError]=useState('');
- const {unread,read}=reportShelf(lane,marked),[open,setOpen]=useState(unread.length>0);
- if(!unread.length&&!read.length)return null;
- const list=tab==='unread'?unread:read;
+ const [marked,setMarked]=useState<ReadonlySet<string>>(new Set()),[error,setError]=useState('');
+ const unread=reportShelf(lane,marked),[open,setOpen]=useState(unread.length>0);
+ if(!unread.length)return null;
  const markRead=async(report:Report)=>{
   setError('');
   try{
@@ -66,11 +65,9 @@ function ReportsShelf({lane}:{lane:Lane}){
   }catch(e){setError(e instanceof Error?e.message:'Could not mark the report read.');}
  };
  return <details className="fold reports" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>reports · {unread.length} unread</summary>
-  <div className="rtabs" role="tablist" aria-label="Reports">{(['unread','read'] as const).map(name=><button key={name} type="button" role="tab" aria-selected={tab===name} className={tab===name?'on':''} onClick={()=>setTab(name)}>{name} {(name==='unread'?unread:read).length}</button>)}</div>
   {error&&<p role="alert" className="now">{error}</p>}
-  {!list.length&&<p className="now">{tab==='unread'?'Every report is read.':'No report is marked read yet.'}</p>}
-  {list.map(report=><article key={report.key} className="report" aria-label={report.title}>
-   <header><b>{report.title}</b><span className="ra">{ageWords(Math.max(0,minutesSince(report.at)))} ago</span>{tab==='unread'&&<button type="button" className="link" onClick={()=>markRead(report)}>mark read ✓</button>}</header>
+  {unread.map(report=><article key={report.key} className="report" aria-label={report.title}>
+   <header><b>{report.title}</b><span className="ra">{ageWords(Math.max(0,minutesSince(report.at)))} ago</span><button type="button" className="link" onClick={()=>markRead(report)}>mark read ✓</button></header>
    <ReportBody report={report}/>
   </article>)}
  </details>;

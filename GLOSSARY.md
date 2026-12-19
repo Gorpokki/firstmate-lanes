@@ -141,7 +141,7 @@ A finished-work report or explainer that a crew puts on its lane; it stays unrea
 _Avoid_: summary, write-up
 
 **Reports shelf**:
-The fold on the Lane station that lists a lane's reports, unread first.
+The fold on the Lane station that lists a lane's unread reports, newest first.
 _Avoid_: report inbox, reports tab
 
 **Explainer**:
