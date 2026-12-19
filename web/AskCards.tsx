@@ -240,6 +240,16 @@ function useDeckKeys(ctx:KeyCtx){
  useEffect(()=>{const key=(event:KeyboardEvent)=>keyRef.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
 }
 
+// Whether the focus card is a work-through card, is held (not passed until answered), and still owes its break.
+function cardState(card:AskCard|undefined,deferred:Deferrals,answers:Answers,rested:ReadonlySet<string>){
+ const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]);
+ return {forced,held,needsBreak:held&&!rested.has(card!.id)};
+}
+// The think-later marks to show: a work-through card is dealt first and shows none.
+function laterShown(deck:Deck|undefined,later:ReadonlySet<string>,deferred:Deferrals){
+ return new Set((deck?.cards??[]).filter(c=>later.has(c.id)&&!mustWork(c,deferred)).map(c=>c.id));
+}
+
 type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
@@ -252,10 +262,9 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const card=deck?.cards.find(c=>c.id===cur);
  const waiting=deck?waitingCard(deck.cards,deferred,answers):undefined,halted=!!waiting&&!card;
  const next=halted?undefined:shown.find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
- const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]);
- const needsBreak=held&&!rested.has(card!.id);
+ const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
  const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
- const shownLater=new Set((deck?.cards??[]).filter(c=>later.has(c.id)&&!mustWork(c,deferred)).map(c=>c.id));
+ const shownLater=laterShown(deck,later,deferred);
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater};
 }
 
