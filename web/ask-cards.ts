@@ -1,22 +1,45 @@
 import type {Ask,Fleet,Lane} from './stations';
 import type {SittingAnswer} from './sitting';
-import {askInstance} from './sitting';
+import {askInstance,minutesSince} from './sitting';
 
-// The Ask decks (ADR 0011). Two doors: a quick pull, one deck of the quick asks from every lane, and a deep session,
-// one deck per context for the think and deep asks. A context is the lane's second mate; a lane with no second mate,
-// such as one mirrored from an external ask feed, is its own context. Each default below is one small rule, kept
-// apart so the captain's answers on the energy round can replace it.
+// The Ask decks (ADR 0011). The user checks in with their energy, Low, OK or High, and the page builds decks to match:
+// Low is one quick pull of the quick asks from every lane; OK and High have one deck per context (the lane's second
+// mate, or the lane itself when it has none). High is the deep session: the asks the user saved for it come first.
+// Each default below is one small rule, kept apart so later answers or a light agent can replace it.
 export type AskCard={lane:Lane;ask:Ask;id:string};
 export type Deck={name:string;cards:AskCard[];readOnly:number;returned:number;held:number};
-export type Door='quick'|'deep';
+export type Energy='low'|'ok'|'high';
 export type Weight='quick'|'think'|'deep';
-export const QUICK_PULL='Quick pull',SAVED_DECK='Saved for your next deep session';
+export const QUICK_PULL='Quick pull',SAVED_DECK='Saved for this deep session';
+export const ENERGY:Record<Energy,{label:string;words:string;weights:Weight[]}>={
+ low:{label:'Low',words:'only quick asks',weights:['quick']},
+ ok:{label:'OK',words:'quick and think asks',weights:['quick','think']},
+ high:{label:'High',words:'heavy asks first, one context at a time',weights:['deep','think']},
+};
 
-// Weight: the crew's own effort label until a light agent judges it: quick is quick, to read is think.
-export const weightOf=(ask:Ask):Weight=>ask.effort==='quick'?'quick':'think';
-// Sitting size: a deck stops for a send when its answers reach this many points.
+// Weight. Until a light agent judges each ask, a stand-in rule reads the crew's own label; the user can change it.
+export type Weights=Readonly<Record<string,Weight>>;
+export type Judged={weight:Weight;reason:string;mine:boolean};
+export function standIn(ask:Ask):Omit<Judged,'mine'>{
+ if(ask.effort==='quick')return {weight:'quick',reason:'the crew marked it quick'};
+ if(ask.form==='discussion')return {weight:'deep',reason:'an open topic with no fixed choices'};
+ const n=ask.choices?.length??0;
+ return {weight:'think',reason:n?`the crew marked it to read; ${n} choices`:'the crew marked it to read'};
+}
+export const judge=(card:AskCard,mine:Weights):Judged=>mine[card.id]?{weight:mine[card.id],reason:'changed by you',mine:true}:{...standIn(card.ask),mine:false};
+export const nextWeight=(w:Weight):Weight=>w==='quick'?'think':w==='think'?'deep':'quick';
+// Sitting size: a deck stops for a send when its answers reach this many points, unless the user set a size by hand.
 export const POINTS:Record<Weight,number>={quick:1,think:2,deep:4},SITTING_POINTS=8;
-export const pointsOf=(cards:readonly AskCard[])=>cards.reduce((n,card)=>n+POINTS[weightOf(card.ask)],0);
+export const pointsOf=(cards:readonly AskCard[],mine:Weights)=>cards.reduce((n,card)=>n+POINTS[judge(card,mine).weight],0);
+
+// Defer: a deferred card is booked into the next deep session. It cannot be put off without end: after DEFER_CAP
+// defers, or once it has waited WAIT_CAP_DAYS and been deferred, it must be worked through, after a break.
+export const DEFER_CAP=2,WAIT_CAP_DAYS=7;
+export type Deferrals=Readonly<Record<string,number>>;
+export const mustWork=(card:AskCard,deferred:Deferrals)=>{
+ const n=deferred[card.id]??0;
+ return n>=DEFER_CAP||(n>=1&&minutesSince(card.ask.asked)>=WAIT_CAP_DAYS*24*60);
+};
 
 export const contextOf=(lane:Lane)=>lane.secondMate||lane.name;
 const cardOf=(lane:Lane,ask:Ask):AskCard=>({lane,ask,id:askInstance(lane.id,ask.key,ask.asked)});
@@ -28,33 +51,46 @@ const blockingFirst=(a:AskCard,b:AskCard)=>Number(!a.ask.waits_on_this)-Number(!
 // Every open card of a reading, with sent cards gone.
 export const openCards=(fleet:Fleet,gone:ReadonlySet<string>=new Set())=>fleet.stationLanes.flatMap(lane=>lane.asks.map(ask=>cardOf(lane,ask))).filter(card=>!gone.has(card.id));
 // One count for every lane, split by weight. Cards that cannot be answered here are not counted.
-export function weightCounts(cards:readonly AskCard[]):Record<Weight,number>{
+export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<Weight,number>{
  const counts={quick:0,think:0,deep:0};
- for(const card of cards)if(card.ask.answerable)counts[weightOf(card.ask)]++;
+ for(const card of cards)if(card.ask.answerable)counts[judge(card,mine).weight]++;
  return counts;
 }
 
-// The count above the doors, and each door's count of cards it can open.
-export function doorCounts(fleet:Fleet|null,saved:ReadonlySet<string>,gone:ReadonlySet<string>){
- const counts=weightCounts(fleet?openCards(fleet,gone):[]),total=counts.quick+counts.think+counts.deep;
- const quick=fleet?askDecks(fleet,'quick',saved,gone).reduce((n,deck)=>n+deck.cards.length,0):0;
- return {counts,quick,deep:total-quick};
+export type Picks={mine?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>};
+// Where a card goes for one energy level: a deferred card waits for High's first deck; null leaves it out.
+function placeOf(card:AskCard,energy:Energy,{mine={},deferred={}}:Picks){
+ if(deferred[card.id])return energy==='high'?SAVED_DECK:null;
+ if(!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
+ return energy==='low'?QUICK_PULL:contextOf(card.lane);
 }
-
-// The decks behind one door. A saved card waits for the deep session, as that door's first deck.
-export function askDecks(fleet:Fleet,door:Door,saved:ReadonlySet<string>=new Set(),gone:ReadonlySet<string>=new Set()):Deck[]{
- const blank=(name:string):Deck=>({name,cards:[],readOnly:0,returned:0,held:0}),byName=new Map<string,Deck>();
- const deckOf=(name:string)=>{if(!byName.has(name))byName.set(name,blank(name));return byName.get(name)!;};
- const inDoor=(card:AskCard)=>(weightOf(card.ask)==='quick'&&!saved.has(card.id))===(door==='quick');
- if(door==='deep')deckOf(SAVED_DECK);
- for(const card of openCards(fleet,gone).filter(inDoor)){
-  const deck=deckOf(door==='quick'?QUICK_PULL:saved.has(card.id)?SAVED_DECK:contextOf(card.lane));
-  if(card.ask.answerable)deck.cards.push(card);else deck.readOnly++;
+// The order of a deck's cards: forced cards first in the saved deck, blocking first in the quick pull,
+// heaviest first at High and lightest first at OK; then the oldest.
+function orderFor(deck:string,energy:Energy,{mine={},deferred={}}:Picks){
+ const points=(card:AskCard)=>POINTS[judge(card,mine).weight];
+ if(deck===SAVED_DECK)return (a:AskCard,b:AskCard)=>Number(mustWork(b,deferred))-Number(mustWork(a,deferred))||oldest(a,b);
+ if(energy==='low')return blockingFirst;
+ const sign=energy==='high'?-1:1;
+ return (a:AskCard,b:AskCard)=>sign*(points(a)-points(b))||oldest(a,b);
+}
+// The decks for one energy level.
+export function askDecks(fleet:Fleet,energy:Energy,picks:Picks={}):Deck[]{
+ const byName=new Map<string,Deck>();
+ const deckOf=(name:string)=>{if(!byName.has(name))byName.set(name,{name,cards:[],readOnly:0,returned:0,held:0});return byName.get(name)!;};
+ for(const card of openCards(fleet,picks.gone)){
+  const place=placeOf(card,energy,picks);
+  if(place===null)continue;
+  if(card.ask.answerable)deckOf(place).cards.push(card);else deckOf(place).readOnly++;
  }
- if(door==='deep')for(const lane of fleet.stationLanes)if(lane.invalidAsks){const deck=deckOf(contextOf(lane));deck.returned+=lane.invalidAsks;deck.held+=lane.held||0;}
- const decks=[...byName.values()].filter(deck=>deck.cards.length||deck.readOnly||deck.returned);
- for(const deck of decks)deck.cards.sort(door==='quick'?blockingFirst:oldest);
+ if(energy!=='low')for(const lane of fleet.stationLanes)if(lane.invalidAsks){const deck=deckOf(contextOf(lane));deck.returned+=lane.invalidAsks;deck.held+=lane.held||0;}
+ const decks=[...byName.values()];
+ for(const deck of decks)deck.cards.sort(orderFor(deck.name,energy,picks));
  return decks.sort((a,b)=>Number(b.name===SAVED_DECK)-Number(a.name===SAVED_DECK)||b.cards.length-a.cards.length||b.returned-a.returned||a.name.localeCompare(b.name));
+}
+// How many cards each energy level would deal.
+export function energyCounts(fleet:Fleet|null,picks:Picks):Record<Energy,number>{
+ const count=(energy:Energy)=>fleet?askDecks(fleet,energy,picks).reduce((n,deck)=>n+deck.cards.length,0):0;
+ return {low:count('low'),ok:count('ok'),high:count('high')};
 }
 
 // The order a deck is worked in: its cards, with the ones marked to think about later moved to its end.
@@ -70,14 +106,21 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
  if(kept===null)return null;
  return kept&&order.includes(kept)?kept:order.find(id=>!answered(id))??order[0]??null;
 };
-// A deck's sitting is full when its answers not yet sent reach the sitting's points.
-export const sittingFull=(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>)=>pointsOf(deck.cards.filter(card=>answers[card.id]))>=SITTING_POINTS;
+// A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
+export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number){
+ const answered=deck.cards.filter(card=>answers[card.id]);
+ return handSize?answered.length>=handSize:pointsOf(answered,mine)>=SITTING_POINTS;
+}
 
-// Asks saved for the next deep session, kept in the browser like the sitting size, by ask (lane, key and the time it was asked).
-const SAVED_KEY='lanes.saved-for-deep';
-export function loadSaved():Set<string>{
- try{const list=JSON.parse(globalThis.localStorage?.getItem(SAVED_KEY)||'[]');return new Set(Array.isArray(list)?list.filter(item=>typeof item==='string'):[]);}catch{return new Set();}
+// Kept in the browser, like the sitting size: the user's own weights, and how often each ask was deferred.
+function load<T>(key:string,ok:(v:unknown)=>boolean):Record<string,T>{
+ try{const all=JSON.parse(globalThis.localStorage?.getItem(key)||'{}');return Object.fromEntries(Object.entries(all&&typeof all==='object'?all:{}).filter(([,v])=>ok(v))) as Record<string,T>;}catch{return {};}
 }
-export function storeSaved(saved:ReadonlySet<string>){
- try{localStorage.setItem(SAVED_KEY,JSON.stringify([...saved]));}catch{/* a private window keeps the list for this page only */}
+function store(key:string,value:object){
+ try{localStorage.setItem(key,JSON.stringify(value));}catch{/* a private window keeps it for this page only */}
 }
+const WEIGHTS_KEY='lanes.ask-weights',DEFERRED_KEY='lanes.deferred-asks';
+export const loadWeights=()=>load<Weight>(WEIGHTS_KEY,v=>v==='quick'||v==='think'||v==='deep');
+export const storeWeights=(mine:Weights)=>store(WEIGHTS_KEY,mine);
+export const loadDeferred=()=>load<number>(DEFERRED_KEY,v=>Number.isInteger(v)&&(v as number)>0);
+export const storeDeferred=(deferred:Deferrals)=>store(DEFERRED_KEY,deferred);

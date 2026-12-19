@@ -19,6 +19,8 @@ const SIZE_KEY='lanes.sitting-size',sizeListeners=new Set<()=>void>();
 const sizeOr4=(n:unknown)=>SITTING_SIZES.includes(n as number)?n as number:4;
 let size:SittingSize=(()=>{const saved=(()=>{try{return JSON.parse(globalThis.localStorage?.getItem(SIZE_KEY)||'{}');}catch{return {};}})();return {lane:sizeOr4(saved.lane),mixed:sizeOr4(saved.mixed)};})();
 export const sittingSize=()=>size;
+// The size the reader set by hand, or undefined while they kept the default.
+export const handSetSittingSize=():SittingSize|undefined=>{try{return globalThis.localStorage?.getItem(SIZE_KEY)?size:undefined;}catch{return undefined;}};
 export const onSittingSize=(listener:()=>void)=>{sizeListeners.add(listener);return()=>{sizeListeners.delete(listener);};};
 export function setSittingSize(next:Partial<SittingSize>){
  size={lane:sizeOr4(next.lane??size.lane),mixed:sizeOr4(next.mixed??size.mixed)};

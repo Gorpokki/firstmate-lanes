@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,currentId,deckOrder,doorCounts,openCards,pointsOf,QUICK_PULL,SAVED_DECK,sittingFull,stepFrom,weightCounts} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,openCards,pointsOf,QUICK_PULL,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {askInstance} from './sitting';
 import {AskCards} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -13,42 +13,64 @@ const lane=(id:string,secondMate:string,asks:Ask[],extra:Partial<Lane>={}):Lane=
 const fleet=(lanes:Lane[]):Fleet=>({updatedAt:new Date().toISOString(),stationLanes:lanes,hiddenAsks:0,hiddenDecisions:0,autonomyShare:0,changedLanes:[]});
 const keys=(deck:{cards:{ask:Ask}[]})=>deck.cards.map(card=>card.ask.key);
 
-test('the deep session has a deck per second mate, or per lane when it has none, oldest first; quick asks are in the quick pull',()=>{
- const decks=askDecks(fleet([lane('a','build',[choice,discussion,{...discussion,key:'old-plan',asked:'2026-01-01T12:00:00Z'}]),lane('Garden shed','',[{...discussion,key:'shed'},older]),lane('c','',[]),lane('d','design',[],{invalidAsks:2})]),'deep');
- expect(decks.map(d=>[d.name,keys(d),d.returned])).toEqual([['build',['old-plan','plan-scope'],0],['Garden shed',['shed'],0],['design',[],2]]);
+const think:Ask={...choice,key:'pick-host',question:'Which host runs the example job?',effort:'read'};
+
+test('the stand-in weight reads the crew label: quick is Quick, an open topic is Deep, other to-read asks are Think; the user can change it',()=>{
+ expect([standIn(choice).weight,standIn(discussion).weight,standIn(think).weight]).toEqual(['quick','deep','think']);
+ expect(standIn(think).reason).toBe('the crew marked it to read; 2 choices');
+ const card={lane:lane('a','build',[think]),ask:think,id:'x'};
+ expect(judge(card,{x:'deep'})).toEqual({weight:'deep',reason:'changed by you',mine:true});
 });
 
-test('the quick pull is one deck of the quick asks from every lane: asks that name waiting crew work first, then the oldest',()=>{
+test('Low deals one quick pull from every lane, asks that name waiting crew work first, then the oldest',()=>{
  const blocking={...choice,key:'blocks',waits_on_this:'The example build.'};
- const decks=askDecks(fleet([lane('a','build',[choice,discussion,blocking]),lane('Garden shed','',[older])]),'quick');
+ const decks=askDecks(fleet([lane('a','build',[choice,discussion,blocking,think]),lane('Garden shed','',[older])]),'low');
  expect(decks.map(d=>[d.name,keys(d)])).toEqual([[QUICK_PULL,['blocks','old-quick','pick-store']]]);
 });
 
-test('one count for every lane, split by weight; a saved card waits first in the deep session; sent and read-only cards leave',()=>{
- const f=fleet([lane('a','build',[choice,discussion,{...older,answerable:false}])]);
- const saved=new Set([askInstance('a','pick-store',choice.asked)]),gone=new Set([askInstance('a','plan-scope',discussion.asked)]);
- expect(weightCounts(openCards(f))).toEqual({quick:1,think:1,deep:0});
- const deep=askDecks(f,'deep',saved,gone);
- expect(deep.map(d=>[d.name,keys(d),d.readOnly])).toEqual([[SAVED_DECK,['pick-store'],0]]);
- expect(askDecks(f,'quick',saved,gone).map(d=>[d.name,keys(d),d.readOnly])).toEqual([[QUICK_PULL,[],1]]);
+test('OK deals quick and think asks per context, lightest first; High deals think and deep asks per context, heaviest first',()=>{
+ const f=fleet([lane('a','build',[choice,discussion,think]),lane('Garden shed','',[older]),lane('d','design',[],{invalidAsks:2})]);
+ expect(askDecks(f,'ok').map(d=>[d.name,keys(d),d.returned])).toEqual([['build',['pick-store','pick-host'],0],['Garden shed',['old-quick'],0],['design',[],2]]);
+ expect(askDecks(f,'high').map(d=>[d.name,keys(d),d.returned])).toEqual([['build',['plan-scope','pick-host'],0],['design',[],2]]);
 });
 
-test('a sitting is full at eight points: quick is one point, think two',()=>{
- const deck=askDecks(fleet([lane('a','build',[1,2,3,4].map(n=>({...discussion,key:`plan-${n}`})))]),'deep')[0];
+test('a deferred card waits for High, where it comes first; after the cap it must be worked through, first in its deck',()=>{
+ const fresh={...choice,key:'new-pick',asked:new Date().toISOString()};
+ const f=fleet([lane('a','build',[fresh,think,{...think,key:'old-host',asked:'2026-01-01T12:00:00Z'}])]);
+ const id=(ask:Ask)=>askInstance('a',ask.key,ask.asked),deferred={[id(fresh)]:1,[id(think)]:DEFER_CAP};
+ expect(askDecks(f,'low',{deferred}).map(keys)).toEqual([]);
+ const high=askDecks(f,'high',{deferred});
+ expect(high.map(d=>[d.name,keys(d)])).toEqual([[SAVED_DECK,['pick-host','new-pick']],['build',['old-host']]]);
+ expect(high[0].cards.map(card=>mustWork(card,deferred))).toEqual([true,false]);
+ expect(mustWork({...high[0].cards[1],ask:choice},{[high[0].cards[1].id]:1})).toBe(true); // waited past the cap after one defer
+ expect(mustWork(high[1].cards[0],{})).toBe(false);
+ expect(energyCounts(f,{deferred})).toEqual({low:0,ok:1,high:3});
+});
+
+test('one count for every lane, split by weight; sent and read-only cards leave the decks',()=>{
+ const f=fleet([lane('a','build',[choice,discussion,{...older,answerable:false}])]);
+ const gone=new Set([askInstance('a','plan-scope',discussion.asked)]);
+ expect(weightCounts(openCards(f))).toEqual({quick:1,think:0,deep:1});
+ expect(askDecks(f,'low',{gone}).map(d=>[d.name,keys(d),d.readOnly])).toEqual([[QUICK_PULL,['pick-store'],1]]);
+ expect(askDecks(f,'high',{gone})).toEqual([]);
+});
+
+test('a sitting is full at eight points (Quick 1, Think 2, Deep 4), or at the size set by hand',()=>{
+ const deck=askDecks(fleet([lane('a','build',[1,2,3,4].map(n=>({...think,key:`plan-${n}`})))]),'ok')[0];
  const answer=(n:number)=>Object.fromEntries(deck.cards.slice(0,n).map(card=>[card.id,{lane:'a',key:card.ask.key,kind:'skip' as const,asked:card.ask.asked}]));
- expect([pointsOf(deck.cards),sittingFull(deck,answer(3)),sittingFull(deck,answer(4))]).toEqual([8,false,true]);
+ expect([pointsOf(deck.cards,{}),sittingFull(deck,answer(3)),sittingFull(deck,answer(4)),sittingFull(deck,answer(2),{},2)]).toEqual([8,false,true,true]);
 });
 
 test('think later moves a card to the end of its deck; back and next walk the order, past the end is the deck end',()=>{
- const deck=askDecks(fleet([lane('a','build',[choice,{...choice,key:'two'},older])]),'quick')[0],[first,second,third]=deck.cards.map(card=>card.id);
+ const deck=askDecks(fleet([lane('a','build',[choice,{...choice,key:'two'},older])]),'low')[0],[first,second,third]=deck.cards.map(card=>card.id);
  const order=deckOrder(deck,new Set([first]));
  expect(order).toEqual([second,third,first]);
  expect([stepFrom(order,second,1),stepFrom(order,first,1),stepFrom(order,null,-1),stepFrom(order,second,-1)]).toEqual([third,null,first,second]);
 });
 
-test('the page opens on the quick pull: one count for every lane, both doors, and the pull tile with a start button',()=>{
+test('the page opens on the energy check-in with one count for every lane and what each level deals',()=>{
  const html=renderToStaticMarkup(createElement(AskCards,{fleet:fleet([lane('a','build',[choice,discussion]),lane('Garden shed','',[older])]),error:''}));
- for(const text of ['Ask decks','3</b> to answer across every lane · 2 quick · 1 think · 0 deep','Quick pull · 2','Deep session · 1','Start · 2','2 points'])expect(html).toContain(text);
+ for(const text of ['Ask decks','3</b> to answer across every lane · 2 quick · 0 think · 1 deep','How much energy do you have now?','only quick asks','quick and think asks','heavy asks first'])expect(html).toContain(text);
  expect(html).not.toContain('read only');
 });
 
@@ -62,5 +84,5 @@ test('nothing to answer says so, and a failed first read says the fleet is unava
 test('a deck shows the card the user moved to, else its first open card; null is its end card',()=>{
  const order=['a','b','c'],answered=(id:string)=>id==='a';
  expect([currentId(order,undefined,answered),currentId(order,'c',answered),currentId(order,'gone',answered),currentId(order,null,answered),currentId(order,undefined,()=>true)]).toEqual(['b','c','b',null,'a']);
- expect(doorCounts(null,new Set(),new Set())).toEqual({counts:{quick:0,think:0,deep:0},quick:0,deep:0});
+ expect(energyCounts(null,{})).toEqual({low:0,ok:0,high:0});
 });
