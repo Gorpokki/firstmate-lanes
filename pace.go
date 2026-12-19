@@ -79,27 +79,46 @@ func notePace(seen map[string]seenAsk, open map[string]time.Time, at time.Time) 
 	return p, changed
 }
 
+// loadSeenAsks reads the seen log at path; a missing log is empty and a damaged one restarts the count rather than stopping the board.
+func loadSeenAsks(path string) (map[string]seenAsk, error) {
+	seen := map[string]seenAsk{}
+	if path == "" {
+		return seen, nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return seen, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("ask pace %s: %w", filepath.Base(path), err)
+	}
+	if json.Unmarshal(data, &seen) != nil || seen == nil {
+		return map[string]seenAsk{}, nil
+	}
+	return seen, nil
+}
+
 // pace counts the pace line for one reading and keeps the seen log in the dashboard's state folder.
+// A log that cannot be read leaves this reading counted from memory and is read again next time; a log that
+// cannot be written is written again on the next reading.
 func (r *Reader) pace(lanes []Lane, at time.Time) (Pace, error) {
 	r.paceMu.Lock()
 	defer r.paceMu.Unlock()
 	if r.seen == nil {
-		r.seen = map[string]seenAsk{}
-		if r.pacePath != "" {
-			data, err := os.ReadFile(r.pacePath)
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return Pace{}, fmt.Errorf("ask pace %s: %w", filepath.Base(r.pacePath), err)
-			}
-			if err == nil && json.Unmarshal(data, &r.seen) != nil {
-				r.seen = map[string]seenAsk{} // a damaged log restarts the count rather than stopping the board
-			}
+		seen, err := loadSeenAsks(r.pacePath)
+		if err != nil {
+			p, _ := notePace(map[string]seenAsk{}, openAsks(lanes), at)
+			return p, err
 		}
+		r.seen = seen
 	}
 	p, changed := notePace(r.seen, openAsks(lanes), at)
-	if changed && r.pacePath != "" {
+	r.paceDirty = r.paceDirty || changed
+	if r.paceDirty && r.pacePath != "" {
 		if err := writePrivateJSON(r.pacePath, r.seen); err != nil {
 			return p, fmt.Errorf("ask pace %s: %w", filepath.Base(r.pacePath), err)
 		}
+		r.paceDirty = false
 	}
 	return p, nil
 }

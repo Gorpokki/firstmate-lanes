@@ -333,6 +333,7 @@ type Reader struct {
 	pacePath    string // the seen-ask log behind the pace line; empty keeps it in memory
 	paceMu      sync.Mutex
 	seen        map[string]seenAsk
+	paceDirty   bool
 	DropIn      string
 	External    string // the external ask directory; empty reads none
 	Beads       string // the read-only Beads ledger command; empty reads none

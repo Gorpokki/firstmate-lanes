@@ -35,7 +35,12 @@ func readFleet(reader *Reader, home string, look *lastLook) (Fleet, error) {
 		return Fleet{}, err
 	}
 	fleet := BuildFleet(lanes, time.Now())
-	if fleet.Pace, err = reader.pace(lanes, fleet.UpdatedAt); err == nil && look != nil {
+	var paceErr error
+	fleet.Pace, paceErr = reader.pace(lanes, fleet.UpdatedAt)
+	if paceErr != nil {
+		fleet.PaceError = paceErr.Error()
+	}
+	if look != nil {
 		err = look.apply(&fleet)
 	}
 	return fleet, err
