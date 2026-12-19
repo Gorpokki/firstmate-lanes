@@ -56,21 +56,26 @@ func parseMedia(raw json.RawMessage, choices int) []AskMedia {
 	}
 	var out []AskMedia
 	for _, rawItem := range items {
-		var item AskMedia
-		if json.Unmarshal(rawItem, &item) != nil {
-			continue
+		if item, ok := parseMediaItem(rawItem, choices); ok && len(out) < maxMedia {
+			out = append(out, item)
 		}
-		item.File, item.Caption, item.URL = path.Clean(filepath.ToSlash(strings.TrimSpace(item.File))), clean(item.Caption), ""
-		item.Kind = mediaKinds[strings.ToLower(filepath.Ext(item.File))]
-		if item.Kind == "" || !filepath.IsLocal(item.File) || strings.ContainsAny(item.File, "\\?#") || len(out) == maxMedia {
-			continue
-		}
-		if (item.Choice != nil && (*item.Choice < 0 || *item.Choice >= choices || item.Kind != "picture")) || (item.Side != "" && ((item.Side != "before" && item.Side != "after") || item.Kind == "page")) {
-			continue
-		}
-		out = append(out, item)
 	}
 	return out
+}
+
+// parseMediaItem reads one media item; ok is false for a malformed item.
+func parseMediaItem(raw json.RawMessage, choices int) (item AskMedia, ok bool) {
+	if json.Unmarshal(raw, &item) != nil {
+		return item, false
+	}
+	item.File, item.Caption, item.URL = path.Clean(filepath.ToSlash(strings.TrimSpace(item.File))), clean(item.Caption), ""
+	item.Kind = mediaKinds[strings.ToLower(filepath.Ext(item.File))]
+	if item.Kind == "" || !filepath.IsLocal(item.File) || strings.ContainsAny(item.File, "\\?#") {
+		return item, false
+	}
+	badChoice := item.Choice != nil && (*item.Choice < 0 || *item.Choice >= choices || item.Kind != "picture")
+	badSide := item.Side != "" && ((item.Side != "before" && item.Side != "after") || item.Kind == "page")
+	return item, !badChoice && !badSide
 }
 
 // parseReports reads a record's reports. A malformed report, or one past the limit, is left out.
