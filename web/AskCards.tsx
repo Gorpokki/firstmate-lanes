@@ -4,6 +4,7 @@ import {minutesSince} from './sitting';
 import {askContexts,type AskCard,type AskContext} from './ask-cards';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
+import {ChoicePicture} from './CardMedia';
 
 // /ask-cards: the open asks as cards, grouped by context, for reading only. The page reads the fleet the board
 // already polls; it has no choice, note or send control, and makes no request of its own.
@@ -22,12 +23,12 @@ function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
    <div><dt>context</dt><dd>{context}</dd></div>
   </dl>
   {ask.reason&&<aside className="ac-why"><b>Why it matters</b> {ask.reason}</aside>}
-  <AskExtras ask={ask}/>
+  <AskExtras ask={ask} lane={lane}/>
   {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover}/>}
   {ask.form==='discussion'
    ?<ul className="ac-must" aria-label="Must decide">{ask.must_decide!.map((m,i)=><li key={i}>{m}</li>)}</ul>
    :<ol className="ac-opts" aria-label="Choices">{ask.choices!.map((c,i)=><li key={i} className={crew&&ask.pick===i?'rec':''} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}>
-     <span className="n">{i+1}</span><span>{c.label}{c.effect&&<small>{c.effect}</small>}</span>{crew&&ask.pick===i&&<em>crew pick</em>}
+     <span className="n">{i+1}</span><ChoicePicture items={ask.media} choice={i}/><span>{c.label}{c.effect&&<small>{c.effect}</small>}</span>{crew&&ask.pick===i&&<em>crew pick</em>}
     </li>)}</ol>}
   {crew&&ask.pick_reason&&<p className="ac-dim">Crew pick because: {ask.pick_reason}</p>}
   {!crew&&ask.no_pick_reason&&<p className="ac-dim">No crew pick: {ask.no_pick_reason}</p>}

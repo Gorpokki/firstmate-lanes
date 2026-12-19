@@ -50,6 +50,7 @@ type Lane struct {
 	MergeRecorded      bool   // the merge poll recorded this task's own PR merged (state/<id>.pr-poll-merge-notified)
 	Logged             bool   // the lane has its own status log; a record alone is not a live lane
 	External           string // the external ask directory this lane's asks come from; answers are written there
+	MediaDir           string // the folder whose files the lane record may show: <home>/data/<lane id>
 }
 
 func (l Lane) Latest() (Event, bool) {
@@ -327,6 +328,8 @@ type Reader struct {
 	cache       map[string]cachedLog
 	accepted    map[string]time.Time
 	receiptPath string
+	reads       map[string]time.Time // read receipts of lane reports
+	readPath    string
 	DropIn      string
 	External    string // the external ask directory; empty reads none
 	Beads       string // the read-only Beads ledger command; empty reads none
@@ -391,7 +394,7 @@ func (r *Reader) Load(home string) ([]Lane, error) {
 	lanes := make([]Lane, 0, len(ids))
 	for id := range ids {
 		lane := r.lane(home, id, backlog[id], mates[id])
-		lane.OwnerDir = home
+		lane.OwnerDir, lane.MediaDir = home, filepath.Join(home, "data", id)
 		if err := loadLaneRecord(home, id, &lane); err != nil {
 			return nil, err
 		}

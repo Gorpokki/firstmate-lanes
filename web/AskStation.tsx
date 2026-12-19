@@ -5,6 +5,7 @@ import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
 import {Holo} from './Holo';
 import {AskDiagram} from './AskDiagram';
+import {ChoicePicture} from './CardMedia';
 import {acceptedAsks,answerFor,onSittingSize,sittingSize,answeredLanes,batchReady,minutesSince,neighbour,reviewAnswers,shownItem,undoAnswer,upcomingSitting,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
 
 export type {DeliveryResult,SittingAnswer} from './sitting';
@@ -65,12 +66,12 @@ function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,
     {ask.form==='discussion'&&!!ask.must_decide?.length&&<ul className="must" aria-label="Must decide">{ask.must_decide.map((decision,i)=><li key={`${i}-${decision}`}>{decision}</li>)}</ul>}
    </div>
    {/* the ask's own drawing, when the crew sent one: a choice under the pointer or focus marks its path */}
-   <AskExtras ask={ask}/>
+   <AskExtras ask={ask} lane={lane}/>
    {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
    {raw&&<pre className="raw">{JSON.stringify(ask,(key,value)=>key==='answerable'?undefined:value,2)}</pre>}
    <div className="opts col">
     {choices.map((choice,i)=><button key={`${i}-${choice.label}`} className={`opt${rec===i?' rec':''}${chosen===i?' chosen':''}`} aria-pressed={chosen===i} onClick={()=>choose(i)} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)} onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}>
-     <kbd>{i+1}</kbd><span className="ol"><span>{choice.label}{choice.effect&&<small className="fx">{choice.effect}</small>}</span>{rec===i&&<em className={crewPick(item)?'':'board'}>{crewPick(item)?'★ crew pick':'☆ board suggestion'}</em>}</span>
+     <kbd>{i+1}</kbd><ChoicePicture items={ask.media} choice={i}/><span className="ol"><span>{choice.label}{choice.effect&&<small className="fx">{choice.effect}</small>}</span>{rec===i&&<em className={crewPick(item)?'':'board'}>{crewPick(item)?'★ crew pick':'☆ board suggestion'}</em>}</span>
     </button>)}
     {/* the owner's own answer, when no choice fits: on every ask. Enter keeps it; esc leaves the field */}
     <form className="ownans" onSubmit={event=>{event.preventDefault();const text=String(new FormData(event.currentTarget).get('own')??'').trim();if(text){own(text);(document.activeElement as HTMLElement|null)?.blur();}}}>

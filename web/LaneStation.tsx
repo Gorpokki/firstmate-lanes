@@ -1,6 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import {LastWord} from './display-text';
-import {laneWords,stateColors,type Lane} from './stations';
+import {ageWords,laneWords,reportShelf,stateColors,type Lane,type Report} from './stations';
+import {minutesSince} from './sitting';
+import {ReportBody} from './CardMedia';
 import {Holo} from './Holo';
 import {Attention,Blurb,RecentActivity,blurbTarget,useRecent,type LogPage} from './LaneOverview';
 import type {TriangleMesh} from './holo-renderer';
@@ -48,6 +50,31 @@ function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
   <ol>{rows.toReversed().map((item,i)=><li key={i} tabIndex={0}><span className="at" title={item.at}>{when(item.at)}</span><b style={{color:logColor(item.state)}}>{item.state}</b><span className="tx">{item.text} <small>· {duration(item.lasted)}</small></span></li>)}</ol>
  </div>;
 }
+// The lane's reports shelf: finished-work reports and explainers, each kept here until it is marked read. Read ones stay
+// under their own tab. The mark goes to the board's own state, so every screen that reads the board sees it.
+function ReportsShelf({lane}:{lane:Lane}){
+ const [marked,setMarked]=useState<ReadonlySet<string>>(new Set()),[tab,setTab]=useState<'unread'|'read'>('unread'),[error,setError]=useState('');
+ const {unread,read}=reportShelf(lane,marked),[open,setOpen]=useState(unread.length>0);
+ if(!unread.length&&!read.length)return null;
+ const list=tab==='unread'?unread:read;
+ const markRead=async(report:Report)=>{
+  setError('');
+  try{
+   const response=await fetch('/reports/read',{method:'POST',headers:{'Content-Type':'application/json','X-Fleet-Action':'read'},body:JSON.stringify({lane:lane.id,key:report.key,at:report.at})});
+   if(!response.ok)throw Error((await response.text()).trim()||response.statusText);
+   setMarked(old=>new Set([...old,`${lane.id}|${report.key}|${report.at}`]));
+  }catch(e){setError(e instanceof Error?e.message:'Could not mark the report read.');}
+ };
+ return <details className="fold reports" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>reports · {unread.length} unread</summary>
+  <div className="rtabs" role="tablist" aria-label="Reports">{(['unread','read'] as const).map(name=><button key={name} type="button" role="tab" aria-selected={tab===name} className={tab===name?'on':''} onClick={()=>setTab(name)}>{name} {(name==='unread'?unread:read).length}</button>)}</div>
+  {error&&<p role="alert" className="now">{error}</p>}
+  {!list.length&&<p className="now">{tab==='unread'?'Every report is read.':'No report is marked read yet.'}</p>}
+  {list.map(report=><article key={report.key} className="report" aria-label={report.title}>
+   <header><b>{report.title}</b><span className="ra">{ageWords(Math.max(0,minutesSince(report.at)))} ago</span>{tab==='unread'&&<button type="button" className="link" onClick={()=>markRead(report)}>mark read ✓</button>}</header>
+   <ReportBody report={report}/>
+  </article>)}
+ </details>;
+}
 /** One lane: its ship, large and alone on the left; beside it the lane's recent activity and one blurb for what is open, then its last word and status log, folded. Asks are answered on the Ask station only. */
 export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
  const [issues,setIssues]=useState(false),[logOpen,setLogOpen]=useState(false),{recent,failed}=useRecent(lane);
@@ -74,6 +101,7 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
     <RecentActivity recent={recent} failed={failed} openLog={openLog}/>
     <Blurb lane={lane} onOpen={open}/>
    </React.Fragment>}
+   <ReportsShelf key={lane.id} lane={lane}/>
    {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
    <details className="fold statuslog" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane} newest={recent}/></details>
   </div>
