@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,loadDeferred,loadWeights,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_PULL,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,weightCounts,type AskCard,type Deck,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,loadDeferred,loadWeights,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_PULL,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -55,15 +55,22 @@ function ChoiceButton({card,i,chosen,rec,pick,hover}:ChoiceProps){
  </button>;
 }
 type ChoicesProps={card:AskCard;given?:SittingAnswer;noteRef:React.RefObject<HTMLInputElement|null>;save:(a:SittingAnswer)=>void};
+function PickReason({ask,crew}:{ask:AskCard['ask'];crew:boolean}){
+ if(crew)return ask.pick_reason?<p className="ad-dim">★ {ask.pick_reason}</p>:null;
+ return ask.no_pick_reason?<p className="ad-dim">No crew pick: {ask.no_pick_reason}</p>:null;
+}
+function PickNote({card,given,noteRef,save}:ChoicesProps){
+ const item=itemOf(card),chosen=given?.kind==='choice'?given:undefined;
+ return <input ref={noteRef} className="ad-note" maxLength={300} defaultValue={chosen?.note??''} placeholder="Note for the crew, sent with your pick (optional)" aria-label="Note for the crew, sent with your pick" autoComplete="off" onBlur={event=>{if(chosen)save(answerFor(item,'choice',chosen.choice,event.currentTarget.value));}}/>;
+}
 function Choices({card,given,noteRef,save}:ChoicesProps){
  const {ask}=card,item=itemOf(card),crew=crewPick(card),chosen=given?.kind==='choice'?given.choice:undefined;
  const [hover,setHover]=useState<number|null>(null);
  return <>
   {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
   <div className="ad-opts" role="group" aria-label="Choices">{(ask.choices||[]).map((choice,i)=><ChoiceButton key={`${i}-${choice.label}`} card={card} i={i} chosen={chosen===i} rec={crew&&ask.pick===i} pick={()=>save(answerFor(item,'choice',i,noteRef.current?.value))} hover={setHover}/>)}</div>
-  {crew&&ask.pick_reason&&<p className="ad-dim">★ {ask.pick_reason}</p>}
-  {!crew&&ask.no_pick_reason&&<p className="ad-dim">No crew pick: {ask.no_pick_reason}</p>}
-  {!!ask.choices?.length&&<input ref={noteRef} className="ad-note" maxLength={300} defaultValue={given?.kind==='choice'?given.note:''} placeholder="Note for the crew, sent with your pick (optional)" aria-label="Note for the crew, sent with your pick" autoComplete="off" onBlur={event=>{if(given?.kind==='choice')save(answerFor(item,'choice',given.choice,event.currentTarget.value));}}/>}
+  <PickReason ask={ask} crew={crew}/>
+  {!!ask.choices?.length&&<PickNote card={card} given={given} noteRef={noteRef} save={save}/>}
  </>;
 }
 
@@ -214,21 +221,67 @@ function Home({counts,energy,left,overdue,pick,children}:{counts:Record<'quick'|
  </>;
 }
 
+type KeyCtx={picks:boolean;needsBreak:boolean;card?:AskCard;deck?:Deck;energy:Energy|null;next?:Deck;shown:Deck[];total:number;forced:boolean;pickCards:AskCard[];noteRef:React.RefObject<HTMLInputElement|null>;ownRef:React.RefObject<HTMLInputElement|null>;move:(step:-1|1)=>void;goTo:(id:string|null)=>void;thinkLater:()=>void;defer:()=>void;save:(a:SittingAnswer)=>void;setPicks:(on:boolean)=>void;rest:()=>void;leave:()=>void;send:()=>void;openNext:()=>void;openDeck:(d:Deck)=>void;checkIn:(e:Energy|null)=>void};
+type Action=(()=>void)|false;
+const cardKeys=(c:AskCard,k:KeyCtx):Record<string,Action>=>({Enter:()=>k.move(1),ArrowRight:()=>k.move(1),ArrowLeft:()=>k.move(-1),t:!k.forced&&k.thinkLater,d:!k.forced&&k.defer,x:()=>k.goTo(null),k:k.pickCards.length>0&&(()=>k.setPicks(true)),s:()=>k.save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>k.save(answerFor(itemOf(c),'grill'))),o:()=>k.ownRef.current?.focus(),Escape:k.leave});
+function keysFor(k:KeyCtx):Record<string,Action>{
+ if(k.picks)return {k:()=>k.setPicks(false),Escape:()=>k.setPicks(false)};
+ if(k.needsBreak)return {Enter:k.rest,x:()=>k.goTo(null)};
+ if(k.card)return cardKeys(k.card,k);
+ if(k.deck)return {y:k.send,Enter:k.openNext,ArrowLeft:()=>k.move(-1),Escape:k.leave};
+ const {next}=k;
+ return k.energy?{Enter:!!next&&(()=>k.openDeck(next)),e:()=>k.checkIn(null)}:{};
+}
+// 1-9: a choice on a card, a deck on the decks page, an energy level at the check-in
+function digitAction(i:number,k:KeyCtx):Action{
+ const {card}=k;
+ if(k.needsBreak||k.picks)return false;
+ if(card)return card.ask.form!=='step'&&i<(card.ask.choices?.length??0)&&(()=>k.save(answerFor(itemOf(card),'choice',i,k.noteRef.current?.value)));
+ if(!k.energy)return !!ENERGIES[i]&&k.total>0&&(()=>k.checkIn(ENERGIES[i]));
+ return !k.deck&&!!k.shown[i]?.cards.length&&(()=>k.openDeck(k.shown[i]));
+}
+function onKey(event:KeyboardEvent,k:KeyCtx){
+ if(event.metaKey||event.ctrlKey||event.altKey||event.repeat||isEditing(event.target))return;
+ if(event.key==='Enter'&&event.target instanceof HTMLElement&&event.target.closest('button,a,summary'))return; // a focused control keeps its own Enter
+ const action=/^[1-9]$/.test(event.key)?digitAction(Number(event.key)-1,k):keysFor(k)[event.key];
+ if(action){event.preventDefault();action();}
+}
+function useDeckKeys(ctx:KeyCtx){
+ const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
+ keyRef.current=event=>onKey(event,ctx);
+ useEffect(()=>{const key=(event:KeyboardEvent)=>keyRef.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
+}
+
+type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
+// The decks for this energy, the open deck, and where its focus card stands.
+function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
+ const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
+ // an open deck stays open after its last cards are sent, to show what was sent and offer the next deck
+ const deck=open===null?undefined:shown.find(d=>d.name===open)??emptyDeck(open);
+ const order=deck?deckOrder(deck,later):[];
+ // a card that left the deck (answered elsewhere, deferred, reweighed, or gone from the feed) gives way to the first open card
+ const cur=currentId(order,deck&&at[deck.name],id=>!!answers[id]);
+ const card=deck?.cards.find(c=>c.id===cur),next=shown.find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
+ const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]);
+ const needsBreak=held&&!rested.has(card!.id);
+ const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
+ const pickCards=deck?.name===QUICK_PULL?deck.cards.filter(c=>!answers[c.id]&&crewPick(c)):[];
+ return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,pickCards};
+}
+
+// The counts for the page header and the check-in: open cards by weight, cards per energy level, and overdue cards.
+function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred:Deferrals,pickState:Picks){
+ const open=fleet?openCards(fleet,gone):[],counts=weightCounts(open,mine);
+ return {counts,total:counts.quick+counts.think+counts.deep,left:fleet?energyCounts(fleet,pickState):{low:0,ok:0,high:0},overdue:overdueCount(open,deferred)};
+}
+
 export function AskCards({fleet,error,onConfirm}:Props){
  const [energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[picks,setPicks]=useState(false);
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const pickState={mine,deferred,gone,putOff,pinned},shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
- const counts=weightCounts(fleet?openCards(fleet,gone):[],mine),total=counts.quick+counts.think+counts.deep;
- // an open deck stays open after its last cards are sent, to show what was sent and offer the next deck
- const deck=open===null?undefined:shown.find(d=>d.name===open)??emptyDeck(open);
- const order=deck?deckOrder(deck,later):[],kept=deck?at[deck.name]:undefined;
- // a card that left the deck (answered elsewhere, deferred, reweighed, or gone from the feed) gives way to the first open card
- const cur=currentId(order,kept,id=>!!answers[id]);
- const card=deck?.cards.find(c=>c.id===cur),next=shown.find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
- const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]),needsBreak=held&&!rested.has(card!.id);
- const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
- const pickCards=deck?.name===QUICK_PULL?deck.cards.filter(c=>!answers[c.id]&&crewPick(c)):[];
+ const pickState={mine,deferred,gone,putOff,pinned};
+ const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
+ const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,pickCards}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));setPicks(false);};
  const openDeck=(d:Deck)=>{setOpen(d.name);setSendError('');setPicks(false);setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setPutOff(new Set());setPinned(new Set());};
@@ -250,31 +303,8 @@ export function AskCards({fleet,error,onConfirm}:Props){
  };
  const leave=()=>{if(!held)setOpen(null);},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
- const cardKeys=(c:AskCard):Record<string,(()=>void)|false>=>({Enter:()=>move(1),ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),t:!forced&&thinkLater,d:!forced&&defer,x:()=>goTo(null),k:pickCards.length>0&&(()=>setPicks(true)),s:()=>save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'grill'))),o:()=>ownRef.current?.focus(),Escape:leave});
- const keys=():Record<string,(()=>void)|false>=>{
-  if(picks)return {k:()=>setPicks(false),Escape:()=>setPicks(false)};
-  if(needsBreak)return {Enter:rest,x:()=>goTo(null)};
-  if(card)return cardKeys(card);
-  if(deck)return {y:send,Enter:openNext,ArrowLeft:()=>move(-1),Escape:leave};
-  return energy?{Enter:!!next&&(()=>openDeck(next)),e:()=>checkIn(null)}:{};
- };
- // 1-9: a choice on a card, a deck on the decks page, an energy level at the check-in
- const digitAction=(i:number)=>{
-  if(needsBreak||picks)return false;
-  if(card)return card.ask.form!=='step'&&i<(card.ask.choices?.length??0)&&(()=>save(answerFor(itemOf(card),'choice',i,noteRef.current?.value)));
-  if(!energy)return !!ENERGIES[i]&&total>0&&(()=>checkIn(ENERGIES[i]));
-  return !deck&&!!shown[i]?.cards.length&&(()=>openDeck(shown[i]));
- };
- const keyRef=useRef<(event:KeyboardEvent)=>void>(()=>{});
- keyRef.current=event=>{
-  if(event.metaKey||event.ctrlKey||event.altKey||event.repeat||isEditing(event.target))return;
-  if(event.key==='Enter'&&event.target instanceof HTMLElement&&event.target.closest('button,a,summary'))return; // a focused control keeps its own Enter
-  const action=/^[1-9]$/.test(event.key)?digitAction(Number(event.key)-1):keys()[event.key];
-  if(action){event.preventDefault();action();}
- };
- useEffect(()=>{const key=(event:KeyboardEvent)=>keyRef.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
+ useDeckKeys({picks,needsBreak,card,deck,energy,next,shown,total,forced,pickCards,noteRef,ownRef,move,goTo,thinkLater,defer,save,setPicks,rest,leave,send,openNext,openDeck,checkIn});
  const answeredHere=deck?deck.cards.filter(c=>answers[c.id]).length:0;
- const left=fleet?energyCounts(fleet,pickState):{low:0,ok:0,high:0},overdue=fleet?overdueCount(openCards(fleet,gone),deferred):0;
  return <main className="ad-page">
   <style>{CSS}</style>
   <header className="ad-head">
