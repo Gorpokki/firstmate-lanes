@@ -54,7 +54,7 @@ function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
 // the board's own state, so every screen that reads the board sees it.
 function ReportsShelf({lane}:{lane:Lane}){
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set()),[error,setError]=useState('');
- const unread=reportShelf(lane,marked),[open,setOpen]=useState(unread.length>0);
+ const unread=reportShelf(lane,marked);
  if(!unread.length)return null;
  const markRead=async(report:Report)=>{
   setError('');
@@ -64,7 +64,7 @@ function ReportsShelf({lane}:{lane:Lane}){
    setMarked(old=>new Set([...old,`${lane.id}|${report.key}|${report.at}`]));
   }catch(e){setError(e instanceof Error?e.message:'Could not mark the report read.');}
  };
- return <details className="fold reports" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>reports · {unread.length} unread</summary>
+ return <details className="fold reports" open><summary>reports · {unread.length} unread</summary>
   {error&&<p role="alert" className="now">{error}</p>}
   {unread.map(report=><article key={report.key} className="report" aria-label={report.title}>
    <header><b>{report.title}</b><span className="ra">{ageWords(Math.max(0,minutesSince(report.at)))} ago</span><button type="button" className="link" onClick={()=>markRead(report)}>mark read ✓</button></header>
