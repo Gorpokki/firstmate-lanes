@@ -100,7 +100,7 @@ function Why({ask}:{ask:AskCard['ask']}){
  </>;
 }
 // A card put off as often as allowed: it cannot be put off again, and says how to close it.
-const WorkThrough=({deferred}:{deferred:number})=><p className="ad-force" role="note"><b>Work this through now.</b> {deferred>=DEFER_CAP?`You put it off ${plural(deferred,'time')}`:'It has waited a long time since you put it off'}, so it cannot be put off again. Pick a choice, write your own answer, ask the crew for a grill, or let the crew decide.</p>;
+const WorkThrough=({deferred,step}:{deferred:number;step:boolean})=><p className="ad-force" role="note"><b>Work this through now.</b> {deferred>=DEFER_CAP?`You put it off ${plural(deferred,'time')}`:'It has waited a long time since it was asked'}, so it cannot be put off again. {step?"Mark it Done, say you can't do it, or Skip.":'Pick a choice, write your own answer, ask the crew for a grill, or let the crew decide.'}</p>;
 
 const Given=({item,given}:{item:SittingItem;given:SittingAnswer})=><p className="ad-given" role="status">Your answer: {given.kind==='own'&&<i>your words: </i>}{answerWords(item,given)}</p>;
 
@@ -112,7 +112,7 @@ function FocusCard({card,given,later,deferred,forced,mine,noteRef,ownRef,save,re
   <Chips card={card} later={later} deferred={deferred}/>
   <h3 ref={headRef} tabIndex={-1} className="ad-q">{question(card)}</h3>
   <WeightLine card={card} mine={mine} reweigh={reweigh}/>
-  {forced&&<WorkThrough deferred={deferred}/>}
+  {forced&&<WorkThrough deferred={deferred} step={ask.form==='step'}/>}
   <Why ask={ask}/>
   <AskExtras ask={ask} lane={lane}/>
   {ask.form==='step'?<Step card={card} given={given} save={save}/>:<Choices card={card} given={given} noteRef={noteRef} save={save}/>}

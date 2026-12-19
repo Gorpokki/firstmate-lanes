@@ -10,7 +10,7 @@ The Ask cards page showed every open ask as a card, but it was read only: the us
 
 **Sending.** Answers go to Firstmate through the answer intake (ADR 0005), one deck at a time. The send card comes at the end of the deck, when the deck's answers reach 8 points (Quick 1, Think 2, Deep 4), or when the user stops and sends. A sitting size the user set by hand in the Ask station wins over the points. The cards not answered stay open, unchanged. After a send, the page offers the next deck, or a new check-in, and does not open it by itself.
 
-**Defer.** **Save for next deep session** books a card into the first deck of the next High check-in. A card cannot be put off without end: after `DEFER_CAP` (2) defers, or once a deferred card has waited `WAIT_CAP_DAYS` (7 days), it can no longer be deferred or moved to later. Before it shows, the page asks the user to take a break and come back with a clear head. The card then asks the user to work it through: pick, write an own answer, ask for a grill, or let the crew decide.
+**Defer.** **Save for next deep session** books a card into the first deck of the next High check-in. A card cannot be put off without end: after `DEFER_CAP` (2) defers, or once a deferred card has waited `WAIT_CAP_DAYS` (7 days) since it was asked, it can no longer be deferred or moved to later. Before it shows, the page asks the user to take a break and come back with a clear head. The card then asks the user to work it through: pick, write an own answer, ask for a grill, or let the crew decide.
 
 The user's weights and defer counts are kept in the browser, like the sitting size. Think later lasts while the page is open.
 
