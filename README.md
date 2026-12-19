@@ -462,7 +462,7 @@ Choice asks require two to four labelled choices with effects.
 `effort` is `quick` or `read`.
 `close` is optional and is `done` or `release`. A question-shaped ask leaves it out. An ask whose key is a held work item sets `release`, so the answer lifts the hold and does not complete the work. Any other supplied value, including an empty string or `null`, makes the ask malformed; only a missing `close` keeps the default.
 A discussion ask uses `form: "discussion"`, `topic` and a nonempty `must_decide` string array instead of `question`, `choices` and a pick.
-A to-do ask (ADR 0008) uses `form: "step"`, `step` (the step only the user can do) and `how` (how to do it) instead of `question`, `choices` and a pick; it can carry a diagram like any ask.
+A to-do ask (ADR 0010) uses `form: "step"`, `step` (the step only the user can do) and `how` (how to do it) instead of `question`, `choices` and a pick; it can carry a diagram like any ask.
 Links have `id`, `title` and `url`; history entries have `at`, `state` and optional `text`.
 Use a current `asked` timestamp when trying the example; older asks disappear from sittings unless their work item remains on a current captain hold.
 The second mate belongs to the lane, not to each ask.

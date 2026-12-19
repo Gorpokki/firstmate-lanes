@@ -478,7 +478,11 @@ func (s sitting) viewAskRows() ([]string, string) {
 	if s.details {
 		rows = append(rows, viewDetailRows(a)...)
 	}
-	rows = append(rows, "", text.Render("1–4 choose · o own · s crew decides · g grill · d defer"), dim.Render("u undo · r review · v details · / find · space spin · l List · f Fleet · enter Lane"))
+	keys := "1–4 choose · o own · s crew decides · g grill · d defer"
+	if a.Form == "step" {
+		keys = "o own answer · s skip: you will not do this step · g grill · d defer"
+	}
+	rows = append(rows, "", text.Render(keys), dim.Render("u undo · r review · v details · / find · space spin · l List · f Fleet · enter Lane"))
 	return rows, fmt.Sprintf("%d of %d", s.index+1, len(s.items))
 }
 
