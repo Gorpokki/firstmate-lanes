@@ -352,7 +352,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
 }
 
 const CSS=`
-.ad-page{max-width:1280px;margin:0 auto;padding:24px 28px 60px;display:flex;flex-direction:column;gap:16px}
+.ad-page{max-width:1280px;margin:0 auto;padding:24px 28px 60px;display:flex;flex-direction:column;gap:16px;overflow-wrap:anywhere}
 .ad-head{display:flex;align-items:baseline;gap:8px 24px;flex-wrap:wrap;border-bottom:4px solid var(--f1);padding-bottom:12px}
 .ad-head h1{margin:0;font:600 30px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--peach)}
 .ad-head .ad-link{margin-left:auto}
