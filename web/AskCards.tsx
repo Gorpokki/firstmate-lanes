@@ -329,6 +329,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
    <a className="ad-link" href="/">back to the board</a>
   </header>
   {fleet?.pace&&<p className="ad-pace ad-dim" role="status">{paceWords(fleet.pace)}</p>}
+  {fleet?.paceError&&<p role="alert">{fleet.paceError}</p>}
   {error&&<p role="alert">{error}</p>}
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>
