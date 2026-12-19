@@ -65,7 +65,7 @@ func parseMedia(raw json.RawMessage, choices int) []AskMedia {
 		if item.Kind == "" || !filepath.IsLocal(item.File) || strings.ContainsAny(item.File, "\\?#") || len(out) == maxMedia {
 			continue
 		}
-		if (item.Choice != nil && (*item.Choice < 0 || *item.Choice >= choices || item.Kind != "picture")) || (item.Side != "" && item.Side != "before" && item.Side != "after") {
+		if (item.Choice != nil && (*item.Choice < 0 || *item.Choice >= choices || item.Kind != "picture")) || (item.Side != "" && ((item.Side != "before" && item.Side != "after") || item.Kind == "page")) {
 			continue
 		}
 		out = append(out, item)

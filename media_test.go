@@ -16,7 +16,7 @@ const mediaTestRecord = `{"name":"Route plan","state":"needs you","now":"Waiting
  "asks":[{"form":"choice","key":"route-1","question":"Which route?","reason":"The trip waits on it.","effort":"read","asked":"ASKED",
   "choices":[{"label":"North","effect":"Shorter."},{"label":"South","effect":"Sheltered."}],"explainer":"route-report",
   "media":[{"file":"shots/north.png","choice":0,"caption":"North"},{"file":"shots/bad.png","choice":"0"},{"file":"shots/old.png","side":"before"},{"file":"shots/new.png","side":"after"},
-   {"file":"clip.webm"},{"file":"mock/index.html","caption":"Clickable mock"},
+   {"file":"clip.webm"},{"file":"mock/index.html","caption":"Clickable mock"},{"file":"mock/index.html","side":"after"},
    {"file":"../outside.png"},{"file":"/abs.png"},{"file":"notes.md"},{"file":"shots/north.png","choice":5},{"file":"clip.webm","choice":0}]}],
  "reports":[{"key":"route-report","title":"Route survey","summary":"Both routes, walked.\n- North is short","at":"ASKED","media":[{"file":"shots/new.png"},{"file":"./shots/report.png"},{"file":"shots/link.png"}]},
   {"key":"no-title","summary":"x","at":"ASKED"}]}`
