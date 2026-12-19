@@ -109,6 +109,19 @@ func TestMalformedAskTypesDoNotHideValidRecord(t *testing.T) {
 	}
 }
 
+func TestToDoHowKeepsItsLineBreaks(t *testing.T) {
+	input := `{"name":"Synthetic lane","state":"needs you","now":"Waiting","start":"2026-06-01T09:00:00Z","asks":[
+	{"form":"step","key":"step-1","step":"Sign in","how":"1. Open the console\n2. Sign in\u001b\n3. Copy the code","reason":"Needed","effort":"quick","asked":"2026-06-02T10:00:00Z"}]}`
+	record, invalid, err := ParseLaneRecord([]byte(input))
+	if err != nil || invalid != 0 || len(record.Asks) != 1 {
+		t.Fatalf("parse: asks=%d invalid=%d err=%v", len(record.Asks), invalid, err)
+	}
+	const want = "1. Open the console\n2. Sign in \n3. Copy the code"
+	if got := record.Asks[0].How; got != want {
+		t.Fatalf("how got %q, want %q", got, want)
+	}
+}
+
 func TestRecordTextCannotDriveTerminalControls(t *testing.T) {
 	input := strings.Replace(validLaneRecord, "Synthetic lane", `Synthetic\u001blane`, 1)
 	input = strings.Replace(input, "Which approach?", `Which\u001bapproach?`, 1)
