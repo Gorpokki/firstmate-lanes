@@ -19,6 +19,8 @@ const SIZE_KEY='lanes.sitting-size',sizeListeners=new Set<()=>void>();
 const sizeOr4=(n:unknown)=>SITTING_SIZES.includes(n as number)?n as number:4;
 let size:SittingSize=(()=>{const saved=(()=>{try{return JSON.parse(globalThis.localStorage?.getItem(SIZE_KEY)||'{}');}catch{return {};}})();return {lane:sizeOr4(saved.lane),mixed:sizeOr4(saved.mixed)};})();
 export const sittingSize=()=>size;
+// The size the reader set by hand, or undefined while they kept the default.
+export const handSetSittingSize=():SittingSize|undefined=>{try{return globalThis.localStorage?.getItem(SIZE_KEY)?size:undefined;}catch{return undefined;}};
 export const onSittingSize=(listener:()=>void)=>{sizeListeners.add(listener);return()=>{sizeListeners.delete(listener);};};
 export function setSittingSize(next:Partial<SittingSize>){
  size={lane:sizeOr4(next.lane??size.lane),mixed:sizeOr4(next.mixed??size.mixed)};
@@ -52,7 +54,7 @@ export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,w
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.
 const unansweredCount=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.filter(item=>!answers[item.ref]).length;
 export const batchReady=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.length>0&&unansweredCount(items,answers)===0;
-const askInstance=(lane:string,key:string,asked:string)=>`${lane}\0${key}\0${asked}`;
+export const askInstance=(lane:string,key:string,asked:string)=>`${lane}\0${key}\0${asked}`;
 export const acceptedAsks=(results:readonly DeliveryResult[],answers:readonly SittingAnswer[])=>answers.filter(answer=>results.some(result=>result.accepted&&result.lane===answer.lane&&result.key===answer.key)).map(answer=>askInstance(answer.lane,answer.key,answer.asked));
 
 export function undoAnswer(answers:Record<string,SittingAnswer>,ref:string):Record<string,SittingAnswer>{

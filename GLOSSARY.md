@@ -84,6 +84,30 @@ _Avoid_: default, recommendation
 The two effort classes of an ask: one that the user answers at a glance, and one that the user reads first.
 _Avoid_: shallow, deep
 
+**Weight**:
+How heavy an ask is: **Quick**, **Think** or **Deep**, worth 1, 2 and 4 points in a sitting. Until a light agent judges it, a stand-in rule reads the crew's Quick or To read label, and the user can change it.
+_Avoid_: effort score, size
+
+**Energy check-in**:
+The first question on the Ask decks page: Low, OK or High. Each level deals its own decks.
+_Avoid_: mood, mode
+
+**Deck**:
+The asks of one context, or the quick answer deck, dealt for one energy level on the Ask decks page and worked one card at a time.
+_Avoid_: stack, pile, group
+
+**Quick answer**, **Deep session**:
+The Low deck of the quick asks from every lane, and a High check-in, whose first deck holds the asks the user saved for it.
+_Avoid_: quick pull, low energy, high energy
+
+**Work-through card**:
+A deferred card past the defer limit, or one deferred once that has waited seven days since it was asked: it comes after a break, cannot be deferred again, and is not passed until it has an answer: the user picks what blocks it (a grill request, the crew decides, or their own answer; on a to-do card, Can't do it or Skip). Every check-in counts these as overdue.
+_Avoid_: forced card
+
+**Think later**:
+Moves a card to the end of its deck, for the user to come back to before the deck ends.
+_Avoid_: defer, snooze
+
 **Sitting**:
 One short run of asks that the user answers in one go; its answers go to Firstmate together.
 _Avoid_: batch, session, queue
@@ -97,7 +121,7 @@ No answer from the user: the crew chooses by itself and says what it chose in it
 _Avoid_: pass, dismiss
 
 **Defer**:
-The user wants to answer the ask, but not now: the ask comes back in a later sitting.
+The user wants to answer the ask, but not now: the ask comes back in a later sitting. On the Ask decks page, a deferred card is saved as the first deck of the next deep session, a limited number of times.
 _Avoid_: snooze, later
 
 **Save**:

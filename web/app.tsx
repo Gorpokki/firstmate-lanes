@@ -101,7 +101,8 @@ const KEYS: [string, string][] = [
 ];
 const SIM_TITLE =
 	"One ship run through every lane state, for the review of the holo view";
-const CARDS_TITLE = "The open asks as cards, grouped by context: read only";
+const CARDS_TITLE =
+	"The open asks as decks, one per context: open a deck and work it card by card";
 const Key = ({ k }: { k: string }) => <kbd className="k">{k}</kbd>;
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
@@ -214,7 +215,7 @@ function Rail(p: {
 				<>
 					<StationButtons station={p.station} go={p.go} />
 					<a className="sm" href="/ask-cards" title={CARDS_TITLE}>
-						Ask cards
+						Ask decks
 					</a>
 					<a className="sm" href="/simulation" title={SIM_TITLE}>
 						Lane sim
@@ -493,7 +494,7 @@ function KeysBox(p: {
 				flipMotion={p.flipMotion}
 			/>
 			<a className="btn motionbtn" href="/ask-cards" title={CARDS_TITLE}>
-				Ask cards
+				Ask decks
 			</a>
 			<a className="btn motionbtn" href="/simulation" title={SIM_TITLE}>
 				Lane sim
@@ -748,11 +749,30 @@ function useFleet(off: boolean, take: (fleet: Fleet) => void) {
 	}, [off, hidden]);
 	return { error, setError, readFleet };
 }
-// /ask-cards: the open asks as read-only cards, on the same fleet reading as the board.
+// One batch of answers to the answer intake: the Ask station's sitting or one Ask deck.
+async function postAnswers(answers: SittingAnswer[]) {
+	const response = await fetch("/answers", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"X-Fleet-Action": "confirm",
+		},
+		body: JSON.stringify({ confirmed: true, answers }),
+	});
+	if (!response.ok) throw Error(await response.text());
+	const results: DeliveryResult[] = await response.json();
+	return results;
+}
+// /ask-cards: the open asks as decks to work, on the same fleet reading as the board.
 function AskCardsPage() {
 	const [fleet, setFleet] = useState<Fleet | null>(null);
-	const { error } = useFleet(false, setFleet);
-	return <AskCards fleet={fleet} error={error} />;
+	const { error, readFleet } = useFleet(false, setFleet);
+	const send = async (answers: SittingAnswer[]) => {
+		const results = await postAnswers(answers);
+		void readFleet();
+		return results;
+	};
+	return <AskCards fleet={fleet} error={error} onConfirm={send} />;
 }
 function App() {
 	const [fleet, setFleet] = useState<Fleet | null>(null);
@@ -858,16 +878,7 @@ function App() {
 	const askIds = askScopeIds(checked, askLane);
 	// One batch of answers from the Ask station's sitting, through the answer command.
 	const sendAnswers = async (answers: SittingAnswer[]) => {
-		const response = await fetch("/answers", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				"X-Fleet-Action": "confirm",
-			},
-			body: JSON.stringify({ confirmed: true, answers }),
-		});
-		if (!response.ok) throw Error(await response.text());
-		const results: DeliveryResult[] = await response.json();
+		const results = await postAnswers(answers);
 		void readFleet();
 		return results;
 	};
