@@ -35,6 +35,11 @@ function RoomRow({room,pick}:{room:Room;pick:(r:Room)=>void}){
   <small className="ad-dim">{ROOM[room].words}</small>
  </div>;
 }
+// The pace line, or why it is missing.
+function PaceLines({fleet}:{fleet:Fleet|null}){
+ return <>{fleet?.pace&&<p className="ad-pace ad-dim" role="status">{paceWords(fleet.pace)}</p>}
+  {fleet?.paceError&&<p role="alert">{fleet.paceError}</p>}</>;
+}
 // Opening the page: how much energy now. Each row says what it deals and how many cards.
 function CheckIn({counts,pick}:{counts:Record<Energy,number>;pick:(e:Energy)=>void}){
  return <section className="ad-checkin" aria-label="Energy check-in">
@@ -265,6 +270,8 @@ function laterShown(deck:Deck|undefined,later:ReadonlySet<string>,deferred:Defer
 type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
 // A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
 export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
+// Whether the open deck's sitting is full, with the points the room allows.
+const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points);
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
@@ -279,7 +286,7 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
  const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
- const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[pickState.room??'sitting'].points);
+ const full=sittingDone(deck,answers,mine,pickState.room);
  const shownLater=laterShown(deck,later,deferred);
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
@@ -328,8 +335,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
    <span className="ad-dim">{fleet?freshness(fleet.updatedAt):''}</span>
    <a className="ad-link" href="/">back to the board</a>
   </header>
-  {fleet?.pace&&<p className="ad-pace ad-dim" role="status">{paceWords(fleet.pace)}</p>}
-  {fleet?.paceError&&<p role="alert">{fleet.paceError}</p>}
+  <PaceLines fleet={fleet}/>
   {error&&<p role="alert">{error}</p>}
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>

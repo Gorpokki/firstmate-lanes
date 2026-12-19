@@ -39,9 +39,26 @@ func TestPaceCountsNewClosedAndOldest(t *testing.T) {
 		t.Fatalf("after a close: %+v", p)
 	}
 
+}
+
+func TestPaceReaskedKeyIsNewAndOldClosesDropOut(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	day := 24 * time.Hour
+	fresh := LaneRecordAsk{Key: "fresh", Asked: now.Add(-2 * day)}
+	old := LaneRecordAsk{Key: "old", Asked: now.Add(-20 * day)}
+	gone := LaneRecordAsk{Key: "gone", Asked: now.Add(-3 * day)}
+	r := NewReader()
+	r.pacePath = filepath.Join(t.TempDir(), "ask-pace.json")
+	for i, asks := range [][]LaneRecordAsk{{fresh, old, gone}, {fresh, old}} {
+		if _, err := r.pace([]Lane{paceLane("a", asks...)}, now.Add(time.Duration(i)*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	// The same key asked again is a new ask; a close older than a week drops out of the count.
 	again := LaneRecordAsk{Key: "gone", Asked: now.Add(8 * day)}
-	if p, err = r.pace([]Lane{paceLane("a", again)}, now.Add(9*day)); err != nil {
+	p, err := r.pace([]Lane{paceLane("a", again)}, now.Add(9*day))
+	if err != nil {
 		t.Fatal(err)
 	}
 	if p.New != 1 || p.Closed != 2 || !p.OldestAsked.Equal(again.Asked) {
