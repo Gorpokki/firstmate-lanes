@@ -1,5 +1,5 @@
 import {expect,test} from 'bun:test';
-import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,readOnlyReason,reviewAnswers,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
+import {acceptedAsks,answerFor,answeredLanes,batchReady,buildSitting,onSittingSize,readOnlyReason,reviewAnswers,setSittingSize,sittingSize,undoAnswer,upcomingSitting,type SittingAnswer} from './sitting';
 import type {Fleet,Lane} from './stations';
 
 const lane=(id:string,secondMate:string,asks:Lane['asks']):Lane=>({id,name:`Lane ${id}`,home:'main',secondMate,state:'needs you',now:'',asks});
@@ -90,4 +90,46 @@ test('a lane is hollow only when each of its asks has an answer',()=>{
  const [a1,b1,a2]=buildSitting(data);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[b1.ref]:answerFor(b1,'skip')})).toEqual(['b']);
  expect(answeredLanes(data,{[a1.ref]:answerFor(a1,'choice',0),[a2.ref]:answerFor(a2,'own',undefined,'Mine')})).toEqual(['a']);
+});
+
+test('a sitting shows four asks unless the reader picks another number, one for a one-lane sitting and one for mixed lanes',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const data=fleet(lane('x','M',[1,2,3,4,5,6].map(d=>ask(`x${d}`,'read','choice',t(d)))),lane('y','M',[ask('y1','read','choice',t(7))]));
+ expect(sittingSize()).toEqual({lane:4,mixed:4});
+ expect(buildSitting(data)).toHaveLength(4);
+ const saved:Record<string,string>={},seen:number[]=[];
+ const storage=globalThis.localStorage;
+ Object.defineProperty(globalThis,'localStorage',{value:{setItem:(k:string,v:string)=>{saved[k]=v;}},configurable:true});
+ const stop=onSittingSize(()=>seen.push(sittingSize().lane));
+ setSittingSize({lane:6});setSittingSize({mixed:2});setSittingSize({lane:99});
+ stop();
+ Object.defineProperty(globalThis,'localStorage',{value:storage,configurable:true});
+ // a number outside the picker falls back to four
+ expect(seen).toEqual([6,6,4]);
+ expect(JSON.parse(saved['lanes.sitting-size'])).toEqual({lane:4,mixed:2});
+ setSittingSize({lane:6});
+ expect(upcomingSitting(data,['x'],new Set(),new Set(),false,sittingSize()).map(item=>item.ask.key)).toEqual(['x1','x2','x3','x4','x5','x6']);
+ expect(upcomingSitting(data,undefined,new Set(),new Set(),false,sittingSize()).map(item=>item.ask.key)).toEqual(['x1','y1']);
+ setSittingSize({lane:4,mixed:4});
+});
+
+test('a quick sitting takes its number from its quick asks alone, so one lane of quick asks gets the one-lane number',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const x=lane('x','M',[ask('x1','quick','choice',t(1)),ask('x2','quick','choice',t(2)),ask('x3','quick','choice',t(3))]);
+ const y=lane('y','M',[ask('y1','read','choice',t(4))]);
+ const sizes={lane:2,mixed:6};
+ expect(upcomingSitting(fleet(x,y),undefined,new Set(),new Set(),true,sizes).map(item=>item.ask.key)).toEqual(['x1','x2']);
+ expect(upcomingSitting(fleet(x,y),undefined,new Set(),new Set(),false,sizes).map(item=>item.ask.key)).toEqual(['x1','x2','x3','y1']);
+});
+
+test('a sitting of one lane takes the one-lane number and a sitting across lanes the mixed number, whatever lanes are ticked',()=>{
+ const t=(d:number)=>`2026-01-0${d}T00:00:00Z`;
+ const x=lane('x','M',[1,2,3,4,5,6].map(d=>ask(`x${d}`,'read','choice',t(d))));
+ const quiet=lane('y','M',[{...ask('y1'),answerable:false}]);
+ const busy=lane('y','M',[ask('y1','read','choice',t(7))]);
+ const sizes={lane:2,mixed:6};
+ expect(buildSitting(fleet(x,quiet),undefined,new Set(),sizes).map(item=>item.ask.key)).toEqual(['x1','x2']);
+ expect(buildSitting(fleet(x,busy),undefined,new Set(),sizes)).toHaveLength(6);
+ expect(buildSitting(fleet(x,busy),['x'],new Set(),sizes)).toHaveLength(2);
+ expect(buildSitting(fleet(x,busy),['x','y'],new Set(),sizes)).toHaveLength(6);
 });

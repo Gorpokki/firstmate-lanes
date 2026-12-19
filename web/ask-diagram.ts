@@ -54,7 +54,17 @@ function layers(d:Diagram):{layer:Map<string,number>;back:Set<number>}{
  return {layer,back};
 }
 
+// A label nearer another arrow than its own reads as that arrow's label. When any label is wrong, or another arrow
+// runs through one, the drawing grows (wider gaps between boxes and between the lanes of detour arrows) and the labels
+// are placed again. After GROW_TRIES the layout with fewest wrong labels stays, then the one with fewest labels crossed.
+const GROW_STEP=16,GROW_TRIES=10;
 export function layoutFlow(d:Diagram,vertical:boolean):Layout{
+ let best=flowAt(d,vertical,0);
+ for(let k=1;k<=GROW_TRIES&&best.score;k++){const next=flowAt(d,vertical,k*GROW_STEP);if(next.score<best.score)best=next;}
+ return best.layout;
+}
+
+function flowAt(d:Diagram,vertical:boolean,grow:number):{layout:Layout;score:number}{
  const {layer,back}=layers(d),depth=Math.max(...layer.values())+1;
  const cols:string[][]=Array.from({length:depth},()=>[]);
  for(const n of d.nodes)cols[layer.get(n.id)!].push(n.id);
@@ -67,7 +77,7 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const lanes=d.links.flatMap((_,i)=>detour[i]?[i]:[]);
  const selfLoops=d.links.some(l=>l.from===l.to);
  const widestGap=Math.max(0,...d.links.flatMap((l,i)=>l.label&&!detour[i]?[2*halfLabel(l.label)+12]:[]));
- const gapAlong=vertical?42:Math.max(58,widestGap),gapAcross=vertical?14:selfLoops?34:20;
+ const gapAlong=(vertical?42:Math.max(58,widestGap))+grow,gapAcross=(vertical?14:selfLoops?34:20)+grow;
  const sizeAlong=vertical?H:W,sizeAcross=vertical?W:H;
  const spanAcross=across*sizeAcross+(across-1)*gapAcross;
  const framed=d.kind==='architecture'&&d.nodes.some(n=>n.group),top=PAD+(selfLoops?24:0)+(framed?FRAME_TOP:0),side=Math.max(PAD,...d.links.map(l=>halfLabel(l.label)+12));
@@ -75,7 +85,7 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
  const origin=vertical?top:side,acrossStart=vertical?side:top,endAlong=Math.max(vertical?PAD+24:side,offset(lanes.length));
  const boxEnd=acrossStart+spanAcross;
  const selfOverhang=vertical?Math.max(0,...d.links.flatMap(l=>l.from===l.to&&l.label?[halfLabel(l.label)-9]:[])):0;
- const laneGap=(i:number)=>vertical&&d.links[i].label?16+2*halfLabel(d.links[i].label):14;
+ const laneGap=(i:number)=>(vertical&&d.links[i].label?16+2*halfLabel(d.links[i].label):14)+grow;
  const laneAt:number[]=[];let laneRun=boxEnd+16+selfOverhang;
  for(const i of lanes){laneAt.push(laneRun);laneRun+=laneGap(i);}
  const lane=(r:number)=>laneAt[r];
@@ -112,8 +122,16 @@ export function layoutFlow(d:Diagram,vertical:boolean):Layout{
   return {link:l,d:'M'+pts.map(p=>`${p.x} ${p.y}`).join(' L'),trace:polyline(pts.map(p=>[p.x,p.y] as Pt)),lx:lab.x,ly:lab.y,step};
  });
  const spots=placeLabels(built,d.nodes.map(n=>pos.get(n.id)!),width,height);
- return {width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:framed?framesOf([...pos.values()]):[]};
+ const layout={width,height,steps:depth,nodes:d.nodes.map(n=>pos.get(n.id)!),links:built.map((b,i)=>({...b.link,d:b.d,lx:spots[i].x,ly:spots[i].y,step:b.step})),lifelines:[],frames:framed?framesOf([...pos.values()]):[]};
+ const count=(bad:(i:number)=>boolean)=>built.filter((b,i)=>b.link.label&&bad(i)).length;
+ return {layout,score:count(i=>labelWrong(built,i,spots[i]))*100+count(i=>!spots[i].free)};
 }
+// A label is clear of other arrows when its own arrow's drawn path is nearer than any other's by MARGIN px,
+// measured to each piece of the path, not only its sample points; a near tie reads as either arrow's label.
+const MARGIN=3;
+const gap=([ax,ay]:Pt,[bx,by]:Pt,x:number,y:number)=>{const dx=bx-ax,dy=by-ay,t=dx||dy?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy))):0;return Math.hypot(ax+t*dx-x,ay+t*dy-y);};
+const pathGap=(trace:Pt[],at:{x:number;y:number})=>Math.min(...trace.map((p,k)=>gap(p,trace[k+1]??p,at.x,at.y)));
+const labelWrong=(items:{trace:Pt[]}[],i:number,at:{x:number;y:number})=>{const own=pathGap(items[i].trace,at);return items.some((o,j)=>j!==i&&pathGap(o.trace,at)<own+MARGIN);};
 
 const FRAME_TOP=22,FRAME_PAD=10;
 // One frame round the boxes of each named group, with room for its name above them.
@@ -144,7 +162,7 @@ function polyline(pts:Pt[]):Pt[]{
 // Free means clear of every box, every other label and every other link's drawn path, and nearer to its own
 // link's drawn path than to any other link's. Without a free spot, the candidate that breaks the fewest of these
 // wins, then the one nearest its own link.
-function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],boxes:PlacedNode[],width:number,height:number):{x:number;y:number}[]{
+function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],boxes:PlacedNode[],width:number,height:number):{x:number;y:number;free:boolean}[]{
  const boxAt=(x:number,y:number,label:string):Box=>{const h=halfLabel(label);return {l:x-h,r:x+h,t:y-10,b:y+3};};
  const overlap=(a:Box,b:Box)=>a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
  const drawn=items.flatMap((o,j)=>o.trace.map(([x,y])=>({x,y,j})));
@@ -154,7 +172,7 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
  const placed:Box[]=[];
  return items.map((item,i)=>{
   const label=item.link.label;
-  if(!label)return {x:item.lx,y:item.ly};
+  if(!label)return {x:item.lx,y:item.ly,free:true};
   const inside=(x:number,y:number)=>{const q=boxAt(x,y,label);return q.l>=0&&q.r<=width&&q.t>=0&&q.b<=height;};
   const violations=(x:number,y:number)=>{
    const q=boxAt(x,y,label);
@@ -169,15 +187,15 @@ function placeLabels(items:{link:DiagramLink;trace:Pt[];lx:number;ly:number}[],b
   };
   const ownGap=(s:{x:number;y:number})=>Math.min(...item.trace.map(([px,py])=>(px-s.x)**2+(py-s.y)**2));
   const candidates=offsets.map(([dx,dy])=>({x:item.lx+dx,y:item.ly+dy})).filter(s=>inside(s.x,s.y));
-  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity,spotGap=Infinity;
+  let spot:{x:number;y:number}={x:item.lx,y:item.ly},spotViolations=Infinity,spotGap=Infinity,found=false;
   for(const s of candidates){
    const v=violations(s.x,s.y);
-   if(v===0){spot=s;break;}
+   if(v===0){spot=s;found=true;break;}
    if(v<spotViolations){spot=s;spotViolations=v;spotGap=ownGap(s);}
    else if(v===spotViolations){const gap=ownGap(s);if(gap<spotGap){spot=s;spotGap=gap;}}
   }
   placed.push(boxAt(spot.x,spot.y,label));
-  return spot;
+  return {...spot,free:found};
  });
 }
 
