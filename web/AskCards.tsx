@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,loadDeferred,loadWeights,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_PULL,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,loadDeferred,loadWeights,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -51,19 +51,18 @@ type ChoiceProps={card:AskCard;i:number;chosen:boolean;rec:boolean;pick:()=>void
 function ChoiceButton({card,i,chosen,rec,pick,hover}:ChoiceProps){
  const choice=card.ask.choices![i];
  return <button className={`ad-opt${chosen?' chosen':''}${rec?' rec':''}`} aria-pressed={chosen} onClick={pick} onMouseEnter={()=>hover(i)} onMouseLeave={()=>hover(null)} onFocus={()=>hover(i)} onBlur={()=>hover(null)}>
-  <kbd>{i+1}</kbd><ChoicePicture items={card.ask.media} choice={i}/><span>{choice.label}{choice.effect&&<small>{choice.effect}</small>}</span>{rec&&<em>★ crew pick</em>}
+  <kbd>{i+1}</kbd><ChoicePicture items={card.ask.media} choice={i}/><span>{choice.label}{choice.effect&&<small>{choice.effect}</small>}{rec&&card.ask.pick_reason&&<small className="ad-why-pick">{card.ask.pick_reason}</small>}</span>{rec&&<em>★ crew pick</em>}
  </button>;
 }
 type ChoicesProps={card:AskCard;given?:SittingAnswer;noteRef:React.RefObject<HTMLInputElement|null>;save:(a:SittingAnswer)=>void};
 function PickReason({ask,crew}:{ask:AskCard['ask'];crew:boolean}){
- if(crew)return ask.pick_reason?<p className="ad-dim">★ {ask.pick_reason}</p>:null;
- return ask.no_pick_reason?<p className="ad-dim">No crew pick: {ask.no_pick_reason}</p>:null;
+ return !crew&&ask.no_pick_reason?<p className="ad-dim">No crew pick: {ask.no_pick_reason}</p>:null;
 }
 function PickNote({card,given,noteRef,save}:ChoicesProps){
  const item=itemOf(card),chosen=given?.kind==='choice'?given:undefined;
  return <input ref={noteRef} className="ad-note" maxLength={300} defaultValue={chosen?.note??''} placeholder="Note for the crew, sent with your pick (optional)" aria-label="Note for the crew, sent with your pick" autoComplete="off" onBlur={event=>{if(chosen)save(answerFor(item,'choice',chosen.choice,event.currentTarget.value));}}/>;
 }
-function Choices({card,given,noteRef,save}:ChoicesProps){
+export function Choices({card,given,noteRef,save}:ChoicesProps){
  const {ask}=card,item=itemOf(card),crew=crewPick(card),chosen=given?.kind==='choice'?given.choice:undefined;
  const [hover,setHover]=useState<number|null>(null);
  return <>
@@ -108,7 +107,7 @@ function Why({ask}:{ask:AskCard['ask']}){
  </>;
 }
 // A card put off as often as allowed: it cannot be put off again, and says how to close it.
-const WorkThrough=({deferred,step}:{deferred:number;step:boolean})=><p className="ad-force" role="note"><b>Work this through now.</b> {deferred>=DEFER_CAP?`You put it off ${plural(deferred,'time')}`:'It has waited a long time since it was asked'}, so it cannot be put off again. {step?"Mark it Done, say you can't do it, or Skip.":'Pick a choice, write your own answer, ask the crew for a grill, or let the crew decide.'}</p>;
+const WorkThrough=({deferred,step}:{deferred:number;step:boolean})=><p className="ad-force" role="note"><b>Work this through now.</b> {deferred>=DEFER_CAP?`You put it off ${plural(deferred,'time')}`:'It has waited a long time since it was asked'}, so it cannot be put off again. {step?"Mark it Done, or pick what blocks it: Can't do it, or Skip.":'Pick a choice, or pick what blocks it: ask for a grill to talk it through, let the crew decide, or write what blocks it as your own answer.'}</p>;
 
 const Given=({item,given}:{item:SittingItem;given:SittingAnswer})=><p className="ad-given" role="status">Your answer: {given.kind==='own'&&<i>your words: </i>}{answerWords(item,given)}</p>;
 
@@ -135,16 +134,6 @@ function BreakFirst({card,ready,stop}:{card:AskCard;ready:()=>void;stop:()=>void
   <h3 className="ad-q" tabIndex={-1}>Take a break before the next card</h3>
   <p className="ad-dim">Next is "{question(card)}", from {card.lane.name}, waiting {ageWords(minutesSince(card.ask.asked))}. It has been put off before and cannot be put off again. Step away, then come back with a clear head.</p>
   <div className="ad-acts"><button className="ad-go" onClick={ready}>I am back with a clear head<K k="enter"/></button><button className="ad-link" onClick={stop}>stop and send<K k="x"/></button></div>
- </article>;
-}
-
-// The quick pull's crew picks on one list: the user ticks the picks they agree with; only those become answers.
-function PickList({cards,take,close}:{cards:AskCard[];take:(ids:string[])=>void;close:()=>void}){
- const [marked,setMarked]=useState<ReadonlySet<string>>(new Set());
- return <article className="ad-card" aria-label="Crew picks">
-  <h3 className="ad-q" tabIndex={-1}>Tick the crew picks you agree with</h3>
-  <ul className="ad-picks">{cards.map(card=><li key={card.id}><label><input type="checkbox" checked={marked.has(card.id)} onChange={()=>setMarked(old=>toggled(old,card.id))}/><span>{question(card)}<b>★ {card.ask.choices![card.ask.pick!].label}</b>{card.ask.pick_reason&&<small>{card.ask.pick_reason}</small>}</span></label></li>)}</ul>
-  <div className="ad-acts"><button className="ad-go" disabled={!marked.size} onClick={()=>take([...marked])}>Take {plural(marked.size,'marked pick')}</button><button className="ad-link" onClick={close}>back to the cards<K k="k"/></button></div>
  </article>;
 }
 
@@ -175,18 +164,17 @@ function DeckEnd({deck,answers,full,delivery,sending,error,canSend,next,left,sen
  </article>;
 }
 
-type NavActions=Record<'back'|'next'|'thinkLater'|'defer'|'skip'|'grill'|'picks'|'stop',()=>void>;
-type NavProps={first:boolean;later:boolean;canDefer:boolean;step:boolean;picks:number;answered:number;on:NavActions};
-function DeckNav({first,later,canDefer,step,picks,answered,on}:NavProps){
+type NavActions=Record<'back'|'next'|'thinkLater'|'defer'|'skip'|'grill'|'stop',()=>void>;
+type NavProps={first:boolean;later:boolean;canDefer:boolean;step:boolean;held:boolean;answered:number;on:NavActions};
+function DeckNav({first,later,canDefer,step,held,answered,on}:NavProps){
  return <nav className="ad-acts" aria-label="Move through the deck">
   <button className="ad-link" disabled={first} onClick={on.back}>‹ back<K k="←"/></button>
-  <button className="ad-go" onClick={on.next}>Next ›<K k="enter"/></button>
+  <button className="ad-go" disabled={held} onClick={on.next}>Next ›<K k="enter"/></button>
   {canDefer&&<button className="ad-link" aria-pressed={later} onClick={on.thinkLater} title="Move this card to the end of the deck, to think about first">think later<K k="t"/></button>}
   {canDefer&&<button className="ad-link" onClick={on.defer} title="Book this card as the first card of your next deep session (a High check-in)">save for next deep session<K k="d"/></button>}
   {!step&&<button className="ad-link" onClick={on.skip} title="No answer from you: the crew decides">skip: crew decides<K k="s"/></button>}
   {!step&&<button className="ad-link" onClick={on.grill} title="Ask the crew to talk this through with you first">ask for a grill<K k="g"/></button>}
-  {picks>0&&<button className="ad-link" onClick={on.picks} title="See every open crew pick in this pull and tick the ones you agree with">mark crew picks · {picks}<K k="k"/></button>}
-  {answered>0&&<button className="ad-link" onClick={on.stop} title="End here: review and send what you answered; the rest stay open">stop and send · {answered}<K k="x"/></button>}
+  {(answered>0||held)&&<button className="ad-link" onClick={on.stop} title="End here: review and send what you answered; the rest stay open for the next sitting">{answered>0?`stop and send · ${answered}`:'stop for now'}<K k="x"/></button>}
  </nav>;
 }
 
@@ -221,11 +209,10 @@ function Home({counts,energy,left,overdue,pick,children}:{counts:Record<'quick'|
  </>;
 }
 
-type KeyCtx={picks:boolean;needsBreak:boolean;card?:AskCard;deck?:Deck;energy:Energy|null;next?:Deck;shown:Deck[];total:number;forced:boolean;pickCards:AskCard[];noteRef:React.RefObject<HTMLInputElement|null>;ownRef:React.RefObject<HTMLInputElement|null>;move:(step:-1|1)=>void;goTo:(id:string|null)=>void;thinkLater:()=>void;defer:()=>void;save:(a:SittingAnswer)=>void;setPicks:(on:boolean)=>void;rest:()=>void;leave:()=>void;send:()=>void;openNext:()=>void;openDeck:(d:Deck)=>void;checkIn:(e:Energy|null)=>void};
+type KeyCtx={needsBreak:boolean;card?:AskCard;deck?:Deck;energy:Energy|null;next?:Deck;shown:Deck[];total:number;forced:boolean;noteRef:React.RefObject<HTMLInputElement|null>;ownRef:React.RefObject<HTMLInputElement|null>;move:(step:-1|1)=>void;goTo:(id:string|null)=>void;thinkLater:()=>void;defer:()=>void;save:(a:SittingAnswer)=>void;rest:()=>void;leave:()=>void;send:()=>void;openNext:()=>void;openDeck:(d:Deck)=>void;checkIn:(e:Energy|null)=>void};
 type Action=(()=>void)|false;
-const cardKeys=(c:AskCard,k:KeyCtx):Record<string,Action>=>({Enter:()=>k.move(1),ArrowRight:()=>k.move(1),ArrowLeft:()=>k.move(-1),t:!k.forced&&k.thinkLater,d:!k.forced&&k.defer,x:()=>k.goTo(null),k:k.pickCards.length>0&&(()=>k.setPicks(true)),s:()=>k.save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>k.save(answerFor(itemOf(c),'grill'))),o:()=>k.ownRef.current?.focus(),Escape:k.leave});
+const cardKeys=(c:AskCard,k:KeyCtx):Record<string,Action>=>({Enter:()=>k.move(1),ArrowRight:()=>k.move(1),ArrowLeft:()=>k.move(-1),t:!k.forced&&k.thinkLater,d:!k.forced&&k.defer,x:()=>k.goTo(null),s:()=>k.save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>k.save(answerFor(itemOf(c),'grill'))),o:()=>k.ownRef.current?.focus(),Escape:k.leave});
 function keysFor(k:KeyCtx):Record<string,Action>{
- if(k.picks)return {k:()=>k.setPicks(false),Escape:()=>k.setPicks(false)};
  if(k.needsBreak)return {Enter:k.rest,x:()=>k.goTo(null)};
  if(k.card)return cardKeys(k.card,k);
  if(k.deck)return {y:k.send,Enter:k.openNext,ArrowLeft:()=>k.move(-1),Escape:k.leave};
@@ -235,7 +222,7 @@ function keysFor(k:KeyCtx):Record<string,Action>{
 // 1-9: a choice on a card, a deck on the decks page, an energy level at the check-in
 function digitAction(i:number,k:KeyCtx):Action{
  const {card}=k;
- if(k.needsBreak||k.picks)return false;
+ if(k.needsBreak)return false;
  if(card)return card.ask.form!=='step'&&i<(card.ask.choices?.length??0)&&(()=>k.save(answerFor(itemOf(card),'choice',i,k.noteRef.current?.value)));
  if(!k.energy)return !!ENERGIES[i]&&k.total>0&&(()=>k.checkIn(ENERGIES[i]));
  return !k.deck&&!!k.shown[i]?.cards.length&&(()=>k.openDeck(k.shown[i]));
@@ -265,8 +252,7 @@ function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState
  const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]);
  const needsBreak=held&&!rested.has(card!.id);
  const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
- const pickCards=deck?.name===QUICK_PULL?deck.cards.filter(c=>!answers[c.id]&&crewPick(c)):[];
- return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,pickCards};
+ return {shown,deck,order,cur,card,next,forced,held,needsBreak,full};
 }
 
 // The counts for the page header and the check-in: open cards by weight, cards per energy level, and overdue cards.
@@ -276,15 +262,15 @@ function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred
 }
 
 export function AskCards({fleet,error,onConfirm}:Props){
- const [energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[picks,setPicks]=useState(false);
+ const [energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const pickState={mine,deferred,gone,putOff,pinned};
+ const pickState={mine,dealt,deferred,gone,putOff,pinned};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
- const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,pickCards}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
- const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));setPicks(false);};
- const openDeck=(d:Deck)=>{setOpen(d.name);setSendError('');setPicks(false);setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
- const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setPutOff(new Set());setPinned(new Set());};
+ const {shown,deck,order,cur,card,next,forced,held,needsBreak,full}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
+ const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
+ const openDeck=(d:Deck)=>{setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
+ const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
  // Next stops at the send card once the sitting is full; Back walks freely
@@ -292,7 +278,6 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(stepFrom(order,cur,1));};
  const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));goTo(stepFrom(order,cur,1));};
  const weigh=(weight:Weight)=>{if(!card)return;const list={...mine,[card.id]:weight};setMine(list);storeWeights(list);setPinned(old=>new Set(old).add(card.id));goTo(card.id);};
- const takePicks=(ids:string[])=>{setAnswers(old=>({...old,...Object.fromEntries(pickCards.filter(c=>ids.includes(c.id)).map(c=>[c.id,answerFor(itemOf(c),'choice',c.ask.pick)]))}));setPicks(false);};
  const send=async()=>{
   const batch=deck?deck.cards.map(c=>answers[c.id]).filter(Boolean):[];
   if(!deck||!onConfirm||sending||!batch.length)return;
@@ -303,7 +288,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  };
  const leave=()=>{if(!held)setOpen(null);},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
- useDeckKeys({picks,needsBreak,card,deck,energy,next,shown,total,forced,pickCards,noteRef,ownRef,move,goTo,thinkLater,defer,save,setPicks,rest,leave,send,openNext,openDeck,checkIn});
+ useDeckKeys({needsBreak,card,deck,energy,next,shown,total,forced,noteRef,ownRef,move,goTo,thinkLater,defer,save,rest,leave,send,openNext,openDeck,checkIn});
  const answeredHere=deck?deck.cards.filter(c=>answers[c.id]).length:0;
  return <main className="ad-page">
   <style>{CSS}</style>
@@ -316,11 +301,10 @@ export function AskCards({fleet,error,onConfirm}:Props){
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>
    <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={later} mine={mine} leave={held?undefined:leave}/>
-   {picks?<PickList cards={pickCards} take={takePicks} close={()=>setPicks(false)}/>
-   :needsBreak?<BreakFirst card={card!} ready={rest} stop={()=>goTo(null)}/>
+   {needsBreak?<BreakFirst card={card!} ready={rest} stop={()=>goTo(null)}/>
    :card?<>
     <FocusCard key={card.id} card={card} given={answers[card.id]} later={later.has(card.id)} deferred={deferred[card.id]??0} forced={forced} mine={mine} noteRef={noteRef} ownRef={ownRef} save={save} weigh={weigh}/>
-    <DeckNav first={order.indexOf(card.id)<=0} later={later.has(card.id)} canDefer={!forced} step={card.ask.form==='step'} picks={pickCards.length} answered={answeredHere} on={{back:()=>move(-1),next:()=>move(1),thinkLater,defer,skip:()=>save(answerFor(itemOf(card),'skip')),grill:()=>save(answerFor(itemOf(card),'grill')),picks:()=>setPicks(true),stop:()=>goTo(null)}}/>
+    <DeckNav first={order.indexOf(card.id)<=0} later={later.has(card.id)} canDefer={!forced} step={card.ask.form==='step'} held={held} answered={answeredHere} on={{back:()=>move(-1),next:()=>move(1),thinkLater,defer,skip:()=>save(answerFor(itemOf(card),'skip')),grill:()=>save(answerFor(itemOf(card),'grill')),stop:()=>goTo(null)}}/>
     <p className="ad-dim">A pick marks the card; Next moves on. Nothing goes to Firstmate until you send.</p>
    </>:<DeckEnd deck={deck} answers={answers} full={full} delivery={delivery[deck.name]} sending={sending} error={sendError} canSend={!!onConfirm} next={next} left={total} send={send} goTo={goTo} openNext={openNext} leave={leave}/>}
   </section>
@@ -425,12 +409,7 @@ const CSS=`
 .ad-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
 .ad-list{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:6px;font-size:16.5px;color:var(--dim)}
 .ad-clear{color:#BFE3B4}
-.ad-picks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-width:860px}
-.ad-picks label{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border:1.5px solid #4A4252;border-radius:12px;cursor:pointer;font-size:17px}
-.ad-picks input{width:20px;height:20px;margin-top:2px;accent-color:var(--peach);flex:none}
-.ad-picks span{display:flex;flex-direction:column;gap:3px}
-.ad-picks b{color:#FFF4DC;font-weight:500}
-.ad-picks small{color:var(--dim);font-size:14.5px}
+.ad-opt small.ad-why-pick{color:#E8DCCB}
 .ad-list b{color:#FFF4DC;font-weight:500;margin-left:10px}
 @media (prefers-reduced-motion:reduce){.ad-card{animation:none}}
 @media (max-width:760px){

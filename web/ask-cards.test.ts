@@ -1,9 +1,9 @@
 import {test,expect} from 'bun:test';
-import {createElement} from 'react';
+import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_PULL,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {askInstance} from './sitting';
-import {AskCards} from './AskCards';
+import {AskCards,Choices} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
 
 const choice:Ask={key:'pick-store',form:'choice',question:'Which store keeps the example notes?',reason:'The notes move next week.',choices:[{label:'Files',effect:'One file per note'},{label:'Database',effect:'One table'}],pick:1,pick_reason:'Search is faster.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true};
@@ -22,10 +22,32 @@ test('the stand-in weight reads the crew label: quick is Quick, an open topic is
  expect(judge(card,{x:'deep'})).toEqual({weight:'deep',reason:'changed by you',mine:true});
 });
 
-test('Low deals one quick pull from every lane, asks that name waiting crew work first, then the oldest',()=>{
+test('Low deals one quick answer deck from every lane, the most blocking asks first, then the oldest',()=>{
  const blocking={...choice,key:'blocks',waits_on_this:'The example build.'};
  const decks=askDecks(fleet([lane('a','build',[choice,discussion,blocking,think]),lane('Garden shed','',[older])]),'low');
- expect(decks.map(d=>[d.name,keys(d)])).toEqual([[QUICK_PULL,['blocks','old-quick','pick-store']]]);
+ expect(decks.map(d=>[d.name,keys(d)])).toEqual([[QUICK_ANSWER,['blocks','old-quick','pick-store']]]);
+});
+
+test('blocks is 1 for an ask that names crew work waiting on the answer, and 0 for one that does not',()=>{
+ const card=(ask:Ask)=>({lane:lane('a','build',[ask]),ask,id:askInstance('a',ask.key,ask.asked)});
+ expect([blocks(card({...choice,waits_on_this:'The example build.'})),blocks(card(choice))]).toEqual([1,0]);
+});
+
+test('the crew pick and its reason sit on the choice they name, with no separate line under the choices',()=>{
+ const html=renderToStaticMarkup(createElement(Choices,{card:{lane:lane('a','build',[choice]),ask:choice,id:'x'},noteRef:createRef<HTMLInputElement>(),save:()=>{}}));
+ const buttons=html.split('</button>');
+ const pick=buttons.find(part=>part.includes('Search is faster.'))!;
+ expect(pick).toContain('Database');
+ expect(pick).toContain('crew pick');
+ expect(buttons.find(part=>part.includes('Files'))).not.toContain('crew pick');
+ expect(html).not.toContain('★ Search is faster.');
+});
+
+test('a weight picked during a check-in does not reorder the open deck: the order is the one the check-in dealt',()=>{
+ const f=fleet([lane('a','build',[choice,think])]);
+ const id=askInstance('a',choice.key,choice.asked);
+ expect(askDecks(f,'ok',{dealt:{},mine:{[id]:'deep'},pinned:new Set([id])}).map(keys)).toEqual([['pick-store','pick-host']]);
+ expect(askDecks(f,'ok',{dealt:{[id]:'deep'}}).map(keys)).toEqual([['pick-host','pick-store']]);
 });
 
 test('OK deals quick and think asks per context, lightest first; High deals think and deep asks per context, heaviest first',()=>{
@@ -51,7 +73,7 @@ test('one count for every lane, split by weight; sent and read-only cards leave 
  const f=fleet([lane('a','build',[choice,discussion,{...older,answerable:false}])]);
  const gone=new Set([askInstance('a','plan-scope',discussion.asked)]);
  expect(weightCounts(openCards(f))).toEqual({quick:1,think:0,deep:1});
- expect(askDecks(f,'low',{gone}).map(d=>[d.name,keys(d),d.readOnly])).toEqual([[QUICK_PULL,['pick-store'],1]]);
+ expect(askDecks(f,'low',{gone}).map(d=>[d.name,keys(d),d.readOnly])).toEqual([[QUICK_ANSWER,['pick-store'],1]]);
  expect(askDecks(f,'high',{gone})).toEqual([]);
 });
 

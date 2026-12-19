@@ -3,14 +3,14 @@ import type {SittingAnswer} from './sitting';
 import {askInstance,minutesSince} from './sitting';
 
 // The Ask decks (ADR 0011). The user checks in with their energy, Low, OK or High, and the page builds decks to match:
-// Low is one quick pull of the quick asks from every lane; OK and High have one deck per context (the lane's second
+// Low is one quick answer deck of the quick asks from every lane; OK and High have one deck per context (the lane's second
 // mate, or the lane itself when it has none). High is the deep session: the asks the user saved for it come first.
 // Each default below is one small rule, kept apart so later answers or a light agent can replace it.
 export type AskCard={lane:Lane;ask:Ask;id:string};
 export type Deck={name:string;cards:AskCard[];readOnly:number;returned:number;held:number};
 export type Energy='low'|'ok'|'high';
 export type Weight='quick'|'think'|'deep';
-export const QUICK_PULL='Quick pull',SAVED_DECK='Saved for this deep session';
+export const QUICK_ANSWER='Quick answer',SAVED_DECK='Saved for this deep session';
 export const ENERGY:Record<Energy,{label:string;words:string;weights:Weight[]}>={
  low:{label:'Low',words:'only quick asks',weights:['quick']},
  ok:{label:'OK',words:'quick and think asks',weights:['quick','think']},
@@ -46,8 +46,10 @@ export const contextOf=(lane:Lane)=>lane.secondMate||lane.name;
 const cardOf=(lane:Lane,ask:Ask):AskCard=>({lane,ask,id:askInstance(lane.id,ask.key,ask.asked)});
 const asked=(card:AskCard)=>{const t=Date.parse(card.ask.asked);return t>0?t:Infinity;}; // Go's zero time is unknown: last
 const oldest=(a:AskCard,b:AskCard)=>asked(a)-asked(b)||a.lane.name.localeCompare(b.lane.name);
-// Quick pull order: an ask that names crew work waiting on it first, then the oldest.
-const blockingFirst=(a:AskCard,b:AskCard)=>Number(!a.ask.waits_on_this)-Number(!b.ask.waits_on_this)||oldest(a,b);
+// How much a card blocks: 1 when it names crew work waiting on the user's answer, else 0.
+export const blocks=(card:AskCard)=>card.ask.waits_on_this?1:0;
+// Quick answer order: the most blocking card first, then the oldest.
+const blockingFirst=(a:AskCard,b:AskCard)=>blocks(b)-blocks(a)||oldest(a,b);
 
 // Every open card of a reading, with sent cards gone.
 export const openCards=(fleet:Fleet,gone:ReadonlySet<string>=new Set())=>fleet.stationLanes.flatMap(lane=>lane.asks.map(ask=>cardOf(lane,ask))).filter(card=>!gone.has(card.id));
@@ -58,18 +60,18 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={mine?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>};
+export type Picks={mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>};
 // Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
 function placeOf(card:AskCard,energy:Energy,{mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
  if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
  if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
- return energy==='low'?QUICK_PULL:contextOf(card.lane);
+ return energy==='low'?QUICK_ANSWER:contextOf(card.lane);
 }
-// The order of a deck's cards: forced cards first in the saved deck, blocking first in the quick pull,
+// The order of a deck's cards: forced cards first in the saved deck, most blocking first in the quick answer,
 // heaviest first at High and lightest first at OK; then the oldest.
-function orderFor(deck:string,energy:Energy,{mine={},deferred={}}:Picks){
- const points=(card:AskCard)=>POINTS[judge(card,mine).weight];
+function orderFor(deck:string,energy:Energy,{dealt={},deferred={}}:Picks){
+ const points=(card:AskCard)=>POINTS[judge(card,dealt).weight];
  if(deck===SAVED_DECK)return (a:AskCard,b:AskCard)=>Number(mustWork(b,deferred))-Number(mustWork(a,deferred))||oldest(a,b);
  if(energy==='low')return blockingFirst;
  const sign=energy==='high'?-1:1;
