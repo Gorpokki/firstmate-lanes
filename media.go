@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -49,13 +50,17 @@ var (
 
 // parseMedia reads a media list. A malformed item is dropped and the rest are kept; the list never drops its ask.
 func parseMedia(raw json.RawMessage, choices int) []AskMedia {
-	var items []AskMedia
+	var items []json.RawMessage
 	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
 		return nil
 	}
 	var out []AskMedia
-	for _, item := range items {
-		item.File, item.Caption, item.URL = filepath.ToSlash(strings.TrimSpace(item.File)), clean(item.Caption), ""
+	for _, rawItem := range items {
+		var item AskMedia
+		if json.Unmarshal(rawItem, &item) != nil {
+			continue
+		}
+		item.File, item.Caption, item.URL = path.Clean(filepath.ToSlash(strings.TrimSpace(item.File))), clean(item.Caption), ""
 		item.Kind = mediaKinds[strings.ToLower(filepath.Ext(item.File))]
 		if item.Kind == "" || !filepath.IsLocal(item.File) || strings.ContainsAny(item.File, "\\?#") || len(out) == maxMedia {
 			continue

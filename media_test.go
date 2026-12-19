@@ -15,10 +15,10 @@ import (
 const mediaTestRecord = `{"name":"Route plan","state":"needs you","now":"Waiting on the route.","start":"ASKED","history":[],
  "asks":[{"form":"choice","key":"route-1","question":"Which route?","reason":"The trip waits on it.","effort":"read","asked":"ASKED",
   "choices":[{"label":"North","effect":"Shorter."},{"label":"South","effect":"Sheltered."}],"explainer":"route-report",
-  "media":[{"file":"shots/north.png","choice":0,"caption":"North"},{"file":"shots/old.png","side":"before"},{"file":"shots/new.png","side":"after"},
+  "media":[{"file":"shots/north.png","choice":0,"caption":"North"},{"file":"shots/bad.png","choice":"0"},{"file":"shots/old.png","side":"before"},{"file":"shots/new.png","side":"after"},
    {"file":"clip.webm"},{"file":"mock/index.html","caption":"Clickable mock"},
    {"file":"../outside.png"},{"file":"/abs.png"},{"file":"notes.md"},{"file":"shots/north.png","choice":5},{"file":"clip.webm","choice":0}]}],
- "reports":[{"key":"route-report","title":"Route survey","summary":"Both routes, walked.\n- North is short","at":"ASKED","media":[{"file":"shots/new.png"}]},
+ "reports":[{"key":"route-report","title":"Route survey","summary":"Both routes, walked.\n- North is short","at":"ASKED","media":[{"file":"shots/new.png"},{"file":"./shots/report.png"},{"file":"shots/link.png"}]},
   {"key":"no-title","summary":"x","at":"ASKED"}]}`
 
 func mediaTestHome(t *testing.T, asked time.Time) (home, media string) {
@@ -40,6 +40,7 @@ func mediaTestHome(t *testing.T, asked time.Time) (home, media string) {
 		filepath.Join(media, "shots", "old.png"):          "png",
 		filepath.Join(media, "shots", "new.png"):          "png",
 		filepath.Join(media, "shots", "unnamed.png"):      "png",
+		filepath.Join(media, "shots", "report.png"):       "png",
 		filepath.Join(media, "clip.webm"):                 "webm",
 		filepath.Join(media, "mock", "index.html"):        "<p>mock</p>",
 		filepath.Join(mate, "data", "route", "clip.webm"): "mate webm",
@@ -103,11 +104,12 @@ func TestLaneMediaServesOnlyNamedFiles(t *testing.T) {
 	}
 	for path, want := range map[string]int{
 		"/lane-media/route/shots/north.png":    http.StatusOK,
+		"/lane-media/route/shots/report.png":   http.StatusOK, // named as ./shots/report.png, which the record cleans
 		"/lane-media/route/clip.webm":          http.StatusOK,
 		"/lane-media/route/mock/index.html":    http.StatusOK,
 		"/lane-media/mate%2Froute/clip.webm":   http.StatusOK,
-		"/lane-media/route/shots/unnamed.png":  http.StatusNotFound, // in the folder, but no record names it
-		"/lane-media/route/shots/link.png":     http.StatusNotFound,
+		"/lane-media/route/shots/unnamed.png":  http.StatusNotFound,          // in the folder, but no record names it
+		"/lane-media/route/shots/link.png":     http.StatusNotFound,          // named, but its link leaves the folder
 		"/lane-media/route/../outside.png":     http.StatusTemporaryRedirect, // the router cleans it to a path outside the route
 		"/lane-media/route/%2E%2E/outside.png": http.StatusNotFound,
 		"/lane-media/other/clip.webm":          http.StatusNotFound,
