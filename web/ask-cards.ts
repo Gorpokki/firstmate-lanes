@@ -26,6 +26,23 @@ export function standIn(ask:Ask):Omit<Judged,'mine'>{
  const n=ask.choices?.length??0;
  return {weight:'think',reason:n?`the crew marked it to read; ${n} choices`:'the crew marked it to read'};
 }
+// Room: how much room the user has now. A phone opens in Glance, quick cards only and 4 points; a desk browser in
+// Sitting, 8 points as before. One tap changes it; a pick lasts for this browser tab only.
+export type Room='glance'|'sitting';
+export const ROOM:Record<Room,{label:string;words:string;points:number}>={
+ glance:{label:'Glance',words:'quick cards only · up to 4 points',points:4},
+ sitting:{label:'Sitting',words:'8 points',points:8},
+};
+export const roomFor=({narrow,coarse}:{narrow:boolean;coarse:boolean}):Room=>narrow||coarse?'glance':'sitting';
+const ROOM_KEY='lanes.room';
+export function startRoom():Room{
+ let kept:string|null=null;
+ try{kept=globalThis.sessionStorage?.getItem(ROOM_KEY)??null;}catch{/* no session storage: guess from the device */}
+ if(kept==='glance'||kept==='sitting')return kept;
+ const m=(q:string)=>!!globalThis.matchMedia?.(q).matches;
+ return roomFor({narrow:m('(max-width: 700px)'),coarse:m('(pointer: coarse)')});
+}
+export const keepRoom=(room:Room)=>{try{sessionStorage.setItem(ROOM_KEY,room);}catch{/* the pick lasts for this page only */}};
 export const judge=(card:AskCard,mine:Weights):Judged=>mine[card.id]?{weight:mine[card.id],reason:'changed by you',mine:true}:{...standIn(card.ask),mine:false};
 // Sitting size: a deck stops for a send when its answers reach this many points, unless the user set a size by hand.
 export const POINTS:Record<Weight,number>={quick:1,think:2,deep:4},SITTING_POINTS=8;
@@ -66,10 +83,12 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>};
+export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>};
 // Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
-function placeOf(card:AskCard,energy:Energy,{mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
+// In Glance only quick cards are dealt, the saved ones too.
+function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
+ if(room==='glance'&&judge(card,mine).weight!=='quick')return null;
  if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
  if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
  return energy==='low'?QUICK_ANSWER:contextOf(card.lane);
@@ -120,9 +139,9 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
  return kept&&order.includes(kept)?kept:order.find(id=>!answered(id))??order[0]??null;
 };
 // A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
-export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number){
+export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS){
  const answered=deck.cards.filter(card=>answers[card.id]);
- return handSize?answered.length>=handSize:pointsOf(answered,mine)>=SITTING_POINTS;
+ return handSize?answered.length>=handSize:pointsOf(answered,mine)>=points;
 }
 
 // Kept in the browser, like the sitting size: the user's own weights, and how often each ask was deferred.

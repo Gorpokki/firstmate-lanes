@@ -35,7 +35,7 @@ func readFleet(reader *Reader, home string, look *lastLook) (Fleet, error) {
 		return Fleet{}, err
 	}
 	fleet := BuildFleet(lanes, time.Now())
-	if look != nil {
+	if fleet.Pace, err = reader.pace(lanes, fleet.UpdatedAt); err == nil && look != nil {
 		err = look.apply(&fleet)
 	}
 	return fleet, err
@@ -237,6 +237,7 @@ func main() {
 	reader.External = config.External
 	reader.receiptPath = filepath.Join(config.StateDir, "accepted-asks.json")
 	reader.readPath = filepath.Join(config.StateDir, "read-reports.json")
+	reader.pacePath = filepath.Join(config.StateDir, "ask-pace.json")
 	look := newLastLook(filepath.Join(config.StateDir, "last-look.json"))
 	service := &AnswerService{Reader: reader, Home: *home, Command: os.Getenv("FM_LANES_ANSWER_COMMAND"), SendCommand: os.Getenv("FM_LANES_SEND_COMMAND")}
 	m := model{r: reader, home: *home, every: *every, view: 1, answerService: service, look: look}

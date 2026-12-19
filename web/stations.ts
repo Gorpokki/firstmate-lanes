@@ -12,7 +12,10 @@ export const reportShelf=(lane:Lane,markedHere:ReadonlySet<string>=new Set())=>{
 };
 export type Ask={key:string;form:string;question?:string;topic?:string;step?:string;how?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;diagram?:Diagram;pictures?:{url:string;caption?:string}[];media?:Media[];explainer?:string;asked:string;answerable:boolean};
 export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;messageable?:boolean;asks:Ask[];reports?:Report[]};
-export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string};
+export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string;pace?:Pace};
+// The pace line: asks asked in the last seven days, asks that left the board in them, and when the oldest open ask was asked.
+export type Pace={new:number;closed:number;oldestAsked?:string};
+export const paceWords=(p:Pace,now=Date.now())=>`this week: ${p.new} new, ${p.closed} closed · oldest open: ${p.oldestAsked?ageWords(minutesSince(p.oldestAsked,now)):'none'}`;
 export function changedBoxLines(f:Fleet,fmt:(iso:string)=>string=iso=>new Date(iso).toLocaleString()):{look:string;none?:string}{
  if(!f.lastLookAt)return{look:'No last look saved yet'};
  return{look:`Last look: ${fmt(f.lastLookAt)}`,none:f.changedLanes.length?undefined:'No lane changed since your last look.'};

@@ -330,6 +330,9 @@ type Reader struct {
 	receiptPath string
 	reads       map[string]time.Time // read receipts of lane reports
 	readPath    string
+	pacePath    string // the seen-ask log behind the pace line; empty keeps it in memory
+	paceMu      sync.Mutex
+	seen        map[string]seenAsk
 	DropIn      string
 	External    string // the external ask directory; empty reads none
 	Beads       string // the read-only Beads ledger command; empty reads none
