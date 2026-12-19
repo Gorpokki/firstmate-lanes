@@ -27,7 +27,6 @@ export function standIn(ask:Ask):Omit<Judged,'mine'>{
  return {weight:'think',reason:n?`the crew marked it to read; ${n} choices`:'the crew marked it to read'};
 }
 export const judge=(card:AskCard,mine:Weights):Judged=>mine[card.id]?{weight:mine[card.id],reason:'changed by you',mine:true}:{...standIn(card.ask),mine:false};
-export const nextWeight=(w:Weight):Weight=>w==='quick'?'think':w==='think'?'deep':'quick';
 // Sitting size: a deck stops for a send when its answers reach this many points, unless the user set a size by hand.
 export const POINTS:Record<Weight,number>={quick:1,think:2,deep:4},SITTING_POINTS=8;
 export const pointsOf=(cards:readonly AskCard[],mine:Weights)=>cards.reduce((n,card)=>n+POINTS[judge(card,mine).weight],0);
@@ -40,6 +39,8 @@ export const mustWork=(card:AskCard,deferred:Deferrals)=>{
  const n=deferred[card.id]??0;
  return n>=DEFER_CAP||(n>=1&&minutesSince(card.ask.asked)>=WAIT_CAP_DAYS*24*60);
 };
+export const mustWorkNow=(card:AskCard,deferred:Deferrals,answered:boolean)=>!answered&&mustWork(card,deferred);
+export const overdueCount=(cards:readonly AskCard[],deferred:Deferrals)=>cards.filter(card=>card.ask.answerable&&mustWork(card,deferred)).length;
 
 export const contextOf=(lane:Lane)=>lane.secondMate||lane.name;
 const cardOf=(lane:Lane,ask:Ask):AskCard=>({lane,ask,id:askInstance(lane.id,ask.key,ask.asked)});
@@ -57,11 +58,12 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={mine?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>};
-// Where a card goes for one energy level: a deferred card waits for High's first deck; null leaves it out.
-function placeOf(card:AskCard,energy:Energy,{mine={},deferred={}}:Picks){
- if(deferred[card.id])return energy==='high'?SAVED_DECK:null;
- if(!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
+export type Picks={mine?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>};
+// Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
+// waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
+function placeOf(card:AskCard,energy:Energy,{mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
+ if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
+ if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
  return energy==='low'?QUICK_PULL:contextOf(card.lane);
 }
 // The order of a deck's cards: forced cards first in the saved deck, blocking first in the quick pull,

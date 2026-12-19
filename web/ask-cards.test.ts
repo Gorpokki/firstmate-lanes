@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,openCards,pointsOf,QUICK_PULL,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_PULL,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {askInstance} from './sitting';
 import {AskCards} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -85,4 +85,35 @@ test('a deck shows the card the user moved to, else its first open card; null is
  const order=['a','b','c'],answered=(id:string)=>id==='a';
  expect([currentId(order,undefined,answered),currentId(order,'c',answered),currentId(order,'gone',answered),currentId(order,null,answered),currentId(order,undefined,()=>true)]).toEqual(['b','c','b',null,'a']);
  expect(energyCounts(null,{})).toEqual({low:0,ok:0,high:0});
+});
+
+test('a card put off during a High check-in waits for the next High check-in: out of its deck and count until then',()=>{
+ const f=fleet([lane('a','build',[choice,think])]);
+ const id=askInstance('a',choice.key,choice.asked),deferred={[id]:1},putOff=new Set([id]);
+ expect(askDecks(f,'high',{deferred,putOff}).map(d=>[d.name,keys(d)])).toEqual([['build',['pick-host']]]);
+ expect(energyCounts(f,{deferred,putOff})).toEqual({low:0,ok:1,high:1});
+ expect(askDecks(f,'high',{deferred}).map(d=>[d.name,keys(d)])).toEqual([[SAVED_DECK,['pick-store']],['build',['pick-host']]]);
+});
+
+test('a weight the user picks keeps the card in its open deck for the rest of the check-in',()=>{
+ const f=fleet([lane('a','build',[choice])]);
+ const id=askInstance('a',choice.key,choice.asked),mine={[id]:'deep' as const};
+ expect(askDecks(f,'low',{mine}).map(keys)).toEqual([]);
+ expect(askDecks(f,'low',{mine,pinned:new Set([id])}).map(keys)).toEqual([['pick-store']]);
+});
+
+test('a card past the defer cap is held until it is answered: a card deferred once and not yet old is not held',()=>{
+ const fresh={...choice,key:'fresh-pick',asked:new Date().toISOString()};
+ const card={lane:lane('a','build',[fresh]),ask:fresh,id:askInstance('a',fresh.key,fresh.asked)};
+ expect([mustWorkNow(card,{[card.id]:2},false),mustWorkNow(card,{[card.id]:2},true),mustWorkNow(card,{[card.id]:1},false)]).toEqual([true,false,false]);
+});
+
+test('the overdue count names the deferred asks past the cap, and none of them is forced into Low or OK',()=>{
+ const fresh={...choice,key:'fresh-pick',asked:new Date().toISOString()},twice={...choice,key:'twice-pick',asked:new Date().toISOString()},waited={...choice,key:'waited-pick'};
+ const f=fleet([lane('a','build',[fresh,twice,waited])]);
+ const id=(ask:Ask)=>askInstance('a',ask.key,ask.asked);
+ const deferred={[id(fresh)]:1,[id(twice)]:2,[id(waited)]:1};
+ expect(overdueCount(openCards(f),deferred)).toBe(2);
+ expect(askDecks(f,'low',{deferred}).map(keys)).toEqual([]);
+ expect(askDecks(f,'ok',{deferred}).map(keys)).toEqual([]);
 });

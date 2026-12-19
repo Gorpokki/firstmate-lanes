@@ -101,8 +101,8 @@ The Low deck of the quick asks from every lane, and a High check-in, whose first
 _Avoid_: low energy, high energy
 
 **Work-through card**:
-A deferred card that has reached the defer limit: it comes after a break and cannot be deferred again.
-_Avoid_: forced card, overdue
+A deferred card past the defer limit, or one deferred once that has waited seven days since it was asked: it comes after a break, cannot be deferred again, and is not passed until it has an answer. Every check-in counts these as overdue.
+_Avoid_: forced card
 
 **Think later**:
 Moves a card to the end of its deck, for the user to come back to before the deck ends.
