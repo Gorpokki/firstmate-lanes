@@ -20,16 +20,15 @@ function Page({m}:{m:Media}){
  </div>;
 }
 export function MediaList({items}:{items?:Media[]}){
- const all=shown(items),pics=all.filter(m=>m.kind==='picture'&&!m.side),before=all.find(m=>m.side==='before'),after=all.find(m=>m.side==='after');
+ const all=shown(items),before=all.find(m=>m.side==='before'),after=all.find(m=>m.side==='after'),pair=before&&after?[before,after]:[],
+  pics=all.filter(m=>m.kind==='picture'&&!pair.includes(m)),videos=all.filter(m=>m.kind==='video'&&!pair.includes(m));
  if(!all.length)return null;
  return <div className="media">
   {!!pics.length&&<div className="apics" aria-label="Pictures">{pics.map((m,i)=><Picture key={m.url} m={m} i={i}/>)}</div>}
-  {before&&after&&<div className="mpair" aria-label="Before and after">{[before,after].map(m=><figure key={m.url}><span className="mkind">{m.side}</span>
+  {!!pair.length&&<div className="mpair" aria-label="Before and after">{pair.map(m=><figure key={m.url}><span className="mkind">{m.side}</span>
    {m.kind==='video'?<video src={m.url} controls preload="metadata" playsInline/>:<a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.caption||m.side} loading="lazy"/></a>}
    {m.caption&&<figcaption>{m.caption}</figcaption>}</figure>)}</div>}
-  {all.filter(m=>m.kind==='video'&&!(before&&after&&m.side)).map(m=><figure key={m.url} className="mvideo"><video src={m.url} controls preload="metadata" playsInline/>{m.caption&&<figcaption>{m.caption}</figcaption>}</figure>)}
-  {/* a side with no partner shows as a plain picture */}
-  {!(before&&after)&&all.filter(m=>m.kind==='picture'&&m.side).map((m,i)=><div key={m.url} className="apics"><Picture m={m} i={i}/></div>)}
+  {videos.map(m=><figure key={m.url} className="mvideo"><video src={m.url} controls preload="metadata" playsInline/>{m.caption&&<figcaption>{m.caption}</figcaption>}</figure>)}
   {all.filter(m=>m.kind==='page').map(m=><Page key={m.url} m={m}/>)}
  </div>;
 }
