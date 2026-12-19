@@ -16,6 +16,8 @@ type Fleet struct {
 	ChangedLanes    []string      `json:"changedLanes"`
 	LastLookAt      *time.Time    `json:"lastLookAt,omitempty"` // when the last look was saved; absent when none exists
 	BeadsError      string        `json:"beadsError,omitempty"` // the Beads ledger read failed; fleet evidence still counts
+	PaceError       string        `json:"paceError,omitempty"`
+	Pace            Pace          `json:"pace"`
 }
 
 func BuildFleet(lanes []Lane, at time.Time) Fleet {

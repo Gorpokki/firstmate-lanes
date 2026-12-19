@@ -92,6 +92,14 @@ _Avoid_: effort score, size
 The first question on the Ask decks page: Low, OK or High. Each level deals its own decks.
 _Avoid_: mood, mode
 
+**Room**:
+How much room the user has now, on the Ask decks page: **Glance**, quick cards only and up to 4 points, or **Sitting**, 8 points. A phone opens in Glance and a desk browser in Sitting; one tap changes it for the open tab. The room named Sitting is not a sitting: it sets how big each sitting is.
+_Avoid_: mode, context
+
+**Pace line**:
+One line on the Ask decks page: how many asks were asked and how many left the board in the last seven days, and how old the oldest open ask is.
+_Avoid_: stats, velocity, burndown
+
 **Deck**:
 The asks of one context, or the quick answer deck, dealt for one energy level on the Ask decks page and worked one card at a time.
 _Avoid_: stack, pile, group

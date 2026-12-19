@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ageWords,freshness,returnedWords,type Fleet} from './stations';
+import {ageWords,freshness,paceWords,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,SITTING_POINTS,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -26,6 +26,20 @@ const WEIGHTS:Weight[]=['quick','think','deep'];
 // The size set by hand wins over the points: the one-lane size for a deck from one lane, the mixed size otherwise.
 const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
 
+const ROOMS=Object.keys(ROOM) as Room[];
+// The room the page opened in, guessed from the device; one tap picks the other.
+function RoomRow({room,pick}:{room:Room;pick:(r:Room)=>void}){
+ return <div className="ad-rooms" role="group" aria-label="Room">
+  <span className="lab">Room</span>
+  {ROOMS.map(r=><button key={r} className="ad-room" aria-pressed={r===room} onClick={()=>pick(r)}>{ROOM[r].label}</button>)}
+  <small className="ad-dim">{ROOM[room].words}</small>
+ </div>;
+}
+// The pace line, or why it is missing.
+function PaceLines({fleet}:{fleet:Fleet|null}){
+ return <>{fleet?.pace&&<p className="ad-pace ad-dim" role="status">{paceWords(fleet.pace)}</p>}
+  {fleet?.paceError&&<p role="alert">{fleet.paceError}</p>}</>;
+}
 // Opening the page: how much energy now. Each row says what it deals and how many cards.
 function CheckIn({counts,pick}:{counts:Record<Energy,number>;pick:(e:Energy)=>void}){
  return <section className="ad-checkin" aria-label="Energy check-in">
@@ -193,13 +207,13 @@ export function DeckList({shown,energy,counts,answers,mine,started,locked,checkI
 }
 
 // An open deck's head: its name, where the user is, which cards are answered, and how full the sitting is.
-type HeadProps={deck:Deck;order:string[];cur:string|null;answers:Answers;later:ReadonlySet<string>;mine:Weights;leave?:()=>void};
-function DeckHead({deck,order,cur,answers,later,mine,leave}:HeadProps){
+type HeadProps={deck:Deck;order:string[];cur:string|null;answers:Answers;later:ReadonlySet<string>;mine:Weights;points:number;leave?:()=>void};
+function DeckHead({deck,order,cur,answers,later,mine,points,leave}:HeadProps){
  const answered=deck.cards.filter(c=>answers[c.id]),size=handSize(deck),pos=cur?order.indexOf(cur)+1:order.length;
  const pip=(id:string)=>[answers[id]&&'done',id===cur&&'cur',later.has(id)&&'later'].filter(Boolean).join(' ');
  return <div className="ad-focushead"><h2>{deck.name}</h2>{order.length>0&&<><span className="ad-pos">{Math.min(pos,order.length)} of {order.length}</span>
   <span className="ad-pips" role="img" aria-label={`${answered.length} of ${order.length} answered`}>{order.map(id=><i key={id} className={pip(id)}/>)}</span>
-  <span className="ad-dim">{size?`${answered.length} of ${size} cards`:`${pointsOf(answered,mine)} of ${SITTING_POINTS} points`}</span></>}
+  <span className="ad-dim">{size?`${answered.length} of ${size} cards`:`${pointsOf(answered,mine)} of ${points} points`}</span></>}
   {leave&&<button className="ad-link" onClick={leave}>leave<K k="esc"/></button>}</div>;
 }
 
@@ -256,6 +270,8 @@ function laterShown(deck:Deck|undefined,later:ReadonlySet<string>,deferred:Defer
 type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
 // A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
 export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
+// Whether the open deck's sitting is full, with the points the room allows.
+const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points);
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
@@ -270,7 +286,7 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
  const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
- const full=!!deck&&sittingFull(deck,answers,mine,handSize(deck));
+ const full=sittingDone(deck,answers,mine,pickState.room);
  const shownLater=laterShown(deck,later,deferred);
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
@@ -282,10 +298,11 @@ function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred
 }
 
 export function AskCards({fleet,error,onConfirm}:Props){
- const [energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
+ const [room,setRoom]=useState<Room>(startRoom),[energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const pickState={mine,dealt,deferred,gone,putOff,pinned};
+ const pickState={room,mine,dealt,deferred,gone,putOff,pinned};
+ const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
@@ -318,10 +335,11 @@ export function AskCards({fleet,error,onConfirm}:Props){
    <span className="ad-dim">{fleet?freshness(fleet.updatedAt):''}</span>
    <a className="ad-link" href="/">back to the board</a>
   </header>
+  <PaceLines fleet={fleet}/>
   {error&&<p role="alert">{error}</p>}
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>
-   <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={shownLater} mine={mine} leave={held||halted?undefined:leave}/>
+   <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={shownLater} mine={mine} points={ROOM[room].points} leave={held||halted?undefined:leave}/>
    {needsBreak?<BreakFirst card={card!} answered={answeredHere} ready={rest} stop={stop}/>
    :card?<>
     <FocusCard key={card.id} card={card} given={answers[card.id]} later={shownLater.has(card.id)} deferred={deferred[card.id]??0} forced={forced} mine={mine} noteRef={noteRef} ownRef={ownRef} save={save} weigh={weigh}/>
@@ -329,7 +347,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
     <p className="ad-dim">A pick marks the card; Next moves on. Nothing goes to Firstmate until you send.</p>
    </>:<DeckEnd deck={deck} answers={answers} full={full} delivery={delivery[deck.name]} sending={sending} error={sendError} canSend={!!onConfirm} next={next} left={total} halted={halted} send={send} goTo={goTo} openNext={openNext} leave={leave}/>}
   </section>
-  :<Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home>}
+  :<><RoomRow room={room} pick={pickRoom}/><Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home></>}
  </main>;
 }
 
@@ -356,6 +374,12 @@ const CSS=`
 .ad-energy small{grid-row:2;color:var(--dim);font-size:16px}
 .ad-energy span{grid-column:2;grid-row:1/3;font:600 16px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;color:var(--peach)}
 .ad-energy kbd.k{grid-column:3;grid-row:1/3}
+.ad-rooms{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ad-rooms .lab{color:var(--dim);font:600 15px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;margin-right:6px}
+.ad-room{background:none;color:#FFF4DC;border:1.5px solid #7E7468;border-radius:999px;padding:10px 20px;min-height:44px;font:600 16px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.ad-room[aria-pressed=true]{background:var(--peach);border-color:var(--peach);color:#1A1410}
+.ad-room:focus-visible{outline:2px solid #FFF4DC;outline-offset:2px}
+.ad-pace{margin-top:-8px}
 .ad-energynow{margin:0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:17px;color:var(--dim)}
 .ad-energynow b{color:#FFF4DC;font:600 20px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase}
 .ad-weight{margin:0;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
