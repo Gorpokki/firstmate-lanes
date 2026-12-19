@@ -25,6 +25,7 @@ type StationLane struct {
 	History       []StationChange   `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
 	HistoryLines  int               `json:"historyLines"`
 	Asks          []StationAsk      `json:"asks"`
+	Reports       []LaneReport      `json:"reports,omitempty"` // the lane's reports shelf, read ones included
 	Start         time.Time         `json:"start"`
 	Ticket        *LaneRecordLink   `json:"ticket,omitempty"`
 	InvalidAsks   int               `json:"invalidAsks"`
@@ -108,12 +109,14 @@ func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 		out.Name = l.Title
 		out.Start, out.Ticket = l.Record.Start, l.Record.Ticket
 		out.Now = l.Record.Now
+		out.Reports = shelfReports(l)
 		for _, ask := range l.Record.Asks {
 			if !ask.Asked.IsZero() && ask.Asked.Before(at.Add(-7*24*time.Hour)) && !(l.CurrentCaptainHold && ask.Key == l.ID) && l.External == "" {
 				hidden.Asks++
 				continue
 			}
 			ask.Answerable = (l.OwnerDir != "" || l.External != "") && nativeTaskKey(ask.Key)
+			ask.Media = mediaURLs(ask.Media, l.ID, l.MediaDir != "")
 			out.Asks = append(out.Asks, ask)
 		}
 	}

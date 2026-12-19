@@ -38,6 +38,11 @@ func (r *Reader) loadReceipts() error {
 		return err
 	}
 	r.accepted = receipts
+	if r.readPath != "" {
+		if r.reads, err = readReceipts(r.readPath); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 func receiptID(home, lane, key string) string {
@@ -57,26 +62,35 @@ func (r *Reader) acknowledge(home, lane, key string, asked time.Time) error {
 	if r.receiptPath == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(r.receiptPath), 0700); err != nil {
-		return err
-	}
-	lock, err := os.OpenFile(r.receiptPath+".lock", os.O_CREATE|os.O_RDWR, 0600)
+	receipts, err := storeReceipt(r.receiptPath, id, asked)
 	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		return err
-	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-	receipts, err := readReceipts(r.receiptPath)
-	if err != nil {
-		return err
-	}
-	receipts[id] = asked
-	if err = writePrivateJSON(r.receiptPath, receipts); err != nil {
 		return err
 	}
 	r.accepted = receipts
 	return nil
+}
+
+// storeReceipt adds one receipt to the file at path under a file lock and returns every receipt it now holds.
+func storeReceipt(path, id string, at time.Time) (map[string]time.Time, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return nil, err
+	}
+	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	receipts, err := readReceipts(path)
+	if err != nil {
+		return nil, err
+	}
+	receipts[id] = at
+	if err = writePrivateJSON(path, receipts); err != nil {
+		return nil, err
+	}
+	return receipts, nil
 }

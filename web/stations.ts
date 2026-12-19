@@ -2,8 +2,16 @@ import type {Diagram} from './ask-diagram';
 import {shownText} from './display-text';
 export type Decision={key:string;at:string;text:string;hold?:boolean};
 export type Link={id:string;title:string;url:string};
-export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;diagram?:Diagram;pictures?:{url:string;caption?:string}[];asked:string;answerable:boolean};
-export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[]};
+// A picture, video or page from the lane's media folder (ADR 0009); url is absent when the lane has no folder.
+export type Media={file:string;kind:'picture'|'video'|'page';caption?:string;choice?:number;side?:'before'|'after';url?:string};
+export type Report={key:string;title:string;summary:string;at:string;media?:Media[];diagram?:Diagram;read:boolean};
+// The lane's reports shelf: the unread reports, newest first. A report marked read here leaves the shelf before the next reading.
+export const reportShelf=(lane:Lane,markedHere:ReadonlySet<string>=new Set())=>{
+ const read=(r:Report)=>r.read||markedHere.has(`${lane.id}|${r.key}|${r.at}`);
+ return (lane.reports||[]).toSorted((a,b)=>(knownTime(b.at)||0)-(knownTime(a.at)||0)).filter(r=>!read(r));
+};
+export type Ask={key:string;form:string;question?:string;topic?:string;must_decide?:string[];reason:string;choices?:{label:string;effect:string}[];pick?:number;pick_reason?:string;no_pick_reason?:string;effort:string;detail?:string;tickets?:Link[];pull_requests?:Link[];grill_pages?:Link[];waits_on_this?:string;diagram?:Diagram;pictures?:{url:string;caption?:string}[];media?:Media[];explainer?:string;asked:string;answerable:boolean};
+export type Lane={id:string;name:string;title?:string;kind?:string;home:string;secondMate:string;state:string;sourceState?:string;shipping?:boolean;shipState?:string;bead?:string;now:string;updatedAt?:string;start?:string;ticket?:Link;invalidAsks?:number;decisions?:Decision[];returnedSince?:string;heldSince?:string;held?:number;holdNote?:string;historyLines?:number;asks:Ask[];reports?:Report[]};
 export type Fleet={beadsError?:string;updatedAt:string;stationLanes:Lane[];hiddenAsks:number;hiddenDecisions:number;autonomyShare:number;changedLanes:string[];lastLookAt?:string};
 export function changedBoxLines(f:Fleet,fmt:(iso:string)=>string=iso=>new Date(iso).toLocaleString()):{look:string;none?:string}{
  if(!f.lastLookAt)return{look:'No last look saved yet'};

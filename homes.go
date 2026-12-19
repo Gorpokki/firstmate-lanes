@@ -86,7 +86,7 @@ func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 			for i := range local {
 				local[i].ID = "local/" + local[i].ID
 				local[i].Home = "local"
-				local[i].OwnerDir = ""
+				local[i].OwnerDir, local[i].MediaDir = "", ""
 			}
 			out = append(out, local...)
 		} else if !os.IsNotExist(err) {
@@ -99,6 +99,7 @@ func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 	}
 	out = append(out, external...)
 	r.removeAccepted(out)
+	r.markReports(out)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	for i := 1; i < len(out); i++ {
 		if out[i].ID == out[i-1].ID {

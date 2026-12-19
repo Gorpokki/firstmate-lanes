@@ -131,3 +131,19 @@ _Avoid_: mirrored ask, imported ask
 **Build state**:
 How far the ship of a lane is built; it shows the status of the lane.
 _Avoid_: progress
+
+**Media**:
+The pictures, videos and pages that an ask or a report shows, from the lane's media folder.
+_Avoid_: attachments, assets
+
+**Report**:
+A finished-work report or explainer that a crew puts on its lane; it stays unread on the reports shelf until the user marks it read.
+_Avoid_: summary, write-up
+
+**Reports shelf**:
+The fold on the Lane station that lists a lane's unread reports, newest first.
+_Avoid_: report inbox, reports tab
+
+**Explainer**:
+A report that an ask names, so that its card shows the report above the ask.
+_Avoid_: attachment, context

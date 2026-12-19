@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,6 +21,7 @@ type LaneRecord struct {
 	Ticket  *LaneRecordLink    `json:"ticket,omitempty"`
 	History []LaneRecordChange `json:"history"`
 	Asks    []LaneRecordAsk    `json:"asks"`
+	Reports []LaneReport       `json:"reports,omitempty"`
 }
 
 type LaneRecordChange struct {
@@ -59,7 +61,9 @@ type LaneRecordAsk struct {
 	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
 	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
 	Diagram      *AskDiagram        `json:"diagram,omitempty"`
-	Pictures     []AskPicture       `json:"pictures,omitempty"` // set only for external asks, whose pictures the board serves
+	Pictures     []AskPicture       `json:"pictures,omitempty"`  // set only for external asks, whose pictures the board serves
+	Media        []AskMedia         `json:"media,omitempty"`     // pictures, videos and pages from the lane's media folder (ADR 0009)
+	Explainer    string             `json:"explainer,omitempty"` // the key of a report of the same record, shown as the card's body
 	Asked        time.Time          `json:"asked"`
 	Answerable   bool               `json:"answerable"`
 }
@@ -71,7 +75,8 @@ func ParseLaneRecord(data []byte) (LaneRecord, int, error) {
 	type recordFields LaneRecord
 	input := struct {
 		*recordFields
-		Asks []json.RawMessage `json:"asks"`
+		Asks    []json.RawMessage `json:"asks"`
+		Reports []json.RawMessage `json:"reports"`
 	}{recordFields: (*recordFields)(&record)}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if err := dec.Decode(&input); err != nil {
@@ -104,6 +109,12 @@ func ParseLaneRecord(data []byte) (LaneRecord, int, error) {
 		valid = append(valid, ask)
 	}
 	record.Asks = valid
+	record.Reports = parseReports(input.Reports)
+	for i := range record.Asks { // an explainer must name a report of this record
+		if !slices.ContainsFunc(record.Reports, func(r LaneReport) bool { return r.Key == record.Asks[i].Explainer }) {
+			record.Asks[i].Explainer = ""
+		}
+	}
 	return record, invalid, nil
 }
 
@@ -144,6 +155,7 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	input := struct {
 		*askFields
 		Diagram json.RawMessage `json:"diagram"`
+		Media   json.RawMessage `json:"media"`
 	}{askFields: (*askFields)(&ask)}
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return ask, false
@@ -173,7 +185,8 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 		}
 	}
 	ask.Diagram = parseAskDiagram(input.Diagram, len(ask.Choices))
-	ask.Pictures = nil // a lane record has no picture directory
+	ask.Media = parseMedia(input.Media, len(ask.Choices)) // a malformed item drops that item, never the ask
+	ask.Pictures = nil                                    // a lane record has no picture directory
 	return ask, validLaneRecordAsk(ask)
 }
 
