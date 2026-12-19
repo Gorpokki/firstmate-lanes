@@ -366,6 +366,7 @@ Inputs:
 - `data/backlog.md`: titles, kinds and captain holds.
 - `data/secondmates.md`: registered second mates and their `home:` locations, relative to the main home or absolute.
 - The configured drop-in root's `lanes/*.lane.json`: local, read-only lanes using the same parser and station projection. These are never answer-command destinations.
+- The configured external ask directory's `asks/*.json` and `answers/*.json` (see [External asks](#external-asks)).
 
 A malformed present lane record fails the whole fleet read, without falling back to conflicting status data. CLI and web errors identify the source file or home and preserve the underlying cause.
 Malformed individual asks are omitted and counted without hiding valid asks in that record.
@@ -392,7 +393,7 @@ Web reveal follows each mesh's own width and includes partially covered edge cel
 Application state lives outside homes in `$XDG_STATE_HOME/fmlanes`, or the user's `.local/state/fmlanes` when that variable is unset.
 The default drop-in root is its `dropins` directory.
 The app creates owner-only `models/` and `lanes/` directories there.
-A `config.json` in application state, or an external file selected by `FM_LANES_CONFIG`, may set `drop_in`, `models` and `ships`.
+A `config.json` in application state, or an external file selected by `FM_LANES_CONFIG`, may set `drop_in`, `models`, `ships` and `external_asks` (see [External asks](#external-asks)).
 Relative configuration locations resolve beside that configuration file.
 `--drop-in` overrides the drop-in root; `--ships` selects a converted pool and its parent source root.
 Keep this configuration and all personal model inputs outside version control.
@@ -410,6 +411,8 @@ State, drop-in creation and configured conversion output are rejected inside kno
 3. Invoke the installed `bin/fm-captain-hold.sh answers --source fm-lanes` once per owning home, setting `FM_HOME` for that batch.
 4. Send the existing tab-separated key/answer/label contract on stdin; never invoke a shell with answer text. An ask with a `close` mode adds it as a fourth field; an ask without one sends three, and the intake closes it as done.
 5. Report actual `closed`, `skipped` and `refused` command results. Exit success alone is not acceptance. There is no automatic retry.
+
+An answer to an [external ask](#external-asks) is not sent to the intake: the board writes its answer file instead.
 
 `FM_LANES_ANSWER_COMMAND` can select another installed intake executable, including a deterministic stand-in for isolated verification.
 Unconfirmed requests never invoke it.
@@ -537,6 +540,52 @@ Do not edit a certificate to force a model through.
 
 Public converter checks construct unequal-axis tetrahedra, open surfaces and missing-face regressions; no external model fixture is required.
 The normal runtime configuration can privately preload a local pool without publishing its inventory or locations.
+
+## External asks
+
+Another tool can show its own open questions on the board as asks (ADR 0008).
+Set `external_asks` in the configuration to a directory outside every home. The board reads two folders in it:
+
+- `asks/<key>.json`: one open question. The other tool writes it, and writes a new file to change it.
+- `answers/<key>.json`: the answer to that question. When this file exists, the ask is closed and leaves the board.
+
+An ask file is one ask object, as in a [lane record](#structured-lane-records), with two more fields:
+
+```json
+{
+  "lane": "Route planning",
+  "form": "choice",
+  "key": "route-1",
+  "question": "Which route should the trip use?",
+  "reason": "The trip plan waits on the route.",
+  "detail": "Synthetic context, shown on the card.",
+  "choices": [
+    {"label": "North", "effect": "Use the shorter route."},
+    {"label": "South", "effect": "Use the sheltered route."}
+  ],
+  "pick": 1,
+  "pick_reason": "The sender recommends it.",
+  "effort": "read",
+  "asked": "2026-01-01T09:00:00Z",
+  "pictures": [{"file": "pictures/south.svg", "caption": "South route"}]
+}
+```
+
+- `lane` is required, at most 80 characters. Asks with the same `lane` share one lane on the board, with the ID `external/<lane in lowercase, with dashes>`.
+- `key` must match the file name, without `.json`.
+- `pictures` is optional: up to 8 PNG, JPEG, GIF, WebP or SVG files, each a path relative to the directory, with an optional `caption`. A picture outside the directory is not served. The card shows each picture under the reason; a click opens it full size.
+- `detail` shows on the card under the reason. An ask in a lane record shows its `detail` the same way. The card keeps the line breaks of `reason` and `detail`, so a list stays a list; the text is never read as HTML. The terminal shows each on one line.
+- An external ask stays on the board until it is answered, whatever its age.
+- A file that is not a valid ask is left out. When its `lane` can be read, its lane counts it with the asks the crew must fix.
+
+An answer sent from the Ask station writes `answers/<key>.json` once, through a temporary file and a link, so a second answer to the same key is refused:
+
+```json
+{"key": "route-1", "kind": "choice", "choice": 1, "text": "South: Use the sheltered route.", "asked": "2026-01-01T09:00:00Z", "answered_at": "2026-01-01T10:00:00Z"}
+```
+
+`kind` is `choice`, `own`, `skip` or `grill`, as in a sitting; `choice` is present only for a choice. `text` is the words the intake would get.
+The other tool reads answer files it did not write, and writes an answer file when the question is answered on its side. The board writes nothing else in the directory and never deletes a file.
 
 ## Quality checks
 

@@ -10,9 +10,11 @@ import (
 )
 
 type runtimeConfig struct {
-	DropIn   string `json:"drop_in"`
-	Ships    string `json:"ships"`
-	Models   string `json:"models"`
+	DropIn string `json:"drop_in"`
+	Ships  string `json:"ships"`
+	Models string `json:"models"`
+	// External is the external ask directory (external_asks); empty reads none.
+	External string `json:"external_asks"`
 	StateDir string `json:"-"`
 	// Recordings is the directory --recordings names; empty serves the built-in samples.
 	Recordings string `json:"-"`
@@ -34,8 +36,8 @@ func loadRuntimeConfig(dropIn, ships string) (runtimeConfig, error) {
 	if err = runtimeConfigApplyFlags(&config, dropIn, ships); err != nil {
 		return config, err
 	}
-	for _, p := range []*string{&config.DropIn, &config.Models, &config.Ships} {
-		if !filepath.IsAbs(*p) {
+	for _, p := range []*string{&config.DropIn, &config.Models, &config.Ships, &config.External} {
+		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(filepath.Dir(path), *p)
 		}
 	}
@@ -107,6 +109,9 @@ func (c runtimeConfig) protectHomes(home string) error {
 	targets := []string{c.StateDir}
 	if c.DropIn != "" {
 		targets = append(targets, filepath.Join(c.DropIn, "models"), filepath.Join(c.DropIn, "lanes"))
+	}
+	if c.External != "" {
+		targets = append(targets, c.External)
 	}
 	for _, path := range targets {
 		target, err := canonicalTarget(path)

@@ -93,6 +93,11 @@ func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 			return nil, err
 		}
 	}
+	external, err := LoadExternalAsks(r.External)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, external...)
 	r.removeAccepted(out)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	for i := 1; i < len(out); i++ {
@@ -104,6 +109,9 @@ func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 }
 
 func laneSource(l Lane) string {
+	if l.External != "" {
+		return "external asks " + l.External
+	}
 	if l.OwnerDir == "" {
 		return "drop-in file " + strings.TrimPrefix(l.ID, "local/") + ".lane.json"
 	}

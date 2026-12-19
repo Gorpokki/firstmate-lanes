@@ -59,6 +59,7 @@ type LaneRecordAsk struct {
 	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
 	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
 	Diagram      *AskDiagram        `json:"diagram,omitempty"`
+	Pictures     []AskPicture       `json:"pictures,omitempty"` // set only for external asks, whose pictures the board serves
 	Asked        time.Time          `json:"asked"`
 	Answerable   bool               `json:"answerable"`
 }
@@ -154,9 +155,10 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	if err := json.Unmarshal(raw, &supplied); err != nil || (len(supplied.Close) > 0 && ask.Close != "done" && ask.Close != "release") {
 		return ask, false
 	}
-	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.Reason, &ask.PickReason, &ask.NoPickReason, &ask.Detail, &ask.WaitsOnThis} {
+	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.PickReason, &ask.NoPickReason, &ask.WaitsOnThis} {
 		*value = clean(*value)
 	}
+	ask.Reason, ask.Detail = cleanLines(ask.Reason), cleanLines(ask.Detail) // a card keeps their lines and lists
 	for i := range ask.MustDecide {
 		ask.MustDecide[i] = clean(ask.MustDecide[i])
 	}
@@ -171,6 +173,7 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 		}
 	}
 	ask.Diagram = parseAskDiagram(input.Diagram, len(ask.Choices))
+	ask.Pictures = nil // a lane record has no picture directory
 	return ask, validLaneRecordAsk(ask)
 }
 

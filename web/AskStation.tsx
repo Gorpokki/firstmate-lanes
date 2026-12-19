@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {LastWord} from './display-text';
+import {AskExtras,LastWord} from './display-text';
 import {ageWords,returnedWords,stateColors,type Fleet,type Lane,type Link} from './stations';
 import {AgeBar} from './ListStation';
 import {assignedShip,type ShipMesh} from './mesh-catalog';
@@ -65,6 +65,7 @@ function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,
     {ask.form==='discussion'&&!!ask.must_decide?.length&&<ul className="must" aria-label="Must decide">{ask.must_decide.map((decision,i)=><li key={`${i}-${decision}`}>{decision}</li>)}</ul>}
    </div>
    {/* the ask's own drawing, when the crew sent one: a choice under the pointer or focus marks its path */}
+   <AskExtras ask={ask}/>
    {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
    {raw&&<pre className="raw">{JSON.stringify(ask,(key,value)=>key==='answerable'?undefined:value,2)}</pre>}
    <div className="opts col">
@@ -213,7 +214,7 @@ const CSS=`
 .ask .qa{display:flex;flex-direction:column;gap:14px}
 .frame.v-ask .ask .card:not(.calm) .qa{min-height:150px;justify-content:center}
 .ask .q{font:500 38px/1.16 var(--body);margin:0;max-width:23em;text-wrap:balance;color:#FFF4DC}
-.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em}
+.ask .why{margin:0;color:var(--dim);font-size:19px;max-width:44em;white-space:pre-line}
 .ask .results{padding-left:1.2em;font-size:16.5px}
 .ask .must{margin:0;padding-left:1.2em;font-size:18px}
 .ask .raw{margin:0;padding:10px 14px;background:#141118;border-radius:8px;font-size:15.5px;color:var(--text);max-width:60em;white-space:pre-wrap;max-height:9em;overflow:auto}

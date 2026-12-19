@@ -49,6 +49,7 @@ type Lane struct {
 	Bead, PR           string // the task meta's bead= and the pr= that Firstmate's PR-ready record stored
 	MergeRecorded      bool   // the merge poll recorded this task's own PR merged (state/<id>.pr-poll-merge-notified)
 	Logged             bool   // the lane has its own status log; a record alone is not a live lane
+	External           string // the external ask directory this lane's asks come from; answers are written there
 }
 
 func (l Lane) Latest() (Event, bool) {
@@ -109,6 +110,16 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// cleanLines is clean for text a card shows on several lines: it keeps each line break.
+// The terminal folds these fields to one line before it draws them.
+func cleanLines(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i := range lines {
+		lines[i] = clean(lines[i])
+	}
+	return strings.Join(lines, "\n")
 }
 
 // ParseLog splits a status log into events.
@@ -317,6 +328,7 @@ type Reader struct {
 	accepted    map[string]time.Time
 	receiptPath string
 	DropIn      string
+	External    string // the external ask directory; empty reads none
 	Beads       string // the read-only Beads ledger command; empty reads none
 	ledgerMu    sync.Mutex
 	ledgerAt    time.Time

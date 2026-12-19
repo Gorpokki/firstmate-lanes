@@ -109,11 +109,11 @@ func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 		out.Start, out.Ticket = l.Record.Start, l.Record.Ticket
 		out.Now = l.Record.Now
 		for _, ask := range l.Record.Asks {
-			if !ask.Asked.IsZero() && ask.Asked.Before(at.Add(-7*24*time.Hour)) && !(l.CurrentCaptainHold && ask.Key == l.ID) {
+			if !ask.Asked.IsZero() && ask.Asked.Before(at.Add(-7*24*time.Hour)) && !(l.CurrentCaptainHold && ask.Key == l.ID) && l.External == "" {
 				hidden.Asks++
 				continue
 			}
-			ask.Answerable = l.OwnerDir != "" && nativeTaskKey(ask.Key)
+			ask.Answerable = (l.OwnerDir != "" || l.External != "") && nativeTaskKey(ask.Key)
 			out.Asks = append(out.Asks, ask)
 		}
 	}

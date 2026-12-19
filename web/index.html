@@ -84,8 +84,14 @@ kbd { font:500 16px/1 Menlo,'SF Mono',Consolas,monospace; color:var(--dim); text
 .hit .q2 { grid-column:2 / 5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hit.sel, .hit:hover { background:#2A2430; } .hit.sel .q2 { color:var(--text); white-space:normal; } .find .foot { color:var(--dim); font-size:14.5px; padding:4px 10px 0; }
 .veil { position:fixed; inset:0; background:#000c; z-index:6; }
 .tabs { display:none; }
+.adetail { margin:0; color:#D9CDBD; font-size:17px; max-width:44em; white-space:pre-line; overflow-wrap:anywhere; }
+.apics { display:flex; gap:12px; overflow-x:auto; max-width:100%; contain:inline-size; padding-bottom:4px; }
+.apics a { flex:none; display:flex; flex-direction:column; gap:6px; width:240px; color:var(--dim); font-size:14.5px; text-decoration:none; }
+.apics img { width:100%; height:150px; object-fit:contain; background:#F4EFE7; border:1px solid #4A4252; border-radius:8px; }
+.apics a:hover span, .apics a:focus span { color:var(--text); }
 
 @media (max-width:760px) {
+  .apics a { width:200px; } .apics img { height:130px; }
   .frame { --tabs-h:calc(73px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; height:auto; min-height:100vh; padding:8px 8px 84px; }
   .top { height:16px; } .top .elbow { width:46px; border-top-left-radius:16px; } .top .bar { font-size:0; } .top i { width:40px; } .frame .fresh { font-size:13px; }
   .rail, .bot, .main::before, .main::after, .boardtog.tb, .barnav, .pulse .p-auto { display:none; }
