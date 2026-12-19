@@ -128,12 +128,14 @@ function FocusCard({card,given,later,deferred,forced,mine,noteRef,ownRef,save,we
  </article>;
 }
 
+const stopLabel=(answered:number)=>answered>0?`stop and send · ${answered}`:'stop for now';
+
 // Before a card that must be worked through: a break first, so it gets a clear head.
-function BreakFirst({card,ready,stop}:{card:AskCard;ready:()=>void;stop:()=>void}){
+function BreakFirst({card,answered,ready,stop}:{card:AskCard;answered:number;ready:()=>void;stop:()=>void}){
  return <article className="ad-card ad-break" aria-label="Take a break first">
   <h3 className="ad-q" tabIndex={-1}>Take a break before the next card</h3>
   <p className="ad-dim">Next is "{question(card)}", from {card.lane.name}, waiting {ageWords(minutesSince(card.ask.asked))}. It has been put off before and cannot be put off again. Step away, then come back with a clear head.</p>
-  <div className="ad-acts"><button className="ad-go" onClick={ready}>I am back with a clear head<K k="enter"/></button><button className="ad-link" onClick={stop}>stop and send<K k="x"/></button></div>
+  <div className="ad-acts"><button className="ad-go" onClick={ready}>I am back with a clear head<K k="enter"/></button><button className="ad-link" onClick={stop}>{stopLabel(answered)}<K k="x"/></button></div>
  </article>;
 }
 
@@ -175,7 +177,7 @@ function DeckNav({first,later,canDefer,step,held,answered,on}:NavProps){
   {canDefer&&<button className="ad-link" onClick={on.defer} title="Book this card as the first card of your next deep session (a High check-in)">save for next deep session<K k="d"/></button>}
   {!step&&<button className="ad-link" onClick={on.skip} title="No answer from you: the crew decides">skip: crew decides<K k="s"/></button>}
   {!step&&<button className="ad-link" onClick={on.grill} title="Ask the crew to talk this through with you first">ask for a grill<K k="g"/></button>}
-  {(answered>0||held)&&<button className="ad-link" onClick={on.stop} title="End here: review and send what you answered; the rest stay open for the next sitting">{answered>0?`stop and send · ${answered}`:'stop for now'}<K k="x"/></button>}
+  {(answered>0||held)&&<button className="ad-link" onClick={on.stop} title="End here: review and send what you answered; the rest stay open for the next sitting">{stopLabel(answered)}<K k="x"/></button>}
  </nav>;
 }
 
@@ -315,7 +317,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>
    <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={shownLater} mine={mine} leave={held||halted?undefined:leave}/>
-   {needsBreak?<BreakFirst card={card!} ready={rest} stop={stop}/>
+   {needsBreak?<BreakFirst card={card!} answered={answeredHere} ready={rest} stop={stop}/>
    :card?<>
     <FocusCard key={card.id} card={card} given={answers[card.id]} later={shownLater.has(card.id)} deferred={deferred[card.id]??0} forced={forced} mine={mine} noteRef={noteRef} ownRef={ownRef} save={save} weigh={weigh}/>
     <DeckNav first={order.indexOf(card.id)<=0} later={shownLater.has(card.id)} canDefer={!forced} step={card.ask.form==='step'} held={held} answered={answeredHere} on={{back:()=>move(-1),next:()=>move(1),thinkLater,defer,skip:()=>save(answerFor(itemOf(card),'skip')),grill:()=>save(answerFor(itemOf(card),'grill')),stop}}/>
