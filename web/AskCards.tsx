@@ -175,7 +175,7 @@ function DeckNav({first,later,canDefer,step,picks,answered,on}:NavProps){
   <button className="ad-go" onClick={on.next}>Next ›<K k="enter"/></button>
   {canDefer&&<button className="ad-link" aria-pressed={later} onClick={on.thinkLater} title="Move this card to the end of the deck, to think about first">think later<K k="t"/></button>}
   {canDefer&&<button className="ad-link" onClick={on.defer} title="Book this card as the first card of your next deep session (a High check-in)">save for next deep session<K k="d"/></button>}
-  <button className="ad-link" onClick={on.skip} title="No answer from you: the crew decides">skip: crew decides<K k="s"/></button>
+  {!step&&<button className="ad-link" onClick={on.skip} title="No answer from you: the crew decides">skip: crew decides<K k="s"/></button>}
   {!step&&<button className="ad-link" onClick={on.grill} title="Ask the crew to talk this through with you first">ask for a grill<K k="g"/></button>}
   {picks>0&&<button className="ad-link" onClick={on.picks} title="See every open crew pick in this pull and tick the ones you agree with">mark crew picks · {picks}<K k="k"/></button>}
   {answered>0&&<button className="ad-link" onClick={on.stop} title="End here: review and send what you answered; the rest stay open">stop and send · {answered}<K k="x"/></button>}
@@ -248,7 +248,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  };
  const leave=()=>setOpen(null),openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
- const cardKeys=(c:AskCard):Record<string,(()=>void)|false>=>({Enter:()=>move(1),ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),t:!forced&&thinkLater,d:!forced&&defer,w:reweigh,x:()=>goTo(null),k:pickCards.length>0&&(()=>setPicks(true)),s:()=>save(answerFor(itemOf(c),'skip')),g:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'grill'))),o:()=>ownRef.current?.focus(),Escape:leave});
+ const cardKeys=(c:AskCard):Record<string,(()=>void)|false>=>({Enter:()=>move(1),ArrowRight:()=>move(1),ArrowLeft:()=>move(-1),t:!forced&&thinkLater,d:!forced&&defer,w:reweigh,x:()=>goTo(null),k:pickCards.length>0&&(()=>setPicks(true)),s:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'skip'))),g:c.ask.form!=='step'&&(()=>save(answerFor(itemOf(c),'grill'))),o:()=>ownRef.current?.focus(),Escape:leave});
  const keys=():Record<string,(()=>void)|false>=>{
   if(picks)return {k:()=>setPicks(false),Escape:()=>setPicks(false)};
   if(needsBreak)return {Enter:rest,Escape:leave};
