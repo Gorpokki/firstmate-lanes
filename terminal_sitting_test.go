@@ -205,6 +205,17 @@ func TestTerminalAllReadOnlySittingHasNoAsks(t *testing.T) {
 	}
 }
 
+func TestTerminalStepAskHintHasNoChoiceKeys(t *testing.T) {
+	asked := time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
+	stations := []StationLane{{ID: "step-lane", Name: "Step Lane", State: "needs you", Asks: []StationAsk{{Form: "step", Key: "step-1", Step: "Sign in to the example console", How: "Open the console.", Effort: "quick", Asked: asked, Answerable: true}}}}
+	m := model{fleet: Fleet{Stations: stations}, view: 0, w: 100, h: 30}
+	m.openSitting()
+	view := m.View()
+	if !strings.Contains(view, "o own answer · s skip: you will not do this step") || strings.Contains(view, "1–4 choose") || strings.Contains(view, "crew decides") {
+		t.Fatalf("step ask hint:\n%s", view)
+	}
+}
+
 func TestTerminalLongAskCanBeReadBeforeAnswering(t *testing.T) {
 	m := model{fleet: Fleet{Stations: terminalFixture()}, view: 0, w: 60, h: 16}
 	m.fleet.Stations[0].Asks[0].Detail = strings.Repeat("synthetic context ", 100) + "end-of-detail"

@@ -163,6 +163,11 @@ details.shiptools > summary:hover, details.fold > summary:hover { color:var(--te
 .log .at { font-family:Menlo,'SF Mono',Consolas,monospace; font-size:13px; color:#B8AB9B; } .log .tx { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .log li:hover .tx, .log li:focus .tx { -webkit-line-clamp:unset; color:var(--text); }
 .lane .card { border-left:6px solid var(--peach); padding:4px 0 4px 18px; display:flex; flex-direction:column; gap:12px; }
 .lane .ctop { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; color:var(--dim); }
+.lmsg { display:flex; flex-direction:column; gap:8px; }
+.lmsg textarea { width:100%; box-sizing:border-box; min-height:64px; resize:vertical; color:var(--text); background:#000; border:1.5px solid #4A434E; border-radius:10px; padding:10px 12px; font:inherit; font-size:16.5px; } .lmsg textarea:focus { outline:0; border-color:#FFF4DC; }
+.lmsg-row { display:flex; align-items:center; gap:12px; } .lmsg-to { flex:1; color:var(--dim); font-size:14.5px; }
+.lmsg .lmsg-send { min-height:40px; padding:0 20px; color:var(--text); background:none; border:1px solid var(--text); border-radius:999px; font:600 14px/1 var(--lab); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; } .lmsg .lmsg-send:disabled { opacity:.45; cursor:default; }
+.lmsg-sent { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; } .lmsg-sent li { display:flex; flex-direction:column; gap:2px; font-size:15px; color:var(--dim); border-left:3px solid #3DBE5A; padding-left:10px; } .lmsg-sent li.no { border-left-color:#E5484D; } .lmsg-sent b { color:var(--text); font-weight:600; } .lmsg-sent span { white-space:pre-wrap; overflow-wrap:anywhere; }
 .lane .q { font:500 30px/1.15 var(--body); margin:0; color:#FFF4DC; } .lane .why { margin:0; color:var(--dim); font-size:17px; }
 .lane .opts { display:flex; flex-direction:column; gap:8px; }
 .lane .opt { display:flex; align-items:center; gap:12px; min-height:44px; padding:8px 14px; border:1.5px solid #4A434E; border-radius:12px; background:none; color:var(--text); font-size:18px; text-align:left; cursor:pointer; }

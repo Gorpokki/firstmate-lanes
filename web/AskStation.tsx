@@ -11,14 +11,14 @@ import {acceptedAsks,answerFor,onSittingSize,sittingSize,answeredLanes,batchRead
 export type {DeliveryResult,SittingAnswer} from './sitting';
 type AskStationProps={fleet:Fleet;active:boolean;selectedLaneIds?:string[];hiddenSelected:number;meshes?:ShipMesh[];onBack:()=>void;onConfirm?:(answers:SittingAnswer[])=>Promise<DeliveryResult[]>;onOpenLane?:(id:string)=>void;onAnswered?:(laneIds:string[])=>void};
 type Answers=Record<string,SittingAnswer>;
-const askQuestion=(item:SittingItem)=>item.ask.question||item.ask.topic||item.ask.key;
+const askQuestion=(item:SittingItem)=>item.ask.question||item.ask.step||item.ask.topic||item.ask.key;
 const isEditing=(target:EventTarget|null)=>target instanceof HTMLElement&&!!target.closest('input,textarea,select,[contenteditable=true]');
 const phone=()=>matchMedia('(max-width: 760px)').matches;
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const K=({k}:{k:string})=><kbd className="k">{k}</kbd>;
 const crewPick=(item:SittingItem)=>item.ask.pick!==undefined&&!!item.ask.choices?.[item.ask.pick];
 const hintWords=(n:number)=>`${phone()?'A tap':`A click or ${n>1?`1–${n}`:'1'}`} chooses. Nothing goes to Firstmate until you send the sitting.`;
-const answerWords=(item:SittingItem,answer:SittingAnswer)=>answer.kind==='choice'?item.ask.choices?.[answer.choice??-1]?.label||`choice ${(answer.choice??0)+1}`:answer.kind==='own'?answer.text||'':answer.kind==='skip'?'skipped: the crew chooses':'a grill with the crew, before you choose';
+const answerWords=(item:SittingItem,answer:SittingAnswer)=>answer.kind==='choice'?`${item.ask.choices?.[answer.choice??-1]?.label||`choice ${(answer.choice??0)+1}`}${answer.note?` · note: ${answer.note}`:''}`:answer.kind==='own'?answer.text||'':answer.kind==='done'?'done':answer.kind==='cannot'?`can't do it: ${answer.text||''}`:answer.kind==='skip'?item.ask.form==='step'?'skipped: you will not do it':'skipped: the crew chooses':'a grill with the crew, before you choose';
 function linksOf(lane:Lane,item:SittingItem):[string,Link][]{
  const all:[string,Link][]=[...(lane.ticket?[['ticket',lane.ticket] as [string,Link]]:[]),...(item.ask.tickets||[]).map(link=>['ticket',link] as [string,Link]),...(item.ask.pull_requests||[]).map(link=>['pull request',link] as [string,Link]),...(item.ask.grill_pages||[]).map(link=>['grill page',link] as [string,Link])];
  return all.filter(([,link],i)=>all.findIndex(([,other])=>other.url===link.url)===i);
@@ -50,10 +50,24 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
   </div>
  </details>;
 }
-type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;own:(text:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
+type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;given?:SittingAnswer;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;noteRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;note:(text:string)=>void;own:(text:string)=>void;done:()=>void;cannot:(reason:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
+// A to-do: a step only the user can do. Done, Can't do it (with one short reason) and Skip go back to the crew like a choice.
+function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>void;cannot:(reason:string)=>void;skip:()=>void}){
+ const [why,setWhy]=useState(given?.kind==='cannot');
+ return <div className="stepask">
+  <div className="step-acts">
+   <button className={`opt done${given?.kind==='done'?' chosen':''}`} aria-pressed={given?.kind==='done'} onClick={done}><kbd>✓</kbd><span className="ol">Done</span></button>
+   <button className={`opt${why?' chosen':''}`} aria-expanded={why} onClick={()=>setWhy(value=>!value)}><kbd>✕</kbd><span className="ol">Can't do it</span></button>
+   <button className={`opt${given?.kind==='skip'?' chosen':''}`} aria-pressed={given?.kind==='skip'} onClick={skip}><kbd>s</kbd><span className="ol">Skip</span></button>
+  </div>
+  {why&&<form className="ownans" onSubmit={event=>{event.preventDefault();const text=String(new FormData(event.currentTarget).get('why')??'').trim();if(text)cannot(text);}}>
+   <input name="why" autoFocus required maxLength={300} defaultValue={given?.kind==='cannot'?given.text:''} placeholder="One short reason, for the crew" aria-label="Why you can't do it" enterKeyHint="send" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}/><button type="submit" className="link">keep reason</button>
+  </form>}
+ </div>;
+}
 // One ask: its lane, how long it has waited, the question, why it matters, the choices. A choice is kept here; the sitting sends them.
-function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,own,skip,defer,grill,flipRaw}:CardProps){
- const {ask}=item,choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
+function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOpenLane,choose,note,own,done,cannot,skip,defer,grill,flipRaw}:CardProps){
+ const {ask}=item,stepAsk=ask.form==='step',choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
  const [hover,setHover]=useState<number|null>(null);
  return <section className="card" aria-label={`${lane.name}: ${askQuestion(item)}`}>
   <div className="cbar"/>
@@ -64,27 +78,30 @@ function Card({item,lane,lead,chosen,raw,hinted,meshes,ownRef,onOpenLane,choose,
    </div>
    <div className="qa"><h1 className="q">{askQuestion(item)}</h1>{ask.reason&&<p className="why">{ask.reason}</p>}
     {ask.form==='discussion'&&!!ask.must_decide?.length&&<ul className="must" aria-label="Must decide">{ask.must_decide.map((decision,i)=><li key={`${i}-${decision}`}>{decision}</li>)}</ul>}
+    {stepAsk&&<p className="how"><span className="lab">How</span>{ask.how}</p>}
    </div>
    {/* the ask's own drawing, when the crew sent one: a choice under the pointer or focus marks its path */}
    <AskExtras ask={ask} lane={lane}/>
    {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover??chosen}/>}
    {raw&&<pre className="raw">{JSON.stringify(ask,(key,value)=>key==='answerable'?undefined:value,2)}</pre>}
-   <div className="opts col">
+   {stepAsk?<StepActions given={given} done={done} cannot={cannot} skip={skip}/>:<div className="opts col">
     {choices.map((choice,i)=><button key={`${i}-${choice.label}`} className={`opt${rec===i?' rec':''}${chosen===i?' chosen':''}`} aria-pressed={chosen===i} onClick={()=>choose(i)} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)} onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}>
      <kbd>{i+1}</kbd><ChoicePicture items={ask.media} choice={i}/><span className="ol"><span>{choice.label}{choice.effect&&<small className="fx">{choice.effect}</small>}</span>{rec===i&&<em className={crewPick(item)?'':'board'}>{crewPick(item)?'★ crew pick':'☆ board suggestion'}</em>}</span>
     </button>)}
+    {/* an optional note under the choices: typed before the choice, it goes to the crew with it */}
+    {choices.length>0&&<label className="note"><input ref={noteRef} name="note" maxLength={300} defaultValue={given?.kind==='choice'?given.note:''} placeholder={phone()?'Note for the crew (optional)':'Add a note for the crew, then choose (optional)'} aria-label="Note for the crew, sent with your choice" autoComplete="off" onBlur={event=>note(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}}/></label>}
     {/* the owner's own answer, when no choice fits: on every ask. Enter keeps it; esc leaves the field */}
     <form className="ownans" onSubmit={event=>{event.preventDefault();const text=String(new FormData(event.currentTarget).get('own')??'').trim();if(text){own(text);(document.activeElement as HTMLElement|null)?.blur();}}}>
      <kbd>o</kbd><input ref={ownRef} name="own" placeholder={phone()?'Your own answer':'Type your own answer, if no choice fits'} aria-label="Your own answer" enterKeyHint="done" autoComplete="off" onKeyDown={event=>{if(event.key==='Escape')event.currentTarget.blur();}}/><button type="submit" className="link">use my answer</button>
     </form>
-   </div>
+   </div>}
    {crewPick(item)&&ask.pick_reason&&<p className="pickwhy">★ {ask.pick_reason}</p>}
    {!crewPick(item)&&ask.no_pick_reason&&<p className="pickwhy">No crew pick: {ask.no_pick_reason}</p>}
    <div className="hint">
-    <button className="link way" title="No answer from you: the crew goes on with its own best judgment" onClick={skip}>skip: crew decides<K k="s"/></button>
+    {!stepAsk&&<button className="link way" title="No answer from you: the crew goes on with its own best judgment" onClick={skip}>skip: crew decides<K k="s"/></button>}
     <button className="link way" title="You want to answer this ask, but not now: it comes back in a later sitting" onClick={defer}>defer: ask me later<K k="w"/></button>
     <button className="link faint" title="Asks the crew to talk this ask through with you before you choose" onClick={grill}>ask for a grill<K k="g"/></button>
-    <span className="tip">{!choices.length?(ask.form==='discussion'?'A discussion ask: ask for a grill, or type your own answer.':'No choices came with this ask.'):hinted?hintWords(choices.length):''}</span>
+    <span className="tip">{stepAsk?'A step only you can do: do it, then press Done. Nothing goes to Firstmate until you send the sitting.':!choices.length?(ask.form==='discussion'?'A discussion ask: ask for a grill, or type your own answer.':'No choices came with this ask.'):hinted?hintWords(choices.length):''}</span>
    </div>
    <Context lane={lane} raw={raw} links={links} waits={ask.waits_on_this} onOpenLane={onOpenLane} flipRaw={flipRaw}/>
   </div>
@@ -107,7 +124,7 @@ function SittingList({sit,answers,shown,open}:{sit:SittingItem[];answers:Answers
 
 export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,onBack,onConfirm,onOpenLane,onAnswered}:AskStationProps){
  const [items,setItems]=useState<SittingItem[]>([]),[answers,setAnswers]=useState<Answers>({}),[deferred,setDeferred]=useState<string[]>([]),[trail,setTrail]=useState<string[]>([]),[later,setLater]=useState<string[]>([]);
- const [delivery,setDelivery]=useState<DeliveryResult[]|null>(null),[sent,setSent]=useState<ReadonlySet<string>>(new Set()),[sending,setSending]=useState(false),[error,setError]=useState(''),[raw,setRaw]=useState(false),[paste,setPaste]=useState(false),[view,setView]=useState<string|null>(null),[list,setList]=useState(false),ownRef=useRef<HTMLInputElement>(null);
+ const [delivery,setDelivery]=useState<DeliveryResult[]|null>(null),[sent,setSent]=useState<ReadonlySet<string>>(new Set()),[sending,setSending]=useState(false),[error,setError]=useState(''),[raw,setRaw]=useState(false),[paste,setPaste]=useState(false),[view,setView]=useState<string|null>(null),[list,setList]=useState(false),ownRef=useRef<HTMLInputElement>(null),noteRef=useRef<HTMLInputElement>(null);
  const sit=items.filter(item=>!deferred.includes(item.ref)),cur=sit.find(item=>!answers[item.ref]),shown=shownItem(sit,answers,view),at=shown?sit.indexOf(shown):-1,laneOf=(item:SittingItem)=>fleet.stationLanes.find(lane=>lane.id===item.lane.id)??item.lane;
  const given=trail.flatMap(ref=>{const item=sit.find(entry=>entry.ref===ref),answer=answers[ref];return item&&answer?[[item,answer] as [SittingItem,SittingAnswer]]:[];});
  const reviewed=given.map(([,answer])=>answer).filter(answer=>reviewAnswers(fleet,[answer]).length>0),ready=batchReady(sit,answers),n=delivery?delivery.length:reviewed.length;
@@ -124,7 +141,8 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  useEffect(()=>{onAnswered?.(answeredLanes(fleet,answers));},[fleet,answers]);
  const locked=sending||!!delivery;
  const save=(item:SittingItem,answer:SittingAnswer)=>{if(locked)return;setAnswers(old=>({...old,[item.ref]:answer}));setTrail(old=>[...old.filter(ref=>ref!==item.ref),item.ref]);setRaw(false);setView(null);};
- const choose=(i:number)=>{if(shown&&i<(shown.ask.choices?.length??0))save(shown,answerFor(shown,'choice',i));};
+ const choose=(i:number)=>{if(shown&&i<(shown.ask.choices?.length??0))save(shown,answerFor(shown,'choice',i,noteRef.current?.value));};
+ const changeNote=(item:SittingItem,text:string)=>{if(locked)return;setAnswers(old=>old[item.ref]?.kind==='choice'?{...old,[item.ref]:answerFor(item,'choice',old[item.ref].choice,text)}:old);};
  const defer=()=>{if(!shown||locked)return;const ref=shown.ref;setDeferred(old=>[...old,ref]);setAnswers(old=>undoAnswer(old,ref));setTrail(old=>[...old.filter(entry=>entry!==ref),ref]);setRaw(false);setView(null);};
  // back and next only look: they move between the sitting's cards and change no answer
  const goTo=(ref:string)=>{setView(ref);setList(false);setRaw(false);};
@@ -178,7 +196,7 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
    {more}
   </div></section>{n>0&&<AnswerList rows={given} sent={!!delivery}/>}</div></div>
   :<div className="stage">
-   <Card key={shown.ref} item={shown} lane={laneOf(shown)} lead={Date.parse(shown.ask.asked)===oldest} chosen={answers[shown.ref]?.kind==='choice'?answers[shown.ref].choice:undefined} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} onOpenLane={onOpenLane} choose={choose} own={text=>save(shown,answerFor(shown,'own',undefined,text))} skip={()=>save(shown,answerFor(shown,'skip'))} defer={defer} grill={()=>save(shown,answerFor(shown,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
+   <Card key={shown.ref} item={shown} lane={laneOf(shown)} lead={Date.parse(shown.ask.asked)===oldest} chosen={answers[shown.ref]?.kind==='choice'?answers[shown.ref].choice:undefined} given={answers[shown.ref]} raw={raw} hinted={!trail.length} meshes={meshes} ownRef={ownRef} noteRef={noteRef} onOpenLane={onOpenLane} choose={choose} note={text=>changeNote(shown,text)} own={text=>save(shown,answerFor(shown,'own',undefined,text))} done={()=>save(shown,answerFor(shown,'done'))} cannot={text=>save(shown,answerFor(shown,'cannot',undefined,text))} skip={()=>save(shown,answerFor(shown,'skip'))} defer={defer} grill={()=>save(shown,answerFor(shown,'grill'))} flipRaw={()=>setRaw(value=>!value)}/>
    {paste&&n>0&&<AnswerList rows={given} sent={false}/>}
    {/* the sitting's own row, at the same place for every ask: its progress, the answers kept, the ways out */}
    <div className="sitrow"><div className="sit">
@@ -238,6 +256,15 @@ const CSS=`
 .ask .ownans input{flex:1;min-width:15em;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:18px}
 .ask .ownans input::placeholder{color:#9C9184}
 .ask .ownans .link{flex:none}
+.ask .note{display:flex;max-width:760px}
+.ask .note input{flex:1;min-width:15em;min-height:40px;background:none;border:0;border-bottom:1.5px solid #4A424D;outline:0;color:var(--text);font:inherit;font-size:16.5px;padding:0 4px}
+.ask .note input:focus{border-bottom-color:#FFF4DC}
+.ask .note input::placeholder{color:#9C9184}
+.ask p.how{margin:0;font-size:19px;max-width:44em;color:#E8DCCB;white-space:pre-wrap}
+.ask p.how .lab{display:block;color:var(--dim);font:600 13px/1.6 var(--lab);letter-spacing:.08em;text-transform:uppercase}
+.ask .stepask{display:flex;flex-direction:column;gap:12px;align-self:flex-start;max-width:760px;width:100%}
+.ask .step-acts{display:flex;flex-wrap:wrap;gap:10px}
+.ask .opt.done{border-color:#E8DCCB}
 .ask p.pickwhy{margin:2px 0 0;color:#B8AB9B;font-size:16px}
 .ask .link{color:var(--dim);font:600 14px/1 var(--lab);letter-spacing:.08em;text-transform:uppercase;padding:6px 0;white-space:nowrap;border:0;border-radius:0;background:linear-gradient(#5E5560,#5E5560) no-repeat 0 calc(100% + 5px)/100% 1px;background-origin:content-box}
 .ask .link:hover{color:var(--text)}
@@ -332,7 +359,8 @@ const CSS=`
 .ask .opt{font-size:18.5px;min-height:46px;padding:0 16px 0 0}
 .ask .ol{flex-direction:column;align-items:flex-start;gap:2px;padding:9px 0}
 .ask .ownans{max-width:none}
-.ask .ownans input{min-width:0}
+.ask .ownans input,.ask .note input{min-width:0}
+.ask .step-acts{flex-direction:column}
 .ask .hint{font-size:15px;gap:10px 18px}
 .ask .link{padding:15px 0}
 .ask .hint .link,.ask .link.act{padding:11px 12px;line-height:1}

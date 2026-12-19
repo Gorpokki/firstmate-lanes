@@ -11,10 +11,10 @@ import {ChoicePicture} from './CardMedia';
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 
 function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
- const q=ask.question||ask.topic||ask.key,crew=ask.pick!==undefined&&!!ask.choices?.[ask.pick];
+ const q=ask.question||ask.step||ask.topic||ask.key,crew=ask.pick!==undefined&&!!ask.choices?.[ask.pick];
  const [hover,setHover]=useState<number|null>(null);
  return <article className="ac-card" aria-label={q}>
-  <div className="ac-top"><span className="ac-chip">{ask.form==='discussion'?'discussion':'choice'}</span><span className={`ac-chip ${ask.effort}`}>{ask.effort==='quick'?'quick':'to read'}</span></div>
+  <div className="ac-top"><span className="ac-chip">{ask.form==='discussion'?'discussion':ask.form==='step'?'to-do':'choice'}</span><span className={`ac-chip ${ask.effort}`}>{ask.effort==='quick'?'quick':'to read'}</span></div>
   <h3 className="ac-q">{q}</h3>
   <dl className="ac-facts">
    <div><dt>lane</dt><dd>{lane.name}</dd></div>
@@ -25,7 +25,9 @@ function Card({card:{lane,ask},context}:{card:AskCard;context:string}){
   {ask.reason&&<aside className="ac-why"><b>Why it matters</b> {ask.reason}</aside>}
   <AskExtras ask={ask} lane={lane}/>
   {ask.diagram&&<AskDiagram diagram={ask.diagram} choice={hover}/>}
-  {ask.form==='discussion'
+  {ask.form==='step'
+   ?<p className="ac-why"><b>How</b> {ask.how}</p>
+   :ask.form==='discussion'
    ?<ul className="ac-must" aria-label="Must decide">{ask.must_decide!.map((m,i)=><li key={i}>{m}</li>)}</ul>
    :<ol className="ac-opts" aria-label="Choices">{ask.choices!.map((c,i)=><li key={i} className={crew&&ask.pick===i?'rec':''} onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}>
      <span className="n">{i+1}</span><ChoicePicture items={ask.media} choice={i}/><span>{c.label}{c.effect&&<small>{c.effect}</small>}</span>{crew&&ask.pick===i&&<em>crew pick</em>}

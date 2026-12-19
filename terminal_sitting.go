@@ -134,7 +134,7 @@ func (s *sitting) closeOwnInput() {
 func (s *sitting) findAskByOwnText() {
 	needle := strings.ToLower(strings.TrimSpace(s.own))
 	for i, it := range s.items {
-		if needle != "" && strings.Contains(strings.ToLower(it.lane.Name+" "+it.ask.Question+" "+it.ask.Topic+" "+it.lane.Title), needle) {
+		if needle != "" && strings.Contains(strings.ToLower(it.lane.Name+" "+it.ask.Question+" "+it.ask.Step+" "+it.ask.Topic+" "+it.lane.Title), needle) {
 			s.index = i
 			break
 		}
@@ -380,6 +380,9 @@ func askQuestion(ask StationAsk) string {
 	if ask.Question != "" {
 		return ask.Question
 	}
+	if ask.Step != "" {
+		return ask.Step
+	}
 	return ask.Topic
 }
 func sittingFrame(rows []string, tag string, offsetWanted, w, h int) []string {
@@ -467,13 +470,19 @@ func (s sitting) viewAskRows() ([]string, string) {
 		for _, item := range a.MustDecide {
 			rows = append(rows, "• "+oneLine(item))
 		}
+	} else if a.Form == "step" {
+		rows = append(rows, text.Render(oneLine(a.How)))
 	} else {
 		rows = append(rows, viewChoiceRows(a)...)
 	}
 	if s.details {
 		rows = append(rows, viewDetailRows(a)...)
 	}
-	rows = append(rows, "", text.Render("1–4 choose · o own · s crew decides · g grill · d defer"), dim.Render("u undo · r review · v details · / find · space spin · l List · f Fleet · enter Lane"))
+	keys := "1–4 choose · o own · s crew decides · g grill · d defer"
+	if a.Form == "step" {
+		keys = "o own answer · s skip: you will not do this step · g grill · d defer"
+	}
+	rows = append(rows, "", text.Render(keys), dim.Render("u undo · r review · v details · / find · space spin · l List · f Fleet · enter Lane"))
 	return rows, fmt.Sprintf("%d of %d", s.index+1, len(s.items))
 }
 

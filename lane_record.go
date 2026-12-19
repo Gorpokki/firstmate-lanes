@@ -41,12 +41,14 @@ type LaneRecordChoice struct {
 	Effect string `json:"effect"`
 }
 
-// LaneRecordAsk holds both fixed ask forms. Only fields for its Form are populated.
+// LaneRecordAsk holds the three fixed ask forms: choice, discussion and to-do. Only fields for its Form are populated.
 type LaneRecordAsk struct {
 	Form         string             `json:"form"`
 	Key          string             `json:"key"`
 	Question     string             `json:"question,omitempty"`
 	Topic        string             `json:"topic,omitempty"`
+	Step         string             `json:"step,omitempty"` // a to-do ask (form "step"): the step only the user can do
+	How          string             `json:"how,omitempty"`  // a to-do ask (form "step"): how to do the step
 	MustDecide   []string           `json:"must_decide,omitempty"`
 	Reason       string             `json:"reason"`
 	Choices      []LaneRecordChoice `json:"choices,omitempty"`
@@ -167,10 +169,10 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	if err := json.Unmarshal(raw, &supplied); err != nil || (len(supplied.Close) > 0 && ask.Close != "done" && ask.Close != "release") {
 		return ask, false
 	}
-	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.PickReason, &ask.NoPickReason, &ask.WaitsOnThis} {
+	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.Step, &ask.PickReason, &ask.NoPickReason, &ask.WaitsOnThis} {
 		*value = clean(*value)
 	}
-	ask.Reason, ask.Detail = cleanLines(ask.Reason), cleanLines(ask.Detail) // a card keeps their lines and lists
+	ask.Reason, ask.Detail, ask.How = cleanLines(ask.Reason), cleanLines(ask.Detail), cleanLines(ask.How) // a card keeps their lines and lists
 	for i := range ask.MustDecide {
 		ask.MustDecide[i] = clean(ask.MustDecide[i])
 	}
@@ -215,6 +217,8 @@ func validLaneRecordAsk(a LaneRecordAsk) bool {
 		return validLaneRecordChoiceAsk(a)
 	case "discussion":
 		return validLaneRecordDiscussionAsk(a)
+	case "step":
+		return strings.TrimSpace(a.Step) != "" && strings.TrimSpace(a.How) != "" && len(a.Choices) == 0
 	default:
 		return false
 	}

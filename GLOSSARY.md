@@ -32,6 +32,18 @@ _Avoid_: quick ask, option ask
 An ask for a matter that is not a plain choice; it names what must be decided and opens a grill.
 _Avoid_: grill request, open ask
 
+**To-do ask**:
+An ask for a step that only the user can do; it says how, and the user answers Done, Can't do it or Skip.
+_Avoid_: action item, task ask
+
+**Note**:
+A few words that the user adds to a choice; they go to the crew with the choice.
+_Avoid_: comment, remark
+
+**Lane message**:
+The user's own words to one lane's crew, outside its asks; the crew gets them as a new instruction.
+_Avoid_: steer, chat
+
 **Crew pick**:
 The choice that the crew recommends for a choice ask.
 _Avoid_: recommendation, default

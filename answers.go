@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 type SittingAnswer struct {
@@ -18,6 +20,7 @@ type SittingAnswer struct {
 	Kind   string    `json:"kind"`
 	Choice int       `json:"choice,omitempty"`
 	Text   string    `json:"text,omitempty"`
+	Note   string    `json:"note,omitempty"` // an optional note beside a choice; it goes to the crew with the choice
 	Asked  time.Time `json:"asked"`
 }
 type DeliveryResult struct {
@@ -29,6 +32,7 @@ type DeliveryResult struct {
 type AnswerService struct {
 	Reader        *Reader
 	Home, Command string
+	SendCommand   string // the steering command for lane messages; empty means the home's bin/fm-send.sh
 	mu            sync.Mutex
 }
 
@@ -183,16 +187,20 @@ func answersExternal(lane Lane, answer SittingAnswer) (bool, string) {
 }
 
 func answersText(answer SittingAnswer, ask *StationAsk) (string, string) {
+	if strings.TrimSpace(answer.Note) != "" && answer.Kind != "choice" {
+		return "", "A note goes only with a choice"
+	}
 	switch answer.Kind {
 	case "choice":
-		if ask.Form != "choice" || answer.Choice < 0 || answer.Choice >= len(ask.Choices) {
-			return "", "Choice is no longer available"
-		}
-		choice := ask.Choices[answer.Choice]
-		return choice.Label + ": " + choice.Effect, ""
+		return answersChoiceText(answer, ask)
 	case "own":
 		return strings.TrimSpace(answer.Text), ""
+	case "done", "cannot":
+		return answersStepText(answer, ask)
 	case "skip":
+		if ask.Form == "step" {
+			return "Skipped: the user will not do this step; the crew goes on without it and reports how in its next status line.", ""
+		}
 		return "Skipped: the crew chooses and reports its choice in its next status line.", ""
 	case "grill":
 		return "Grill requested: discuss this ask with the crew before choosing.", ""
@@ -200,14 +208,47 @@ func answersText(answer SittingAnswer, ask *StationAsk) (string, string) {
 	return "", "Invalid answer kind"
 }
 
+// answersChoiceText is the chosen label and effect, then the user's note when there is one.
+func answersChoiceText(answer SittingAnswer, ask *StationAsk) (string, string) {
+	if ask.Form != "choice" || answer.Choice < 0 || answer.Choice >= len(ask.Choices) {
+		return "", "Choice is no longer available"
+	}
+	choice := ask.Choices[answer.Choice]
+	text := choice.Label + ": " + choice.Effect
+	if note := strings.TrimSpace(answer.Note); note != "" {
+		text += " Note: " + note
+	}
+	return text, ""
+}
+
+// answersStepText answers a to-do ask: the step is done, or the user cannot do it and says why.
+func answersStepText(answer SittingAnswer, ask *StationAsk) (string, string) {
+	if ask.Form != "step" {
+		return "", "Invalid answer kind"
+	}
+	if answer.Kind == "done" {
+		return "Done: the user did this step: " + ask.Step, ""
+	}
+	reason := strings.TrimSpace(answer.Text)
+	if reason == "" {
+		return "", "Can't do it needs a reason"
+	}
+	return "Can't do it: the user cannot do this step. Reason: " + reason, ""
+}
+
 func (s *AnswerService) answersRunHome(ctx context.Context, home, input string) ([]byte, error) {
 	command := s.Command
 	if command == "" {
 		command = filepath.Join(s.Home, "bin", "fm-captain-hold.sh")
 	}
+	return runInHome(ctx, home, input, command, "answers", "--source", "fm-lanes")
+}
+
+// runInHome runs one Firstmate command for the owning home, with that home as FM_HOME and no other home override.
+func runInHome(ctx context.Context, home, input, command string, args ...string) ([]byte, error) {
 	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(callCtx, command, "answers", "--source", "fm-lanes")
+	cmd := exec.CommandContext(callCtx, command, args...)
 	cmd.Stdin = strings.NewReader(input)
 	env := []string{}
 	for _, v := range os.Environ() {
@@ -218,6 +259,57 @@ func (s *AnswerService) answersRunHome(ctx context.Context, home, input string) 
 	}
 	cmd.Env = append(env, "FM_HOME="+home)
 	return cmd.Output()
+}
+
+// laneMessageLimit bounds the words of one lane message.
+const laneMessageLimit = 4000
+
+// laneTaskID is the lane's task ID in its owning home: a second mate's lanes carry the mate's name in front.
+func laneTaskID(l Lane) string {
+	return l.ID[strings.LastIndex(l.ID, "/")+1:]
+}
+
+// laneMessageable reports whether the user can write to the lane's crew: it needs an owning home and a task ID.
+func laneMessageable(l Lane) bool {
+	return l.OwnerDir != "" && nativeTaskKey(laneTaskID(l))
+}
+
+// Message sends the user's own words to one lane's crew as a new instruction, once, through the owning
+// home's steering command: the same route an answer takes to the crew after the intake. No retries.
+func (s *AnswerService) Message(ctx context.Context, laneID, text string) (DeliveryResult, error) {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	if text == "" || utf8.RuneCountInString(text) > laneMessageLimit || strings.ContainsAny(text, "\r\x00") {
+		return DeliveryResult{}, errors.New("a message must be 1 to 4000 characters of text")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	lanes, err := s.Reader.LoadFleet(s.Home)
+	if err != nil {
+		return DeliveryResult{}, err
+	}
+	result := DeliveryResult{Lane: laneID}
+	i := slices.IndexFunc(lanes, func(l Lane) bool { return l.ID == laneID })
+	if i < 0 {
+		result.Reason = "No such lane; no message was sent"
+		return result, nil
+	}
+	lane := lanes[i]
+	if !laneMessageable(lane) {
+		result.Reason = "This lane has no owning home to receive a message; no message was sent"
+		return result, nil
+	}
+	command := s.SendCommand
+	if command == "" {
+		command = filepath.Join(s.Home, "bin", "fm-send.sh")
+	}
+	// A fixed lead names the source and keeps the user's words from ever reading as a flag of the command.
+	body := "Message from the user, sent from the Lanes dashboard as a new instruction for this lane:\n" + text
+	if _, err := runInHome(ctx, lane.OwnerDir, "", command, laneTaskID(lane), body); err != nil {
+		result.Reason = "The steering command refused or failed; the message may not have reached the crew"
+		return result, nil
+	}
+	result.Accepted, result.Reason = true, "Sent"
+	return result, nil
 }
 
 func answersParseOutput(output string) (map[string]bool, map[string]string) {

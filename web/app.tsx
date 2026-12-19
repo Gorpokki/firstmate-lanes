@@ -403,6 +403,7 @@ function FindBox(p: {
 					<span>{laneWords(lane)}</span>
 					<span className="q2">
 						{lane.asks[0]?.question ||
+							lane.asks[0]?.step ||
 							lane.asks[0]?.topic ||
 							shownText(lane.now)}
 					</span>
@@ -870,6 +871,20 @@ function App() {
 		void readFleet();
 		return results;
 	};
+	// The user's own words to one lane's crew, from the Lane station's message box.
+	const sendMessage = async (laneId: string, text: string) => {
+		const response = await fetch("/lane-message", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Fleet-Action": "confirm",
+			},
+			body: JSON.stringify({ lane: laneId, text }),
+		});
+		if (!response.ok) throw Error(await response.text());
+		const result: DeliveryResult = await response.json();
+		return result;
+	};
 	const saveLook = async () => {
 		try {
 			const response = await fetch("/last-look", {
@@ -919,6 +934,7 @@ function App() {
 							mesh={ship?.mesh}
 							shipName={ship?.name}
 							onBack={() => setStation(back)}
+							onMessage={sendMessage}
 							onAskLane={(id) => {
 								setAskLane(id);
 								setStation("ask");

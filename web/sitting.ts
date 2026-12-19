@@ -1,6 +1,6 @@
 import type {Ask,Fleet} from './stations';
 
-export type SittingAnswer={lane:string;key:string;kind:'choice'|'own'|'skip'|'grill';choice?:number;text?:string;asked:string};
+export type SittingAnswer={lane:string;key:string;kind:'choice'|'own'|'skip'|'grill'|'done'|'cannot';choice?:number;text?:string;note?:string;asked:string};
 export type DeliveryResult={lane:string;key:string;accepted:boolean;reason:string};
 export type SittingItem={lane:Fleet['stationLanes'][number];ask:Ask;ref:string;round:number};
 export type ReviewRow={lane:string;key:string;question:string;answer:string};
@@ -35,8 +35,10 @@ export function buildSitting(fleet:Fleet,selectedLaneIds?:string[],deferred:Read
  return items.toSorted((a,b)=>effortRank(a.ask)-effortRank(b.ask)||Number(!a.lane.secondMate)-Number(!b.lane.secondMate)||a.lane.secondMate.localeCompare(b.lane.secondMate)||a.round-b.round||askedAt(a.ask)-askedAt(b.ask)||a.lane.name.localeCompare(b.lane.name)||a.lane.id.localeCompare(b.lane.id)||a.ask.key.localeCompare(b.ask.key)).slice(0,limit);
 }
 
+// A choice can carry the user's note for the crew; an own answer and a can't-do-it carry the user's words. An empty note sends nothing.
 export function answerFor(item:SittingItem,kind:SittingAnswer['kind'],choice?:number,text?:string):SittingAnswer{
- return {lane:item.lane.id,key:item.ask.key,kind,asked:item.ask.asked,...(kind==='choice'&&choice!==undefined?{choice}:{}),...(kind==='own'&&text!==undefined?{text}:{})};
+ const words=text?.trim();
+ return {lane:item.lane.id,key:item.ask.key,kind,asked:item.ask.asked,...(kind==='choice'&&choice!==undefined?{choice}:{}),...((kind==='own'||kind==='cannot')&&text!==undefined?{text}:{}),...(kind==='choice'&&words?{note:words}:{})};
 }
 
 // The next sitting leaves out deferred and sent asks, even while the fleet read still shows them; once nothing else waits, the deferred asks come back.
@@ -62,8 +64,8 @@ export function reviewAnswers(fleet:Fleet,answers:SittingAnswer[]):ReviewRow[]{
  return answers.flatMap(answer=>{
   const lane=fleet.stationLanes.find(item=>item.id===answer.lane),ask=lane?.asks.find(item=>item.key===answer.key);
   if(!lane||!ask)return [];
-  const question=ask.question||ask.topic||ask.key;
-  const response=answer.kind==='choice'?ask.choices?.[answer.choice??-1]?.label||`Choice ${answer.choice}`:answer.kind==='own'?answer.text||'Own answer':answer.kind==='skip'?'Crew decides':'Grill requested';
+  const question=ask.question||ask.step||ask.topic||ask.key;
+  const response=answer.kind==='choice'?ask.choices?.[answer.choice??-1]?.label||`Choice ${answer.choice}`:answer.kind==='own'?answer.text||'Own answer':answer.kind==='done'?'Done':answer.kind==='cannot'?`Can't do it: ${answer.text||''}`:answer.kind==='skip'?'Crew decides':'Grill requested';
   return [{lane:lane.name,key:ask.key,question,answer:response}];
  });
 }

@@ -30,11 +30,12 @@ type StationLane struct {
 	Ticket        *LaneRecordLink   `json:"ticket,omitempty"`
 	InvalidAsks   int               `json:"invalidAsks"`
 	ReturnedSince *time.Time        `json:"returnedSince,omitempty"`
-	HeldSince     *time.Time        `json:"heldSince,omitempty"` // the backlog hold's (since YYYY-MM-DD); zero when the line has none
-	Held          int               `json:"held,omitempty"`      // how many of InvalidAsks are backlog holds, not status-line decisions
-	Decisions     []StationDecision `json:"decisions,omitempty"` // the open status-line decisions and holds the crew keeps: key, time and text
-	HoldNote      string            `json:"holdNote,omitempty"`  // first line of the first hold note
-	Kind          string            `json:"kind,omitempty"`      // the lane's task kind; admitShips folds tasks into their second mate
+	HeldSince     *time.Time        `json:"heldSince,omitempty"`   // the backlog hold's (since YYYY-MM-DD); zero when the line has none
+	Held          int               `json:"held,omitempty"`        // how many of InvalidAsks are backlog holds, not status-line decisions
+	Decisions     []StationDecision `json:"decisions,omitempty"`   // the open status-line decisions and holds the crew keeps: key, time and text
+	HoldNote      string            `json:"holdNote,omitempty"`    // first line of the first hold note
+	Kind          string            `json:"kind,omitempty"`        // the lane's task kind; admitShips folds tasks into their second mate
+	Messageable   bool              `json:"messageable,omitempty"` // the lane's crew can take a message from the Lane station
 	blocked       bool              // an open blocked decision that is not a parent-delivery marker (shipBlocked)
 	logged        bool              // the lane has its own status log
 	live          string            // the state the ship rules read (shipLive)
@@ -92,6 +93,7 @@ func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
 	out.Home, out.SecondMate, out.Kind = l.Home, l.SecondMate, l.Kind
+	out.Messageable = laneMessageable(l)
 	out.blocked = shipBlocked(l)
 	out.logged = l.Logged
 	out.live = shipLive(l, at)

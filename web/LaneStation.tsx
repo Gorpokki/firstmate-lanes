@@ -6,8 +6,23 @@ import {ReportBody} from './CardMedia';
 import {Holo} from './Holo';
 import {Attention,Blurb,RecentActivity,blurbTarget,useRecent,type LogPage} from './LaneOverview';
 import type {TriangleMesh} from './holo-renderer';
+import type {DeliveryResult} from './sitting';
 
-type LaneProps={lane:Lane;mesh?:TriangleMesh;shipName?:string;onBack?:()=>void;onAskLane?:(id:string)=>void};
+type LaneProps={lane:Lane;mesh?:TriangleMesh;shipName?:string;onBack?:()=>void;onAskLane?:(id:string)=>void;onMessage?:(lane:string,text:string)=>Promise<DeliveryResult>};
+// The box for the user's own words to this lane's crew, outside its asks: one send makes one new instruction for the crew.
+export const MESSAGE_LIMIT=4000;
+type Sent={at:number;text:string;result?:DeliveryResult;error?:string};
+function LaneMessage({lane,onMessage}:{lane:Lane;onMessage:(lane:string,text:string)=>Promise<DeliveryResult>}){
+ const [text,setText]=useState(''),[sending,setSending]=useState(false),[sent,setSent]=useState<Sent[]>([]);
+ const words=text.trim(),ready=!!words&&words.length<=MESSAGE_LIMIT&&!sending;
+ const send=async()=>{if(!ready)return;setSending(true);const at=Date.now();try{const result=await onMessage(lane.id,words);setSent(old=>[{at,text:words,result},...old]);if(result.accepted)setText('');}catch(e){setSent(old=>[{at,text:words,error:e instanceof Error?e.message:'Could not send the message.'},...old]);}finally{setSending(false);}};
+ return <form className="lmsg" aria-label="Message to this lane's crew" onSubmit={event=>{event.preventDefault();void send();}}>
+  <span className="nowlab">Message the crew</span>
+  <textarea name="message" rows={2} value={text} maxLength={MESSAGE_LIMIT} disabled={sending} placeholder="Write to this lane's crew" aria-label="Message to this lane's crew" onChange={event=>setText(event.currentTarget.value)} onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();void send();}}}/>
+  <div className="lmsg-row"><span className="lmsg-to">Goes to this lane's crew as a new instruction.{text.length>MESSAGE_LIMIT*0.9?` ${text.length} of ${MESSAGE_LIMIT}.`:''}</span><button type="submit" className="lmsg-send" disabled={!ready}>{sending?'sending…':'send'}</button></div>
+  {sent.length>0&&<ol className="lmsg-sent" aria-label="Messages sent from here" aria-live="polite">{sent.map(item=><li key={item.at} className={item.result?.accepted?'ok':'no'}><b>{item.result?.accepted?`Sent ${when(new Date(item.at).toISOString())}`:`Not sent: ${item.error||item.result?.reason||'unknown reason'}`}</b><span>{item.text}</span></li>)}</ol>}
+ </form>;
+}
 const duration=(ms:number)=>ms<60000?`${Math.floor(ms/1000)}s`:ms<3600000?`${Math.floor(ms/60000)}m`:`${Math.floor(ms/3600000)}h`;
 // one formatter for every log line: building one per line made each poll's render a long task
 const stamp=new Intl.DateTimeFormat([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -73,7 +88,7 @@ function ReportsShelf({lane}:{lane:Lane}){
  </details>;
 }
 /** One lane: its ship, large and alone on the left; beside it the lane's recent activity and one blurb for what is open, then its last word and status log, folded. Asks are answered on the Ask station only. */
-export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
+export function LaneStation({lane,mesh,shipName,onBack,onAskLane,onMessage}:LaneProps){
  const [issues,setIssues]=useState(false),[logOpen,setLogOpen]=useState(false),{recent,failed}=useRecent(lane);
  // esc goes back only when no box of the board is open (the board closes its own); from the open-issues view it first goes back to the lane
  useEffect(()=>{
@@ -99,6 +114,7 @@ export function LaneStation({lane,mesh,shipName,onBack,onAskLane}:LaneProps){
     <Blurb lane={lane} onOpen={open}/>
    </React.Fragment>}
    <ReportsShelf key={lane.id} lane={lane}/>
+   {lane.messageable&&onMessage&&<LaneMessage lane={lane} onMessage={onMessage}/>}
    {lane.now&&<details className="fold"><summary>crew's last word</summary><LastWord text={lane.now} className="now"/></details>}
    <details className="fold statuslog" open={logOpen} onToggle={e=>setLogOpen(e.currentTarget.open)}><summary>status log</summary><LaneLog lane={lane} newest={recent}/></details>
   </div>
