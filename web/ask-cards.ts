@@ -88,7 +88,7 @@ export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;g
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
 // In Glance only quick cards are dealt, the saved ones too.
 function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
- if(room==='glance'&&judge(card,mine).weight!=='quick')return null;
+ if(room==='glance'&&!pinned.has(card.id)&&judge(card,mine).weight!=='quick')return null;
  if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
  if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
  return energy==='low'?QUICK_ANSWER:contextOf(card.lane);

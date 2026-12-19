@@ -36,6 +36,13 @@ test('Glance deals quick cards only and fills at 4 points; Sitting keeps every w
  expect(sittingFull(deck,answers,{},undefined,3)).toBe(true);
 });
 
+test('a Glance card whose weight the user changes stays in its deck until the check-in ends',()=>{
+ const f=fleet([lane([quick])]);
+ const id=askDecks(f,'low',{room:'glance'})[0].cards[0].id;
+ expect(askDecks(f,'ok',{room:'glance',mine:{[id]:'think'}})).toEqual([]);
+ expect(askDecks(f,'ok',{room:'glance',mine:{[id]:'think'},pinned:new Set([id])}).flatMap(d=>d.cards.map(c=>c.ask.key))).toEqual(['pick-store']);
+});
+
 test('the pace line counts this week in and out, and the age of the oldest open ask',()=>{
  const now=Date.parse('2026-12-18T12:00:00Z');
  expect(paceWords({new:5,closed:3,oldestAsked:'2026-12-14T12:00:00Z'},now)).toBe('this week: 5 new, 3 closed · oldest open: 4 days');
