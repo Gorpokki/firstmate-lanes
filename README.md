@@ -274,11 +274,11 @@ Other Host values receive 403, including on answer and asset routes.
 - **Status text:** every surface that shows a lane's status text (crew's last word, Find lane, List previews, the terminal List) drops bare lowercase `name=value` tokens such as `mode=direct-PR`, `corr=…` or `pr=…`. Backtick text and prose such as `a = b` stay, a line of only tokens shows as `no message`, and the status log keeps the raw lines.
 - **Board:** Find lane (`/`) finds any lane by name, or by a word of its backlog sentence when it has no lane record, holding lanes too. Changed lanes (`c`) lists the lanes whose state changed since your last look; it says "No last look saved yet" until one is saved, then shows "Last look: <local time>"; its **save this as your last look** link saves a new last look and updates that time. The reading age at the right of the top bar opens a box that says how fresh the reading is. Keys (`?`) lists the web keys; on a phone, More holds the board switch and Lane sim.
 
-`/ask-cards` is a web-only surface, opened from Ask cards in the station rail.
-It shows every open ask in a fixed form as a card, grouped by its lane's second mate, as the Ask station groups them. A card holds the question, topic or to-do step, its lane, how long it has waited, its effort, why it matters, its diagram when it has one, and its choices with their effects and the crew pick, what a discussion must decide, or how to do a to-do step.
-The page is read only: it has no choice, note or send control, and it makes no request except the board's own `GET /fleet.json` reading, now and then every minute while it is shown.
-A context with only returned status-line decisions or backlog holds shows their count, each by its own name. With no open ask, it says that nothing waits; when the first reading fails, it says that the fleet is unavailable.
-Answer in the Ask station.
+`/ask-cards` is a web-only surface, opened from Ask decks in the station rail (ADR 0011).
+It works every open ask as decks behind two doors. **Quick pull** is one deck of the quick asks from every lane, an ask that names crew work waiting on it first, then the oldest. **Deep session** has one deck for each second mate, or each lane with none, for the asks that need thought, oldest first; cards saved for the next deep session come first, as their own deck. Above the doors, one count for every lane is split by weight (Quick, Think and Deep), and at zero the page says that nothing needs you.
+A tile shows a deck's count, a progress bar, its points and Start or Continue (`1`-`9`, or `enter` for the next deck with cards). An open deck shows one card at a time with its question, reason, what waits on it, explainer, pictures, diagram and choices. A pick (`1`-`9`) marks the card and does not move on. `enter` or `→` goes to the next card and `←` goes back. **think later** (`t`) moves the card to the end of the deck; **save for next deep session** (`d`) moves it to the deep session's first deck, kept in the browser. **skip: crew decides** (`s`), **ask for a grill** (`g`), an own answer (`o`) and, on a to-do card, Done, Can't do it and Skip work as in the Ask station. In the quick pull, **mark crew picks** (`k`) lists its open crew picks; only the ticked ones become answers.
+Nothing is sent until the deck's send card, which lists each answer. The send card comes at the end of the deck, when the answers reach 8 points (Quick 1, Think 2, Deep 4), or on **stop and send** (`x`); the cards not answered stay open. **Send N answers to Firstmate** (`y`) posts them through the answer intake and shows each result. It then offers the next deck (`enter`) and does not open it. `esc` leaves a deck.
+These defaults wait on the user's answers on the energy round; ADR 0011 lists them.
 
 `/simulation` is a web-only surface, opened from Lane sim in the station rail.
 It runs one admitted model through every lane state and ends in its failure: stress eruptions on the hull, the rupture with its blast, then nine rigid pieces that drift out of the field, each with its own velocity and spin. The drawing stops once every piece has left the field. Pause, Restart, Step, a state button for each state and Blow it up (`x`) drive it; the ship picker lists every admitted model in the loaded pool.
@@ -467,7 +467,7 @@ Links have `id`, `title` and `url`; history entries have `at`, `state` and optio
 Use a current `asked` timestamp when trying the example; older asks disappear from sittings unless their work item remains on a current captain hold.
 The second mate belongs to the lane, not to each ask.
 
-An ask can carry one optional `diagram` (ADR 0007), which the Ask station and the Ask cards page draw:
+An ask can carry one optional `diagram` (ADR 0007), which the Ask station and the Ask decks page draw:
 
 ```json
 "diagram": {

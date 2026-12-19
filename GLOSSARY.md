@@ -84,6 +84,22 @@ _Avoid_: default, recommendation
 The two effort classes of an ask: one that the user answers at a glance, and one that the user reads first.
 _Avoid_: shallow, deep
 
+**Weight**:
+How heavy an ask is: **Quick**, **Think** or **Deep**, worth 1, 2 and 4 points in a sitting. Until a light agent judges it, Quick is the crew's Quick and Think is its To read.
+_Avoid_: effort score, size
+
+**Deck**:
+The asks of one door and context on the Ask decks page, worked one card at a time.
+_Avoid_: stack, pile, group
+
+**Quick pull**, **Deep session**:
+The two doors of the Ask decks page: one deck of the quick asks from every lane, and one deck for each context of the asks that need thought.
+_Avoid_: low energy, high energy
+
+**Think later**:
+Moves a card to the end of its deck, for the user to come back to before the deck ends.
+_Avoid_: defer, snooze
+
 **Sitting**:
 One short run of asks that the user answers in one go; its answers go to Firstmate together.
 _Avoid_: batch, session, queue
@@ -97,7 +113,7 @@ No answer from the user: the crew chooses by itself and says what it chose in it
 _Avoid_: pass, dismiss
 
 **Defer**:
-The user wants to answer the ask, but not now: the ask comes back in a later sitting.
+The user wants to answer the ask, but not now: the ask comes back in a later sitting. On the Ask decks page, a deferred card is saved as the first deck of the next deep session.
 _Avoid_: snooze, later
 
 **Save**:

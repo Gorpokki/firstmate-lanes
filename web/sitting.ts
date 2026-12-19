@@ -52,7 +52,7 @@ export function upcomingSitting(fleet:Fleet,selectedLaneIds:string[]|undefined,w
 // One batch: send only once every ask still in the sitting has a choice, own answer, skip or grill. Deferred asks have left the sitting.
 const unansweredCount=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.filter(item=>!answers[item.ref]).length;
 export const batchReady=(items:readonly SittingItem[],answers:Readonly<Record<string,SittingAnswer>>)=>items.length>0&&unansweredCount(items,answers)===0;
-const askInstance=(lane:string,key:string,asked:string)=>`${lane}\0${key}\0${asked}`;
+export const askInstance=(lane:string,key:string,asked:string)=>`${lane}\0${key}\0${asked}`;
 export const acceptedAsks=(results:readonly DeliveryResult[],answers:readonly SittingAnswer[])=>answers.filter(answer=>results.some(result=>result.accepted&&result.lane===answer.lane&&result.key===answer.key)).map(answer=>askInstance(answer.lane,answer.key,answer.asked));
 
 export function undoAnswer(answers:Record<string,SittingAnswer>,ref:string):Record<string,SittingAnswer>{

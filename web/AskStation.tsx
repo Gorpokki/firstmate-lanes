@@ -18,7 +18,7 @@ const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 const K=({k}:{k:string})=><kbd className="k">{k}</kbd>;
 const crewPick=(item:SittingItem)=>item.ask.pick!==undefined&&!!item.ask.choices?.[item.ask.pick];
 const hintWords=(n:number)=>`${phone()?'A tap':`A click or ${n>1?`1–${n}`:'1'}`} chooses. Nothing goes to Firstmate until you send the sitting.`;
-const answerWords=(item:SittingItem,answer:SittingAnswer)=>answer.kind==='choice'?`${item.ask.choices?.[answer.choice??-1]?.label||`choice ${(answer.choice??0)+1}`}${answer.note?` · note: ${answer.note}`:''}`:answer.kind==='own'?answer.text||'':answer.kind==='done'?'done':answer.kind==='cannot'?`can't do it: ${answer.text||''}`:answer.kind==='skip'?item.ask.form==='step'?'skipped: you will not do it':'skipped: the crew chooses':'a grill with the crew, before you choose';
+export const answerWords=(item:SittingItem,answer:SittingAnswer)=>answer.kind==='choice'?`${item.ask.choices?.[answer.choice??-1]?.label||`choice ${(answer.choice??0)+1}`}${answer.note?` · note: ${answer.note}`:''}`:answer.kind==='own'?answer.text||'':answer.kind==='done'?'done':answer.kind==='cannot'?`can't do it: ${answer.text||''}`:answer.kind==='skip'?item.ask.form==='step'?'skipped: you will not do it':'skipped: the crew chooses':'a grill with the crew, before you choose';
 function linksOf(lane:Lane,item:SittingItem):[string,Link][]{
  const all:[string,Link][]=[...(lane.ticket?[['ticket',lane.ticket] as [string,Link]]:[]),...(item.ask.tickets||[]).map(link=>['ticket',link] as [string,Link]),...(item.ask.pull_requests||[]).map(link=>['pull request',link] as [string,Link]),...(item.ask.grill_pages||[]).map(link=>['grill page',link] as [string,Link])];
  return all.filter(([,link],i)=>all.findIndex(([,other])=>other.url===link.url)===i);
@@ -52,7 +52,7 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
 }
 type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;given?:SittingAnswer;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;noteRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;note:(text:string)=>void;own:(text:string)=>void;done:()=>void;cannot:(reason:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
 // A to-do: a step only the user can do. Done, Can't do it (with one short reason) and Skip go back to the crew like a choice.
-function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>void;cannot:(reason:string)=>void;skip:()=>void}){
+export function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>void;cannot:(reason:string)=>void;skip:()=>void}){
  const [why,setWhy]=useState(given?.kind==='cannot');
  return <div className="stepask">
   <div className="step-acts">
