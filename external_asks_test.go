@@ -77,6 +77,24 @@ func TestExternalAsksShowAnswerAndClose(t *testing.T) {
 	}
 }
 
+func TestExternalAskNamesWithOneLaneIDShareLane(t *testing.T) {
+	asked := time.Now().UTC().Add(-30 * 24 * time.Hour).Truncate(time.Second)
+	home, feed := externalTestFeed(t, asked, map[string]string{
+		"route-1": externalTestChoice,
+		"route-2": strings.Replace(strings.Replace(externalTestChoice, "route-1", "route-2", 1), `"lane":"Route planning"`, `"lane":"Route Planning"`, 1),
+	})
+	reader := NewReader()
+	reader.External = feed
+	fleet, err := readFleet(reader, home, nil)
+	if err != nil {
+		t.Fatalf("fleet with two names for one lane: %v", err)
+	}
+	lane := externalTestLane(fleet, "external/route-planning")
+	if lane.Name != "Route planning" || len(lane.Asks) != 2 {
+		t.Fatalf("shared external lane: %#v", lane)
+	}
+}
+
 func externalTestLane(fleet Fleet, id string) StationLane {
 	for _, row := range fleet.Stations {
 		if row.ID == id {

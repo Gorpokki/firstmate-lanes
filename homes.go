@@ -109,6 +109,9 @@ func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 }
 
 func laneSource(l Lane) string {
+	if l.External != "" {
+		return "external asks " + l.External
+	}
 	if l.OwnerDir == "" {
 		return "drop-in file " + strings.TrimPrefix(l.ID, "local/") + ".lane.json"
 	}

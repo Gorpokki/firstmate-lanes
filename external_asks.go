@@ -82,8 +82,9 @@ func externalAnswered(dir, key string) bool {
 	return err == nil
 }
 
-// LoadExternalAsks reads every open ask in dir into one lane per lane name. A record that cannot be
-// read is left out; when its lane name can be read it is counted on that lane. An empty dir reads none.
+// LoadExternalAsks reads every open ask in dir into one lane per lane ID. Lane names that give the same
+// ID share one lane, titled by the first name read. A record that cannot be read is left out; when its
+// lane name can be read it is counted on that lane. An empty dir reads none.
 func LoadExternalAsks(dir string) ([]Lane, error) {
 	if dir == "" {
 		return nil, nil
@@ -95,7 +96,7 @@ func LoadExternalAsks(dir string) ([]Lane, error) {
 	if err != nil {
 		return nil, fmt.Errorf("external asks: %w", err)
 	}
-	byName := map[string]*Lane{}
+	byID := map[string]*Lane{}
 	var order []string
 	for _, entry := range entries {
 		key, ok := strings.CutSuffix(entry.Name(), ".json")
@@ -106,11 +107,12 @@ func LoadExternalAsks(dir string) ([]Lane, error) {
 		if name == "" {
 			continue
 		}
-		lane := byName[name]
+		id := externalLaneID(name)
+		lane := byID[id]
 		if lane == nil {
 			lane = externalLane(dir, name)
-			byName[name] = lane
-			order = append(order, name)
+			byID[id] = lane
+			order = append(order, id)
 		}
 		if err != nil {
 			lane.InvalidAsks++
@@ -122,18 +124,21 @@ func LoadExternalAsks(dir string) ([]Lane, error) {
 		}
 	}
 	lanes := make([]Lane, 0, len(order))
-	for _, name := range order {
-		lane := byName[name]
-		lane.Title, lane.State, lane.UpdatedAt = name, "needs you", lane.Record.Start
+	for _, id := range order {
+		lane := byID[id]
+		lane.Title, lane.State, lane.UpdatedAt = lane.Record.Name, "needs you", lane.Record.Start
 		lane.HadRecordAsks = len(lane.Record.Asks) > 0
 		lanes = append(lanes, *lane)
 	}
 	return lanes, nil
 }
 
+func externalLaneID(name string) string {
+	return "external/" + first(strings.Trim(laneSlugRe.ReplaceAllString(strings.ToLower(name), "-"), "-"), "lane")
+}
+
 func externalLane(dir, name string) *Lane {
-	id := "external/" + first(strings.Trim(laneSlugRe.ReplaceAllString(strings.ToLower(name), "-"), "-"), "lane")
-	return &Lane{ID: id, Kind: "external", Home: "external", External: dir, Logged: true, Record: &LaneRecord{Name: name, State: "needs you", Now: "Questions from an outside ask feed."}}
+	return &Lane{ID: externalLaneID(name), Kind: "external", Home: "external", External: dir, Logged: true, Record: &LaneRecord{Name: name, State: "needs you", Now: "Questions from an outside ask feed."}}
 }
 
 // writeExternalAnswer writes the answer file once. A second answer to the same key is refused.
