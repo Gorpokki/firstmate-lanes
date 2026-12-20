@@ -105,7 +105,7 @@ The asks of one context, or the quick answer deck, dealt for one energy level on
 _Avoid_: stack, pile, group
 
 **Quick answer**, **Deep session**:
-The Low deck of the quick asks from every lane, and a High check-in, whose first deck holds the asks the user saved for it.
+The Low deck of the quick asks from every lane, kept to a cap, an order and exclusions (ADR 0013), and a High check-in, whose first deck holds the asks the user saved for it.
 _Avoid_: quick pull, low energy, high energy
 
 **Work-through card**:
