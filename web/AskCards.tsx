@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,paceWords,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,observedWeights,openCards,overdueCount,pointsOf,SAVED_DECK,sittingEnergy,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type EnergyReading,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,observedWeights,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingEnergy,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type EnergyReading,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -24,7 +24,7 @@ const emptyDeck=(name:string):Deck=>({name,cards:[],readOnly:0,returned:0,held:0
 const ENERGIES=Object.keys(ENERGY) as Energy[];
 const WEIGHTS:Weight[]=['quick','think','deep'];
 // The size set by hand wins over the points: the one-lane size for a deck from one lane, the mixed size otherwise.
-const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
+const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(deck.name===QUICK_ANSWER||new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
 
 const ROOMS=Object.keys(ROOM) as Room[];
 // The room the page opened in, guessed from the device; one tap picks the other.
@@ -303,7 +303,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
  const [first,...fixes]=reads;
  const energy=choosing||!first?null:sittingEnergy(first,fixes,observed);
- const [quick]=useState(loadQuickLimits),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick,answers};
+ const [quick]=useState(loadQuickLimits),handMixed=handSetSittingSize()?.mixed,pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick:handMixed?{...quick,items:handMixed}:quick,answers};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});

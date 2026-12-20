@@ -232,6 +232,12 @@ test('a quick sitting leaves out what the crew can do, unchecked runs, three-opt
  expect(quickKeys(asks).sort()).toEqual(['checked','ok']);
 });
 
+test('a quick sitting deals the item cap the reader set, not the default, when twelve picks are eligible',()=>{
+ const picks=Array.from({length:12},(_,i)=>q(`k${i}`));
+ expect(quickKeys(picks,{...QUICK_LIMITS,items:10})).toHaveLength(10);
+ expect(quickKeys(picks)).toHaveLength(QUICK_LIMITS.items);
+});
+
 test('a quick sitting stops at the item cap and at the minute cap',()=>{
  const picks=Array.from({length:9},(_,i)=>q(`k${i}`,{asked:`2026-01-0${i+1}T12:00:00Z`}));
  expect(quickKeys(picks)).toHaveLength(QUICK_LIMITS.items);
