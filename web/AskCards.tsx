@@ -297,13 +297,21 @@ function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred
  return {counts,total:counts.quick+counts.think+counts.deep,left:fleet?energyCounts(fleet,pickState):{low:0,ok:0,high:0},overdue:overdueCount(open,deferred)};
 }
 
+// The energy the sitting is dealt for: none while the reader is choosing, else the latest check-in weighed against later corrections and observed picks.
+const readEnergy=(choosing:boolean,reads:EnergyReading[],observed:Weight[])=>{const [first,...fixes]=reads;return choosing||!first?null:sittingEnergy(first,fixes,observed);};
+// The quick answer limits, with a sitting size set by hand replacing the item cap.
+const liveQuick=(quick:QuickLimits)=>{const mixed=handSetSittingSize()?.mixed;return mixed?{...quick,items:mixed}:quick;};
+// The picks that still stand as observed behavior: one entry per card, dropped when the card is put off.
+const withCarried=(old:Record<string,Weight>,id:string,weight:Weight|undefined)=>{const next=Object.fromEntries(Object.entries(old).filter(([key])=>key!==id));return weight===undefined?next:{...next,[id]:weight};};
+// Whether this answer ends a quick sitting.
+const quickStopped=(deck:Deck|undefined,answers:Answers,quick:QuickLimits,sitting:ReadonlySet<string>)=>!!deck&&deck.name===QUICK_ANSWER&&quickDone(deck,answers,handSize(deck),quick,sitting);
+
 export function AskCards({fleet,error,onConfirm}:Props){
  const [room,setRoom]=useState<Room>(startRoom),[reads,setReads]=useState<EnergyReading[]>([]),[choosing,setChoosing]=useState(true),[observed,setObserved]=useState<Weight[]>([]),[carried,setCarried]=useState<Record<string,Weight>>({}),[sitting,setSitting]=useState<ReadonlySet<string>>(new Set()),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[stopped,setStopped]=useState(false),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const [first,...fixes]=reads;
- const energy=choosing||!first?null:sittingEnergy(first,fixes,observed);
- const [quick]=useState(loadQuickLimits),handMixed=handSetSittingSize()?.mixed,quickLimits=handMixed?{...quick,items:handMixed}:quick,pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick:quickLimits,answers,sitting,stopped};
+ const energy=readEnergy(choosing,reads,observed);
+ const [quick]=useState(loadQuickLimits),quickLimits=liveQuick(quick),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick:quickLimits,answers,sitting,stopped};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
@@ -313,8 +321,8 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const readObserved=()=>setObserved(Object.values(carried));
  const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);setStopped(false);setSitting(new Set());readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
- const carry=(id:string,weight:Weight|undefined)=>setCarried(old=>{const next=Object.fromEntries(Object.entries(old).filter(([key])=>key!==id));return weight===undefined?next:{...next,[id]:weight};});
- const save=(answer:SittingAnswer)=>{if(!card)return;const next={...answers,[card.id]:answer},nextSitting=new Set(sitting).add(card.id);setAnswers(next);setSitting(nextSitting);carry(card.id,carries(answer)?judge(card,mine).weight:undefined);if(deck?.name===QUICK_ANSWER&&quickDone(deck,next,handSize(deck),quickLimits,nextSitting))setStopped(true);goTo(card.id);};
+ const carry=(id:string,weight:Weight|undefined)=>setCarried(old=>withCarried(old,id,weight));
+ const save=(answer:SittingAnswer)=>{if(!card)return;const next={...answers,[card.id]:answer},nextSitting=new Set(sitting).add(card.id);setAnswers(next);setSitting(nextSitting);carry(card.id,carries(answer)?judge(card,mine).weight:undefined);if(quickStopped(deck,next,quickLimits,nextSitting))setStopped(true);goTo(card.id);};
  // Next stops at the send card once the sitting is full; Back walks freely
  const move=(step:-1|1)=>{if(halted||(step>0&&held))return;goTo(moveTarget(order,cur,step,{answers,full,waiting}));};
  const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
