@@ -1,0 +1,21 @@
+# A quick-answer sitting has a cap, an order and exclusions
+
+A retro of one quick-answer sitting showed what a short sitting can carry. One-tap picks with a recommendation, and physical steps only the reader can do, carried it. A failed step, a design choice with three or more options, and a result that needed reading an experiment design ended it. The Low deck of the Ask decks page (ADR 0011) dealt every quick ask with no regard for this. So the Low deck now follows a few generic rules, kept in `web/ask-cards.ts` beside the deck code.
+
+**Kinds and cost.** Each ask has one kind with a cost in minutes: a pick with a recommendation (1), a pick without one (1), an action step (2), a picture choice (4) and an analysis (6).
+
+**Cap.** A sitting holds at most 6 items or 20 minutes of cost, whichever comes first. Both numbers and every cost are defaults. A reader's own numbers are kept in this browser's local storage only (`lanes.quick-sitting`), never in the repo.
+
+**Order.** Picks with a recommendation, then picks without one, then actions, then at most one picture choice, then at most one analysis. Inside a kind, the most blocking ask first, then the oldest.
+
+**Exclusions.** A quick sitting leaves out an ask with `crew_can_do` (the crew could do it with a signed-in browser or keys), an ask with `run_unchecked` (a runnable step not pre-checked where the reader runs it), a choice of three or more options, and an open topic. Both flags are optional booleans on any ask.
+
+**Stop.** After a failed step (Can't do it) or a clarifying question (a grill request), the sitting is full and offers no more asks.
+
+**Energy.** A check-in label is a guess. `sittingEnergy` lets a later correction win over the label, and, with no correction, a heavier card the reader answered lifts the energy to what that card needs. The Ask decks page does not yet show a way to correct the label, so the page does not call it.
+
+## Considered options
+
+- Judge each ask with a light agent: the rules above are plain and testable, and a later agent can replace them.
+- Put the reader's measured numbers in the repo as defaults: the repo is generic for any instance, so they stay in local settings.
+- Stop the sitting at a free-text own answer: an own answer is a medium-cost item, not a sign the sitting is over.

@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {QUICK_LIMITS,sittingEnergy,type QuickLimits,askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {answerFor,askInstance,type SittingAnswer} from './sitting';
 import {AskCards,Choices,DeckList,deal,openable} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -205,4 +205,57 @@ test('a work-through card stays first in its deck when the user had marked it th
  const waitId=askInstance('a',waits.key,waits.asked),freshId=askInstance('a',fresh.key,fresh.asked);
  const d=deal({fleet:f,energy:'high',open:SAVED_DECK,later:new Set([waitId]),at:{},answers:{},deferred:{[waitId]:DEFER_CAP,[freshId]:1},rested:new Set<string>(),mine:{},pickState:{deferred:{[waitId]:DEFER_CAP,[freshId]:1}}});
  expect(d.order).toEqual([waitId,freshId]);
+});
+
+// A quick-answer sitting (ADR 0013). All data is synthetic.
+const q=(key:string,extra:Partial<Ask>={}):Ask=>({...choice,key,question:`Synthetic question ${key}?`,...extra});
+const step=(key:string,extra:Partial<Ask>={}):Ask=>({key,form:'step',step:'Press the example button.',how:'It is on the shelf.',reason:'Only the reader can reach it.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true,...extra});
+const three=[{label:'A',effect:'a'},{label:'B',effect:'b'},{label:'C',effect:'c'}];
+const quickKeys=(asks:Ask[],limits?:QuickLimits)=>askDecks(fleet([lane('a','build',asks)]),'low',{quick:limits}).flatMap(keys);
+
+test('a quick sitting orders recommended picks, then actions, then one picture, then one analysis',()=>{
+ const asks=[q('analysis',{effort:'read'}),q('picture',{diagram:{} as never}),step('action'),q('plain',{pick:undefined}),q('rec')];
+ // analysis has effort read, so Low would not deal it by weight: the reader marked it quick
+ const mine=Object.fromEntries(asks.map(a=>[askInstance('a',a.key,a.asked),'quick' as const]));
+ const out=askDecks(fleet([lane('a','build',asks)]),'low',{mine}).flatMap(keys);
+ expect(out).toEqual(['rec','plain','action','picture','analysis']);
+});
+
+test('a quick sitting keeps at most one picture choice and one analysis',()=>{
+ const mine=(as:Ask[])=>Object.fromEntries(as.map(a=>[askInstance('a',a.key,a.asked),'quick' as const]));
+ const asks=[q('p1',{diagram:{} as never}),q('p2',{diagram:{} as never}),q('n1',{effort:'read'}),q('n2',{effort:'read'})];
+ expect(askDecks(fleet([lane('a','build',asks)]),'low',{mine:mine(asks)}).flatMap(keys)).toEqual(['p1','n1']);
+});
+
+test('a quick sitting leaves out what the crew can do, unchecked runs, three-option designs and open topics',()=>{
+ const asks=[q('ok'),q('crew',{crew_can_do:true}),step('run',{run_unchecked:true}),step('checked'),q('design',{choices:three}),{...discussion,effort:'quick'}];
+ expect(quickKeys(asks).sort()).toEqual(['checked','ok']);
+});
+
+test('a quick sitting stops at the item cap and at the minute cap',()=>{
+ const picks=Array.from({length:9},(_,i)=>q(`k${i}`,{asked:`2026-01-0${i+1}T12:00:00Z`}));
+ expect(quickKeys(picks)).toHaveLength(QUICK_LIMITS.items);
+ expect(quickKeys(picks,{...QUICK_LIMITS,items:20,minutes:3})).toHaveLength(3);
+ expect(quickKeys(picks,{...QUICK_LIMITS,items:2})).toHaveLength(2);
+});
+
+test('the sitting is full at the cap, and after a failed step or a clarifying question',()=>{
+ const f=fleet([lane('a','build',[q('a1'),q('a2'),q('a3'),step('a4')])]);
+ const deck=askDecks(f,'low')[0],ans=(ids:string[],kind:SittingAnswer['kind'])=>Object.fromEntries(ids.map(id=>[id,{kind} as SittingAnswer]));
+ const [one,...rest]=deck.cards.map(c=>c.id);
+ expect(sittingFull(deck,ans([one],'choice'))).toBe(false);
+ expect(sittingFull(deck,ans([one],'cannot'))).toBe(true);
+ expect(sittingFull(deck,ans([one],'grill'))).toBe(true);
+ expect(sittingFull(deck,ans([one,...rest],'choice'),{},undefined,99,{...QUICK_LIMITS,items:2})).toBe(true);
+ expect(sittingFull(deck,ans([one,...rest],'choice'),{},undefined,99,{...QUICK_LIMITS,minutes:4})).toBe(true);
+});
+
+test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{
+ const low={energy:'low' as const,at:100};
+ expect(sittingEnergy(low)).toBe('low');
+ expect(sittingEnergy(low,[{energy:'ok',at:500}])).toBe('ok');
+ expect(sittingEnergy(low,[{energy:'ok',at:50}])).toBe('low'); // before the check-in: not a correction
+ expect(sittingEnergy(low,[{energy:'ok',at:200},{energy:'high',at:300}])).toBe('high');
+ expect(sittingEnergy(low,[],['quick','think'])).toBe('ok');
+ expect(sittingEnergy({energy:'high',at:1},[],['quick'])).toBe('high');
 });

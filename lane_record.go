@@ -61,7 +61,9 @@ type LaneRecordAsk struct {
 	PullRequests []LaneRecordLink   `json:"pull_requests,omitempty"`
 	GrillPages   []LaneRecordLink   `json:"grill_pages,omitempty"`
 	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
-	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
+	CrewCanDo    bool               `json:"crew_can_do,omitempty"`   // the crew could do this itself (a signed-in browser or keys): a quick sitting leaves it out
+	RunUnchecked bool               `json:"run_unchecked,omitempty"` // a runnable step not pre-checked where the user runs it: a quick sitting leaves it out
+	Close        string             `json:"close,omitempty"`         // how the intake closes the held task: "done" (the default when absent) or "release"
 	Diagram      *AskDiagram        `json:"diagram,omitempty"`
 	Pictures     []AskPicture       `json:"pictures,omitempty"`  // set only for external asks, whose pictures the board serves
 	Media        []AskMedia         `json:"media,omitempty"`     // pictures, videos and pages from the lane's media folder (ADR 0009)

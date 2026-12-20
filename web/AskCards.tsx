@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,paceWords,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -271,7 +271,7 @@ type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:Readonly
 // A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
 export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
 // Whether the open deck's sitting is full, with the points the room allows.
-const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points);
+const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined,quick?:QuickLimits)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points,quick);
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
@@ -286,7 +286,7 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
  const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
- const full=sittingDone(deck,answers,mine,pickState.room);
+ const full=sittingDone(deck,answers,mine,pickState.room,pickState.quick);
  const shownLater=laterShown(deck,later,deferred);
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
@@ -301,7 +301,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const [room,setRoom]=useState<Room>(startRoom),[energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const pickState={room,mine,dealt,deferred,gone,putOff,pinned};
+ const [quick]=useState(loadQuickLimits),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
