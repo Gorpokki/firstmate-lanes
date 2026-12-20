@@ -84,9 +84,9 @@ export const QUICK_ONE:QuickKind[]=['picture','analysis']; // at most one of eac
 export type QuickLimits={items:number;minutes:number;cost:Record<QuickKind,number>};
 export const QUICK_LIMITS:QuickLimits={items:6,minutes:20,cost:QUICK_COST};
 // null leaves the ask out of a quick sitting: the crew can do it, it is not pre-checked, it is a design choice of three
-// or more options, or it is an open topic.
+// or more options, it needs reading an experiment design, or it is an open topic.
 export function quickKind(ask:Ask):QuickKind|null{
- if(ask.crew_can_do||ask.run_unchecked||ask.form==='discussion')return null;
+ if(ask.crew_can_do||ask.run_unchecked||ask.needs_experiment_design||ask.form==='discussion')return null;
  if(ask.form==='step')return 'action';
  if((ask.choices?.length??0)>=3)return null;
  if(ask.effort!=='quick')return 'analysis';
@@ -194,8 +194,12 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
 // A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
 export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS,limits:QuickLimits=QUICK_LIMITS){
  const answered=deck.cards.filter(card=>answers[card.id]);
+ if(deck.name===QUICK_ANSWER){
+  const minutes=answered.reduce((n,c)=>n+limits.cost[quickKind(c.ask)??'analysis'],0);
+  if(quickStop(answered.map(c=>answers[c.id]))||minutes>=limits.minutes)return true;
+  if(!handSize&&answered.length>=limits.items)return true;
+ }
  if(handSize)return answered.length>=handSize;
- if(deck.name===QUICK_ANSWER&&(quickStop(answered.map(c=>answers[c.id]))||answered.length>=limits.items||answered.reduce((n,c)=>n+limits.cost[quickKind(c.ask)??'analysis'],0)>=limits.minutes))return true;
  return pointsOf(answered,mine)>=points;
 }
 

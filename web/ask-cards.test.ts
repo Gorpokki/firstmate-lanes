@@ -227,8 +227,8 @@ test('a quick sitting keeps at most one picture choice and one analysis',()=>{
  expect(askDecks(fleet([lane('a','build',asks)]),'low',{mine:mine(asks)}).flatMap(keys)).toEqual(['p1','n1']);
 });
 
-test('a quick sitting leaves out what the crew can do, unchecked runs, three-option designs and open topics',()=>{
- const asks=[q('ok'),q('crew',{crew_can_do:true}),step('run',{run_unchecked:true}),step('checked'),q('design',{choices:three}),{...discussion,effort:'quick'}];
+test('a quick sitting leaves out what the crew can do, unchecked runs, three-option designs, open topics and results that need an experiment design',()=>{
+ const asks=[q('ok'),q('crew',{crew_can_do:true}),step('run',{run_unchecked:true}),step('checked'),q('design',{choices:three}),{...discussion,effort:'quick'},q('experiment',{needs_experiment_design:true})];
  expect(quickKeys(asks).sort()).toEqual(['checked','ok']);
 });
 
@@ -248,6 +248,23 @@ test('the sitting is full at the cap, and after a failed step or a clarifying qu
  expect(sittingFull(deck,ans([one],'grill'))).toBe(true);
  expect(sittingFull(deck,ans([one,...rest],'choice'),{},undefined,99,{...QUICK_LIMITS,items:2})).toBe(true);
  expect(sittingFull(deck,ans([one,...rest],'choice'),{},undefined,99,{...QUICK_LIMITS,minutes:4})).toBe(true);
+});
+
+test('a size set by hand replaces only the item cap: a Can\'t do it answer or the minute cap still stops a Low sitting',()=>{
+ const f=fleet([lane('a','build',[q('a1'),q('a2'),q('a3'),step('a4')])]);
+ const deck=askDecks(f,'low')[0],[one,...rest]=deck.cards.map(card=>card.id);
+ const ans=(ids:string[],kind:SittingAnswer['kind'])=>Object.fromEntries(ids.map(id=>[id,{kind} as SittingAnswer]));
+ expect(sittingFull(deck,ans([one],'cannot'),{},10)).toBe(true);
+ expect(sittingFull(deck,ans([one],'choice'),{},10)).toBe(false);
+ expect(sittingFull(deck,ans([one],'choice'),{},1)).toBe(true);
+ expect(sittingFull(deck,ans([one,...rest],'choice'),{},10,99,{...QUICK_LIMITS,minutes:4})).toBe(true);
+});
+
+test('a later energy correction changes which decks are dealt; with no correction the check-in label stands',()=>{
+ const f=fleet([lane('a','build',[choice,think])]);
+ const low={energy:'low' as const,at:100};
+ expect(askDecks(f,sittingEnergy(low)).map(keys)).toEqual([['pick-store']]);
+ expect(askDecks(f,sittingEnergy(low,[{energy:'ok',at:500}])).map(keys)).toEqual([['pick-store','pick-host']]);
 });
 
 test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{

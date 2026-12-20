@@ -4,15 +4,15 @@ A retro of one quick-answer sitting showed what a short sitting can carry. One-t
 
 **Kinds and cost.** Each ask has one kind with a cost in minutes: a pick with a recommendation (1), a pick without one (1), an action step (2), a picture choice (4) and an analysis (6).
 
-**Cap.** A sitting holds at most 6 items or 20 minutes of cost, whichever comes first. Both numbers and every cost are defaults. A reader's own numbers are kept in this browser's local storage only (`lanes.quick-sitting`), never in the repo.
+**Cap.** A sitting holds at most 6 items or 20 minutes of cost, whichever comes first. Both numbers and every cost are defaults. A reader's own numbers are kept in this browser's local storage only (`lanes.quick-sitting`), never in the repo. A size the reader sets by hand on the Ask station replaces only the item cap; the minute cap and the stop below still apply.
 
 **Order.** Picks with a recommendation, then picks without one, then actions, then at most one picture choice, then at most one analysis. Inside a kind, the most blocking ask first, then the oldest.
 
-**Exclusions.** A quick sitting leaves out an ask with `crew_can_do` (the crew could do it with a signed-in browser or keys), an ask with `run_unchecked` (a runnable step not pre-checked where the reader runs it), a choice of three or more options, and an open topic. Both flags are optional booleans on any ask.
+**Exclusions.** A quick sitting leaves out an ask with `crew_can_do` (the crew could do it with a signed-in browser or keys), an ask with `run_unchecked` (a runnable step not pre-checked where the reader runs it), an ask with `needs_experiment_design` (a result that needs reading an experiment design), a choice of three or more options, and an open topic. The three flags are optional booleans on any ask.
 
 **Stop.** After a failed step (Can't do it) or a clarifying question (a grill request), the sitting is full and offers no more asks.
 
-**Energy.** A check-in label is a guess. `sittingEnergy` lets a later correction win over the label, and, with no correction, a heavier card the reader answered lifts the energy to what that card needs. The Ask decks page does not yet show a way to correct the label, so the page does not call it.
+**Energy.** A check-in label is a guess. `sittingEnergy` lets a later correction win over the label, and, with no correction, a heavier card the reader answered lifts the energy to what that card needs. The Ask decks page calls it: the first energy pick is the label, and every later pick on the energy control is a correction.
 
 ## Considered options
 
