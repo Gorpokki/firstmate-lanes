@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {QUICK_LIMITS,sittingEnergy,type QuickLimits,askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {QUICK_LIMITS,observedWeights,sittingEnergy,type QuickLimits,askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {answerFor,askInstance,type SittingAnswer} from './sitting';
 import {AskCards,Choices,DeckList,deal,openable} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -265,6 +265,15 @@ test('a later energy correction changes which decks are dealt; with no correctio
  const low={energy:'low' as const,at:100};
  expect(askDecks(f,sittingEnergy(low)).map(keys)).toEqual([['pick-store']]);
  expect(askDecks(f,sittingEnergy(low,[{energy:'ok',at:500}])).map(keys)).toEqual([['pick-store','pick-host']]);
+});
+
+test('only a choice, an own answer or a done step is observed energy; a skip, a stop or a grill is not',()=>{
+ const todo=step('todo',{effort:'read'});
+ const f=fleet([lane('a','build',[choice,think,discussion,todo])]);
+ const id=(ask:Ask)=>askInstance('a',ask.key,ask.asked);
+ const answer=(ask:Ask,kind:SittingAnswer['kind']):SittingAnswer=>({lane:'a',key:ask.key,kind,asked:ask.asked});
+ expect(observedWeights(openCards(f),{[id(think)]:answer(think,'skip'),[id(discussion)]:answer(discussion,'cannot'),[id(todo)]:answer(todo,'grill')})).toEqual([]);
+ expect(observedWeights(openCards(f),{[id(think)]:answer(think,'choice'),[id(discussion)]:answer(discussion,'own'),[id(todo)]:answer(todo,'done')})).toEqual(['think','deep','think']);
 });
 
 test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{

@@ -12,7 +12,7 @@ A retro of one quick-answer sitting showed what a short sitting can carry. One-t
 
 **Stop.** After a failed step (Can't do it) or a clarifying question (a grill request), the sitting is full and offers no more asks.
 
-**Energy.** A check-in label is a guess. `sittingEnergy` lets a later correction win over the label, and, with no correction, a heavier card the reader answered lifts the energy to what that card needs. The Ask decks page calls it: the first energy pick is the label, and every later pick on the energy control is a correction.
+**Energy.** A check-in label is a guess. `sittingEnergy` lets a later correction win over the label, and, with no correction, a heavier card the reader answered with a choice, an own answer or a done step lifts the energy to what that card needs. A skip, a stop or a grill does not count. The Ask decks page calls it: the first energy pick is the label, and every later pick on the energy control is a correction. The observed answers are read when the reader checks in or returns to the deck list, so the energy does not change under an open deck.
 
 ## Considered options
 

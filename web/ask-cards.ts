@@ -123,6 +123,12 @@ export function sittingEnergy(checkIn:EnergyReading,later:readonly EnergyReading
  return LEVEL[Math.max(LEVEL.indexOf(checkIn.energy),LEVEL.indexOf(need))];
 }
 
+// The weights of the cards answered with a choice, an own answer or a done step: the answers that show what the reader can carry.
+const CARRIED:SittingAnswer['kind'][]=['choice','own','done'];
+export function observedWeights(cards:readonly AskCard[],answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={}):Weight[]{
+ return cards.filter(card=>answers[card.id]&&CARRIED.includes(answers[card.id].kind)).map(card=>judge(card,mine).weight);
+}
+
 // Every open card of a reading, with sent cards gone.
 export const openCards=(fleet:Fleet,gone:ReadonlySet<string>=new Set())=>fleet.stationLanes.flatMap(lane=>lane.asks.map(ask=>cardOf(lane,ask))).filter(card=>!gone.has(card.id));
 // One count for every lane, split by weight. Cards that cannot be answered here are not counted.

@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,paceWords,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,sittingEnergy,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type EnergyReading,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,observedWeights,openCards,overdueCount,pointsOf,SAVED_DECK,sittingEnergy,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type EnergyReading,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -298,11 +298,10 @@ function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred
 }
 
 export function AskCards({fleet,error,onConfirm}:Props){
- const [room,setRoom]=useState<Room>(startRoom),[reads,setReads]=useState<EnergyReading[]>([]),[choosing,setChoosing]=useState(true),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
+ const [room,setRoom]=useState<Room>(startRoom),[reads,setReads]=useState<EnergyReading[]>([]),[choosing,setChoosing]=useState(true),[observed,setObserved]=useState<Weight[]>([]),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
  const [first,...fixes]=reads;
- const observed=fleet?openCards(fleet,gone).filter(card=>answers[card.id]).map(card=>judge(card,mine).weight):[];
  const energy=choosing||!first?null:sittingEnergy(first,fixes,observed);
  const [quick]=useState(loadQuickLimits),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick,answers};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
@@ -311,7 +310,8 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
  const stop=()=>goTo(null);
  const openDeck=(d:Deck)=>{if(!openable(locked,d.name))return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
- const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
+ const readObserved=()=>setObserved(fleet?observedWeights(openCards(fleet,gone),answers,mine):[]);
+ const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
  // Next stops at the send card once the sitting is full; Back walks freely
@@ -327,7 +327,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
   catch(e){setSendError(e instanceof Error?e.message:'Could not send answers.');}
   finally{setSending(false);}
  };
- const leave=()=>{if(held)return;if(!waiting)setOpen(null);else if(halted)checkIn(null);else stop();},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
+ const leave=()=>{if(held)return;if(!waiting){setOpen(null);readObserved();}else if(halted)checkIn(null);else stop();},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
  useDeckKeys({needsBreak,card,deck,energy,next,shown,total,forced,noteRef,ownRef,move,stop,thinkLater,defer,save,rest,leave,send,openNext,openDeck,checkIn});
  const answeredHere=deck?deck.cards.filter(c=>answers[c.id]).length:0;
