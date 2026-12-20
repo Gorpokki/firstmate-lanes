@@ -29,10 +29,6 @@ export function standIn(ask:Ask):Omit<Judged,'mine'>{
 // Room: how much room the user has now. A phone opens in Glance, quick cards only and 4 points; a desk browser in
 // Sitting, 8 points as before. One tap changes it; a pick lasts for this browser tab only.
 export type Room='glance'|'sitting';
-export const ROOM:Record<Room,{label:string;words:string;points:number}>={
- glance:{label:'Glance',words:'quick cards only · up to 4 points',points:4},
- sitting:{label:'Sitting',words:'8 points',points:8},
-};
 export const roomFor=({narrow,coarse}:{narrow:boolean;coarse:boolean}):Room=>narrow||coarse?'glance':'sitting';
 const ROOM_KEY='lanes.room';
 export function startRoom():Room{
@@ -83,6 +79,10 @@ export const QUICK_COST:Record<QuickKind,number>={pick:1,'plain-pick':1,action:2
 export const QUICK_ONE:QuickKind[]=['picture','analysis']; // at most one of each in a sitting
 export type QuickLimits={items:number;minutes:number;cost:Record<QuickKind,number>};
 export const QUICK_LIMITS:QuickLimits={items:6,minutes:20,cost:QUICK_COST};
+export const ROOM:Record<Room,{label:string;words:string;points:number}>={
+ glance:{label:'Glance',words:`quick cards only · up to 4 points; Low: up to ${QUICK_LIMITS.items} cards or ${QUICK_LIMITS.minutes} min`,points:4},
+ sitting:{label:'Sitting',words:'8 points',points:8},
+};
 // null leaves the ask out of a quick sitting: the crew can do it, it is not pre-checked, it is a design choice of three
 // or more options, it needs reading an experiment design, or it is an open topic.
 export function quickKind(ask:Ask):QuickKind|null{
@@ -96,16 +96,20 @@ export function quickKind(ask:Ask):QuickKind|null{
 const quickRank=(card:AskCard)=>QUICK_ORDER.indexOf(quickKind(card.ask)??'analysis');
 const quickOrder=(a:AskCard,b:AskCard)=>quickRank(a)-quickRank(b)||blockingFirst(a,b);
 // The cards a quick sitting offers: ordered, at most one picture and one analysis, then cut at the item and minute caps.
-export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_LIMITS,answers:Readonly<Record<string,SittingAnswer>>={}):AskCard[]{
+export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_LIMITS,answers:Readonly<Record<string,SittingAnswer>>={},sitting?:ReadonlySet<string>):AskCard[]{
  const kindOf=(card:AskCard)=>quickKind(card.ask)??'analysis';
  const ordered=cards.filter(card=>answers[card.id]||quickKind(card.ask)!==null).toSorted(quickOrder);
  const kept=new Set<AskCard>(),seen=new Set<QuickKind>();
- let minutes=0;
- const take=(card:AskCard)=>{const kind=kindOf(card);seen.add(kind);minutes+=limits.cost[kind];kept.add(card);};
+ let minutes=0,count=0;
+ const take=(card:AskCard)=>{
+  const kind=kindOf(card);
+  kept.add(card);
+  if(!answers[card.id]||!sitting||sitting.has(card.id)){seen.add(kind);minutes+=limits.cost[kind];count++;}
+ };
  ordered.filter(card=>answers[card.id]).forEach(take);
  for(const card of ordered){
   const kind=kindOf(card);
-  if(kept.has(card)||kept.size>=limits.items||minutes+limits.cost[kind]>limits.minutes||(QUICK_ONE.includes(kind)&&seen.has(kind)))continue;
+  if(kept.has(card)||count>=limits.items||minutes+limits.cost[kind]>limits.minutes||(QUICK_ONE.includes(kind)&&seen.has(kind)))continue;
   take(card);
  }
  return ordered.filter(card=>kept.has(card));
@@ -113,8 +117,9 @@ export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_L
 // After a failed step (can't do it) or a clarifying question (a grill request), stop offering more.
 export const quickStop=(answered:readonly SittingAnswer[])=>answered.some(a=>a.kind==='cannot'||a.kind==='grill');
 export const quickMinutes=(cards:readonly AskCard[],limits:QuickLimits)=>cards.reduce((n,c)=>n+limits.cost[quickKind(c.ask)??'analysis'],0);
-export function quickDone(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,handSize?:number,limits:QuickLimits=QUICK_LIMITS){
- const answered=deck.cards.filter(card=>answers[card.id]);
+export const sittingAnswers=(cards:readonly AskCard[],answers:Readonly<Record<string,SittingAnswer>>,sitting?:ReadonlySet<string>)=>cards.filter(card=>answers[card.id]&&(!sitting||sitting.has(card.id)));
+export function quickDone(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,handSize?:number,limits:QuickLimits=QUICK_LIMITS,sitting?:ReadonlySet<string>){
+ const answered=sittingAnswers(deck.cards,answers,sitting);
  return quickStop(answered.map(c=>answers[c.id]))||quickMinutes(answered,limits)>=limits.minutes||answered.length>=(handSize||limits.items);
 }
 // Energy: a check-in label is a guess. A later correction wins; failing that, what the user did wins over the label:
@@ -141,7 +146,7 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits;answers?:Readonly<Record<string,SittingAnswer>>;stopped?:boolean};
+export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits;answers?:Readonly<Record<string,SittingAnswer>>;sitting?:ReadonlySet<string>;stopped?:boolean};
 // Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
 // In Glance only quick cards are dealt, the saved ones too.
@@ -164,7 +169,7 @@ function orderFor(deck:string,energy:Energy,{dealt={},deferred={}}:Picks){
 export function askDecks(fleet:Fleet,energy:Energy,picks:Picks={}):Deck[]{
  const decks=dealDecks(fleet,energy,picks);
  const answered=(card:AskCard)=>!!picks.answers?.[card.id];
- return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:picks.stopped?deck.cards.filter(answered):quickSitting(deck.cards,picks.quick,picks.answers)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
+ return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:picks.stopped?deck.cards.filter(answered):quickSitting(deck.cards,picks.quick,picks.answers,picks.sitting)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
 }
 function dealDecks(fleet:Fleet,energy:Energy,picks:Picks):Deck[]{
  const byName=new Map<string,Deck>();
@@ -202,8 +207,8 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
  return kept&&order.includes(kept)?kept:order.find(id=>!answered(id))??order[0]??null;
 };
 // A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
-export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS,limits:QuickLimits=QUICK_LIMITS){
- if(deck.name===QUICK_ANSWER)return quickDone(deck,answers,handSize,limits);
+export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS,limits:QuickLimits=QUICK_LIMITS,sitting?:ReadonlySet<string>){
+ if(deck.name===QUICK_ANSWER)return quickDone(deck,answers,handSize,limits,sitting);
  const answered=deck.cards.filter(card=>answers[card.id]);
  if(handSize)return answered.length>=handSize;
  return pointsOf(answered,mine)>=points;

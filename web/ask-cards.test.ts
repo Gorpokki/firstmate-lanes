@@ -304,6 +304,15 @@ test('the quick deck is full at its 6-item cap in every room: Glance does not st
  expect([4,6].map(n=>sittingFull(deck,answered(n),{},undefined,4))).toEqual([false,true]);
 });
 
+test('a new check-in starts a quick sitting: an earlier Can\'t do it draft stays answered but does not stop or fill it',()=>{
+ const asks=Array.from({length:8},(_,i)=>q(`r${i+1}`,{asked:`2026-01-${String(i+1).padStart(2,'0')}T12:00:00Z`}));
+ const f=fleet([lane('a','build',asks)]);
+ const draft={[askInstance('a','r1',asks[0].asked)]:{lane:'a',key:'r1',kind:'cannot',asked:asks[0].asked} as SittingAnswer};
+ const deck=askDecks(f,'low',{answers:draft,sitting:new Set<string>()})[0];
+ expect(keys(deck)).toEqual(['r1','r2','r3','r4','r5','r6','r7']);
+ expect(sittingFull(deck,draft,{},undefined,4,QUICK_LIMITS,new Set<string>())).toBe(false);
+});
+
 test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{
  const low={energy:'low' as const,at:100};
  expect(sittingEnergy(low)).toBe('low');
