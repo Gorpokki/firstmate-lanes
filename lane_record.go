@@ -43,31 +43,34 @@ type LaneRecordChoice struct {
 
 // LaneRecordAsk holds the three fixed ask forms: choice, discussion and to-do. Only fields for its Form are populated.
 type LaneRecordAsk struct {
-	Form         string             `json:"form"`
-	Key          string             `json:"key"`
-	Question     string             `json:"question,omitempty"`
-	Topic        string             `json:"topic,omitempty"`
-	Step         string             `json:"step,omitempty"` // a to-do ask (form "step"): the step only the user can do
-	How          string             `json:"how,omitempty"`  // a to-do ask (form "step"): how to do the step
-	MustDecide   []string           `json:"must_decide,omitempty"`
-	Reason       string             `json:"reason"`
-	Choices      []LaneRecordChoice `json:"choices,omitempty"`
-	Pick         *int               `json:"pick,omitempty"`
-	PickReason   string             `json:"pick_reason,omitempty"`
-	NoPickReason string             `json:"no_pick_reason,omitempty"`
-	Effort       string             `json:"effort"`
-	Detail       string             `json:"detail,omitempty"`
-	Tickets      []LaneRecordLink   `json:"tickets,omitempty"`
-	PullRequests []LaneRecordLink   `json:"pull_requests,omitempty"`
-	GrillPages   []LaneRecordLink   `json:"grill_pages,omitempty"`
-	WaitsOnThis  string             `json:"waits_on_this,omitempty"`
-	Close        string             `json:"close,omitempty"` // how the intake closes the held task: "done" (the default when absent) or "release"
-	Diagram      *AskDiagram        `json:"diagram,omitempty"`
-	Pictures     []AskPicture       `json:"pictures,omitempty"`  // set only for external asks, whose pictures the board serves
-	Media        []AskMedia         `json:"media,omitempty"`     // pictures, videos and pages from the lane's media folder (ADR 0009)
-	Explainer    string             `json:"explainer,omitempty"` // the key of a report of the same record, shown as the card's body
-	Asked        time.Time          `json:"asked"`
-	Answerable   bool               `json:"answerable"`
+	Form                  string             `json:"form"`
+	Key                   string             `json:"key"`
+	Question              string             `json:"question,omitempty"`
+	Topic                 string             `json:"topic,omitempty"`
+	Step                  string             `json:"step,omitempty"` // a to-do ask (form "step"): the step only the user can do
+	How                   string             `json:"how,omitempty"`  // a to-do ask (form "step"): how to do the step
+	MustDecide            []string           `json:"must_decide,omitempty"`
+	Reason                string             `json:"reason"`
+	Choices               []LaneRecordChoice `json:"choices,omitempty"`
+	Pick                  *int               `json:"pick,omitempty"`
+	PickReason            string             `json:"pick_reason,omitempty"`
+	NoPickReason          string             `json:"no_pick_reason,omitempty"`
+	Effort                string             `json:"effort"`
+	Detail                string             `json:"detail,omitempty"`
+	Tickets               []LaneRecordLink   `json:"tickets,omitempty"`
+	PullRequests          []LaneRecordLink   `json:"pull_requests,omitempty"`
+	GrillPages            []LaneRecordLink   `json:"grill_pages,omitempty"`
+	WaitsOnThis           string             `json:"waits_on_this,omitempty"`
+	CrewCanDo             bool               `json:"crew_can_do,omitempty"`             // the crew could do this itself (a signed-in browser or keys): a quick sitting leaves it out
+	RunUnchecked          bool               `json:"run_unchecked,omitempty"`           // a runnable step not pre-checked where the user runs it: a quick sitting leaves it out
+	NeedsExperimentDesign bool               `json:"needs_experiment_design,omitempty"` // a result that needs reading an experiment design: a quick sitting leaves it out
+	Close                 string             `json:"close,omitempty"`                   // how the intake closes the held task: "done" (the default when absent) or "release"
+	Diagram               *AskDiagram        `json:"diagram,omitempty"`
+	Pictures              []AskPicture       `json:"pictures,omitempty"`  // set only for external asks, whose pictures the board serves
+	Media                 []AskMedia         `json:"media,omitempty"`     // pictures, videos and pages from the lane's media folder (ADR 0009)
+	Explainer             string             `json:"explainer,omitempty"` // the key of a report of the same record, shown as the card's body
+	Asked                 time.Time          `json:"asked"`
+	Answerable            bool               `json:"answerable"`
 }
 
 // ParseLaneRecord validates a lane record. Invalid asks are omitted and counted;

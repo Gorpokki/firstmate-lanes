@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ageWords,freshness,paceWords,returnedWords,type Fleet} from './stations';
 import {acceptedAsks,answerFor,handSetSittingSize,minutesSince,undoAnswer,type DeliveryResult,type SittingAnswer,type SittingItem} from './sitting';
-import {askDecks,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,SAVED_DECK,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type Picks,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
+import {askDecks,carries,currentId,DEFER_CAP,keepRoom,ROOM,startRoom,type Room,deckOrder,ENERGY,energyCounts,judge,landing,loadDeferred,loadQuickLimits,loadWeights,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,quickDone,quickMinutes,SAVED_DECK,sittingAnswers,sittingEnergy,sittingFull,stepFrom,storeDeferred,storeWeights,waitingCard,weightCounts,type AskCard,type Deck,type EnergyReading,type Picks,type QuickLimits,type Deferrals,type Energy,type Weight,type Weights} from './ask-cards';
 import {answerWords,StepActions} from './AskStation';
 import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
@@ -23,16 +23,16 @@ const toggled=(set:ReadonlySet<string>,id:string)=>{const next=new Set(set);next
 const emptyDeck=(name:string):Deck=>({name,cards:[],readOnly:0,returned:0,held:0});
 const ENERGIES=Object.keys(ENERGY) as Energy[];
 const WEIGHTS:Weight[]=['quick','think','deep'];
-// The size set by hand wins over the points: the one-lane size for a deck from one lane, the mixed size otherwise.
-const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
+// The size set by hand wins over the points: the one-lane size for a deck from one lane, the mixed size otherwise; the quick answer deck always takes the mixed size, since it draws from every lane.
+const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(deck.name===QUICK_ANSWER||new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
 
 const ROOMS=Object.keys(ROOM) as Room[];
 // The room the page opened in, guessed from the device; one tap picks the other.
-function RoomRow({room,pick}:{room:Room;pick:(r:Room)=>void}){
+function RoomRow({room,quick,pick}:{room:Room;quick:QuickLimits;pick:(r:Room)=>void}){
  return <div className="ad-rooms" role="group" aria-label="Room">
   <span className="lab">Room</span>
   {ROOMS.map(r=><button key={r} className="ad-room" aria-pressed={r===room} onClick={()=>pick(r)}>{ROOM[r].label}</button>)}
-  <small className="ad-dim">{ROOM[room].words}</small>
+  <small className="ad-dim">{ROOM[room].words(quick)}</small>
  </div>;
 }
 // The pace line, or why it is missing.
@@ -207,13 +207,13 @@ export function DeckList({shown,energy,counts,answers,mine,started,locked,checkI
 }
 
 // An open deck's head: its name, where the user is, which cards are answered, and how full the sitting is.
-type HeadProps={deck:Deck;order:string[];cur:string|null;answers:Answers;later:ReadonlySet<string>;mine:Weights;points:number;leave?:()=>void};
-function DeckHead({deck,order,cur,answers,later,mine,points,leave}:HeadProps){
- const answered=deck.cards.filter(c=>answers[c.id]),size=handSize(deck),pos=cur?order.indexOf(cur)+1:order.length;
+type HeadProps={deck:Deck;order:string[];cur:string|null;answers:Answers;later:ReadonlySet<string>;mine:Weights;points:number;quick:QuickLimits;sitting:ReadonlySet<string>;leave?:()=>void};
+function DeckHead({deck,order,cur,answers,later,mine,points,quick,sitting,leave}:HeadProps){
+ const answered=deck.cards.filter(c=>answers[c.id]),current=deck.name===QUICK_ANSWER?sittingAnswers(deck.cards,answers,sitting):answered,size=handSize(deck),pos=cur?order.indexOf(cur)+1:order.length;
  const pip=(id:string)=>[answers[id]&&'done',id===cur&&'cur',later.has(id)&&'later'].filter(Boolean).join(' ');
  return <div className="ad-focushead"><h2>{deck.name}</h2>{order.length>0&&<><span className="ad-pos">{Math.min(pos,order.length)} of {order.length}</span>
   <span className="ad-pips" role="img" aria-label={`${answered.length} of ${order.length} answered`}>{order.map(id=><i key={id} className={pip(id)}/>)}</span>
-  <span className="ad-dim">{size?`${answered.length} of ${size} cards`:`${pointsOf(answered,mine)} of ${points} points`}</span></>}
+  <span className="ad-dim">{deck.name===QUICK_ANSWER?`${current.length} of ${quick.items} cards · ${quickMinutes(current,quick)} of ${quick.minutes} min`:size?`${answered.length} of ${size} cards`:`${pointsOf(answered,mine)} of ${points} points`}</span></>}
   {leave&&<button className="ad-link" onClick={leave}>leave<K k="esc"/></button>}</div>;
 }
 
@@ -271,7 +271,7 @@ type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:Readonly
 // A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
 export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
 // Whether the open deck's sitting is full, with the points the room allows.
-const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points);
+const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined,quick?:QuickLimits,sitting?:ReadonlySet<string>)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points,quick,sitting);
 // The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
@@ -286,7 +286,7 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
  const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
- const full=sittingDone(deck,answers,mine,pickState.room);
+ const full=sittingDone(deck,answers,mine,pickState.room,pickState.quick,pickState.sitting);
  const shownLater=laterShown(deck,later,deferred);
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
@@ -297,34 +297,47 @@ function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred
  return {counts,total:counts.quick+counts.think+counts.deep,left:fleet?energyCounts(fleet,pickState):{low:0,ok:0,high:0},overdue:overdueCount(open,deferred)};
 }
 
+// The energy the sitting is dealt for: none while the reader is choosing, else the latest check-in weighed against later corrections and observed picks.
+const readEnergy=(choosing:boolean,reads:EnergyReading[],observed:Weight[])=>{const [first,...fixes]=reads;return choosing||!first?null:sittingEnergy(first,fixes,observed);};
+// The quick answer limits, with a sitting size set by hand replacing the item cap.
+const liveQuick=(quick:QuickLimits)=>{const mixed=handSetSittingSize()?.mixed;return mixed?{...quick,items:mixed}:quick;};
+// The picks that still stand as observed behavior: one entry per card, dropped when the card is put off.
+const withCarried=(old:Record<string,Weight>,id:string,weight:Weight|undefined)=>{const next=Object.fromEntries(Object.entries(old).filter(([key])=>key!==id));return weight===undefined?next:{...next,[id]:weight};};
+// Whether this answer ends a quick sitting.
+const quickStopped=(deck:Deck|undefined,answers:Answers,quick:QuickLimits,sitting:ReadonlySet<string>)=>!!deck&&deck.name===QUICK_ANSWER&&quickDone(deck,answers,handSize(deck),quick,sitting);
+
 export function AskCards({fleet,error,onConfirm}:Props){
- const [room,setRoom]=useState<Room>(startRoom),[energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
- const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
+ const [room,setRoom]=useState<Room>(startRoom),[reads,setReads]=useState<EnergyReading[]>([]),[choosing,setChoosing]=useState(true),[observed,setObserved]=useState<Weight[]>([]),[carried,setCarried]=useState<Record<string,Weight>>({}),[sitting,setSitting]=useState<ReadonlySet<string>>(new Set()),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
+ const [answers,setAnswers]=useState<Answers>({}),[stopped,setStopped]=useState(false),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const pickState={room,mine,dealt,deferred,gone,putOff,pinned};
+ const energy=readEnergy(choosing,reads,observed);
+ const [quick]=useState(loadQuickLimits),quickLimits=liveQuick(quick),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick:quickLimits,answers,sitting,stopped};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
  const goTo=(id:string|null)=>{if(deck)setAt(old=>({...old,[deck.name]:id}));};
  const stop=()=>goTo(null);
  const openDeck=(d:Deck)=>{if(!openable(locked,d.name))return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
- const checkIn=(e:Energy|null)=>{setEnergy(e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
+ const readObserved=()=>setObserved(Object.values(carried));
+ const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);setStopped(false);setSitting(new Set());readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
- const save=(answer:SittingAnswer)=>{if(!card)return;setAnswers(old=>({...old,[card.id]:answer}));goTo(card.id);};
+ const carry=(id:string,weight:Weight|undefined)=>setCarried(old=>withCarried(old,id,weight));
+ const save=(answer:SittingAnswer)=>{if(!card)return;const next={...answers,[card.id]:answer},nextSitting=new Set(sitting).add(card.id);setAnswers(next);setSitting(nextSitting);carry(card.id,carries(answer)?judge(card,mine).weight:undefined);if(quickStopped(deck,next,quickLimits,nextSitting))setStopped(true);goTo(card.id);};
  // Next stops at the send card once the sitting is full; Back walks freely
  const move=(step:-1|1)=>{if(halted||(step>0&&held))return;goTo(moveTarget(order,cur,step,{answers,full,waiting}));};
  const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
- const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
+ const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));carry(card.id,undefined);goTo(landing(stepFrom(order,cur,1),waiting));};
  const weigh=(weight:Weight)=>{if(!card)return;const list={...mine,[card.id]:weight};setMine(list);storeWeights(list);setPinned(old=>new Set(old).add(card.id));goTo(card.id);};
  const send=async()=>{
   const batch=deck?deck.cards.map(c=>answers[c.id]).filter(Boolean):[];
   if(!deck||!onConfirm||sending||!batch.length)return;
+  if(deck.name===QUICK_ANSWER)setStopped(true);
   setSending(true);setSendError('');
   try{const results=await onConfirm(batch),done=new Set(acceptedAsks(results,batch));setDelivery(old=>({...old,[deck.name]:results}));setGone(old=>new Set([...old,...done]));setAnswers(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!done.has(id))));}
   catch(e){setSendError(e instanceof Error?e.message:'Could not send answers.');}
   finally{setSending(false);}
  };
- const leave=()=>{if(held)return;if(!waiting)setOpen(null);else if(halted)checkIn(null);else stop();},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
+ const leave=()=>{if(held)return;if(!waiting){setOpen(null);readObserved();}else if(halted)checkIn(null);else stop();},openNext=()=>{if(next)openDeck(next);else checkIn(null);};
  const rest=()=>{if(card)setRested(old=>new Set(old).add(card.id));};
  useDeckKeys({needsBreak,card,deck,energy,next,shown,total,forced,noteRef,ownRef,move,stop,thinkLater,defer,save,rest,leave,send,openNext,openDeck,checkIn});
  const answeredHere=deck?deck.cards.filter(c=>answers[c.id]).length:0;
@@ -339,7 +352,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
   {error&&<p role="alert">{error}</p>}
   {!fleet?<p role="status">{error?'The fleet is unavailable.':'Reading fleet…'}</p>
   :deck?<section className="ad-focus" aria-label={deck.name}>
-   <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={shownLater} mine={mine} points={ROOM[room].points} leave={held||halted?undefined:leave}/>
+   <DeckHead deck={deck} order={order} cur={cur} answers={answers} later={shownLater} mine={mine} points={ROOM[room].points} quick={quickLimits} sitting={sitting} leave={held||halted?undefined:leave}/>
    {needsBreak?<BreakFirst card={card!} answered={answeredHere} ready={rest} stop={stop}/>
    :card?<>
     <FocusCard key={card.id} card={card} given={answers[card.id]} later={shownLater.has(card.id)} deferred={deferred[card.id]??0} forced={forced} mine={mine} noteRef={noteRef} ownRef={ownRef} save={save} weigh={weigh}/>
@@ -347,7 +360,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
     <p className="ad-dim">A pick marks the card; Next moves on. Nothing goes to Firstmate until you send.</p>
    </>:<DeckEnd deck={deck} answers={answers} full={full} delivery={delivery[deck.name]} sending={sending} error={sendError} canSend={!!onConfirm} next={next} left={total} halted={halted} send={send} goTo={goTo} openNext={openNext} leave={leave}/>}
   </section>
-  :<><RoomRow room={room} pick={pickRoom}/><Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home></>}
+  :<><RoomRow room={room} quick={quickLimits} pick={pickRoom}/><Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home></>}
  </main>;
 }
 

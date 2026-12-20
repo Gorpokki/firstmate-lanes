@@ -133,3 +133,14 @@ func TestRecordTextCannotDriveTerminalControls(t *testing.T) {
 		t.Fatalf("control bytes survived: name=%q question=%q", record.Name, record.Asks[0].Question)
 	}
 }
+
+func TestParseLaneRecordKeepsQuickSittingFlags(t *testing.T) {
+	record, invalid, err := ParseLaneRecord([]byte(`{"name":"Synthetic lane","state":"needs you","now":"Waiting","start":"2026-06-01T09:00:00Z","asks":[
+    {"form":"step","key":"flagged-step","step":"Press the button.","how":"It is on the shelf.","reason":"Only the reader can.","effort":"quick","crew_can_do":true,"run_unchecked":true,"needs_experiment_design":true,"asked":"2026-06-02T11:00:00Z"}]}`))
+	if err != nil || invalid != 0 || len(record.Asks) != 1 {
+		t.Fatalf("err=%v invalid=%d asks=%d", err, invalid, len(record.Asks))
+	}
+	if !record.Asks[0].CrewCanDo || !record.Asks[0].RunUnchecked || !record.Asks[0].NeedsExperimentDesign {
+		t.Fatalf("flags lost: %#v", record.Asks[0])
+	}
+}

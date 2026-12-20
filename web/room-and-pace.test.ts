@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {askDecks,energyCounts,ROOM,roomFor,sittingFull,startRoom,keepRoom} from './ask-cards';
+import {askDecks,energyCounts,QUICK_LIMITS,ROOM,roomFor,sittingFull,startRoom,keepRoom} from './ask-cards';
 import {paceWords,type Ask,type Fleet,type Lane} from './stations';
 
 const quick:Ask={key:'pick-store',form:'choice',question:'Which store keeps the example notes?',reason:'The notes move next week.',choices:[{label:'Files',effect:'One file per note'},{label:'Database',effect:'One table'}],effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true};
@@ -34,6 +34,12 @@ test('Glance deals quick cards only and fills at 4 points; Sitting keeps every w
  expect([ROOM.glance.points,ROOM.sitting.points]).toEqual([4,8]);
  expect(sittingFull(deck,answers,{},undefined,ROOM.glance.points)).toBe(false); // 3 points
  expect(sittingFull(deck,answers,{},undefined,3)).toBe(true);
+});
+
+test('the room words name the reader\'s own Low cap, not the default one',()=>{
+ const own={...QUICK_LIMITS,items:10,minutes:12};
+ expect(ROOM.glance.words(own)).toContain('up to 10 cards or 12 min');
+ expect(ROOM.sitting.words(own)).toContain('up to 10 cards or 12 min');
 });
 
 test('a Glance card whose weight the user changes stays in its deck until the check-in ends',()=>{
