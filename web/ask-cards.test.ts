@@ -278,7 +278,7 @@ test('only a choice, an own answer or a done step is observed energy; a skip, a 
  expect(kinds.map(kind=>carries({lane:'a',key:'k',kind,asked:'2026-01-01T12:00:00Z'}))).toEqual([true,true,true,false,false,false]);
 });
 
-test('Can\'t do it stops a quick sitting: no open card is offered at its end, and the answered card stays',()=>{
+test('a Can\'t do it answer makes the quick deck full, and a stopped quick deck deals only its answered card',()=>{
  const asks=[q('a1',{asked:'2026-01-01T12:00:00Z'}),q('a2',{asked:'2026-01-02T12:00:00Z'}),q('a3',{asked:'2026-01-03T12:00:00Z'})];
  const f=fleet([lane('a','build',asks)]);
  const one=askInstance('a','a1',asks[0].asked);
@@ -288,12 +288,20 @@ test('Can\'t do it stops a quick sitting: no open card is offered at its end, an
  expect(quickDone(askDecks(f,'low')[0],{[one]:{lane:'a',key:'a1',kind:'choice',asked:asks[0].asked} as SittingAnswer})).toBe(false);
 });
 
-test('a Send ends a quick sitting: 5 of 6 answered and sent do not refill it, until a new check-in',()=>{
+test('a stopped quick deck deals no open card once 5 of 6 are sent; unstopped, the next 6 deal',()=>{
  const asks=Array.from({length:12},(_,i)=>q(`a${i+1}`,{asked:`2026-01-${String(i+1).padStart(2,'0')}T12:00:00Z`}));
  const f=fleet([lane('a','build',asks)]);
  const sent=new Set(asks.slice(0,5).map(ask=>askInstance('a',ask.key,ask.asked)));
  expect(keys(askDecks(f,'low',{gone:sent})[0])).toEqual(['a6','a7','a8','a9','a10','a11']);
  expect(askDecks(f,'low',{gone:sent,stopped:true})).toEqual([]);
+});
+
+test('the quick deck is full at its 6-item cap in every room: Glance does not stop it at 4 points',()=>{
+ const asks=Array.from({length:8},(_,i)=>q(`g${i+1}`,{asked:`2026-01-${String(i+1).padStart(2,'0')}T12:00:00Z`}));
+ const deck=askDecks(fleet([lane('a','build',asks)]),'low',{room:'glance'})[0];
+ const answered=(n:number)=>Object.fromEntries(deck.cards.slice(0,n).map(card=>[card.id,{lane:'a',key:card.ask.key,kind:'choice',asked:card.ask.asked} as SittingAnswer]));
+ expect(deck.cards).toHaveLength(6);
+ expect([4,6].map(n=>sittingFull(deck,answered(n),{},undefined,4))).toEqual([false,true]);
 });
 
 test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{

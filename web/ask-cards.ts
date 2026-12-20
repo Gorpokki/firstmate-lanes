@@ -203,7 +203,7 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
 };
 // A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
 export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS,limits:QuickLimits=QUICK_LIMITS){
- if(deck.name===QUICK_ANSWER&&quickDone(deck,answers,handSize,limits))return true;
+ if(deck.name===QUICK_ANSWER)return quickDone(deck,answers,handSize,limits);
  const answered=deck.cards.filter(card=>answers[card.id]);
  if(handSize)return answered.length>=handSize;
  return pointsOf(answered,mine)>=points;
