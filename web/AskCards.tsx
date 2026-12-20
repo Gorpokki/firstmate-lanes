@@ -311,7 +311,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const stop=()=>goTo(null);
  const openDeck=(d:Deck)=>{if(!openable(locked,d.name))return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const readObserved=()=>setObserved(Object.values(carried));
- const checkIn=(e:Energy|null)=>{if(e){setReads(old=>[...old,{energy:e,at:Date.now()}]);setStopped(false);}readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
+ const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);setStopped(false);readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
  // a pick pins the card, so the fallback to the first open card does not move past it
  const carry=(id:string,weight:Weight|undefined)=>setCarried(old=>{const next=Object.fromEntries(Object.entries(old).filter(([key])=>key!==id));return weight===undefined?next:{...next,[id]:weight};});
  const save=(answer:SittingAnswer)=>{if(!card)return;const next={...answers,[card.id]:answer};setAnswers(next);carry(card.id,carries(answer)?judge(card,mine).weight:undefined);if(deck?.name===QUICK_ANSWER&&quickDone(deck,next,handSize(deck),quickLimits))setStopped(true);goTo(card.id);};
@@ -323,6 +323,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const send=async()=>{
   const batch=deck?deck.cards.map(c=>answers[c.id]).filter(Boolean):[];
   if(!deck||!onConfirm||sending||!batch.length)return;
+  if(deck.name===QUICK_ANSWER)setStopped(true);
   setSending(true);setSendError('');
   try{const results=await onConfirm(batch),done=new Set(acceptedAsks(results,batch));setDelivery(old=>({...old,[deck.name]:results}));setGone(old=>new Set([...old,...done]));setAnswers(old=>Object.fromEntries(Object.entries(old).filter(([id])=>!done.has(id))));}
   catch(e){setSendError(e instanceof Error?e.message:'Could not send answers.');}

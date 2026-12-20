@@ -288,11 +288,11 @@ test('Can\'t do it stops a quick sitting: no open card is offered at its end, an
  expect(quickDone(askDecks(f,'low')[0],{[one]:{lane:'a',key:'a1',kind:'choice',asked:asks[0].asked} as SittingAnswer})).toBe(false);
 });
 
-test('after Send a stopped quick sitting does not refill until a new check-in',()=>{
- const asks=[q('a1',{asked:'2026-01-01T12:00:00Z'}),q('a2',{asked:'2026-01-02T12:00:00Z'}),q('a3',{asked:'2026-01-03T12:00:00Z'})];
+test('a Send ends a quick sitting: 5 of 6 answered and sent do not refill it, until a new check-in',()=>{
+ const asks=Array.from({length:12},(_,i)=>q(`a${i+1}`,{asked:`2026-01-${String(i+1).padStart(2,'0')}T12:00:00Z`}));
  const f=fleet([lane('a','build',asks)]);
- const sent=new Set([askInstance('a','a1',asks[0].asked)]);
- expect(keys(askDecks(f,'low',{gone:sent})[0])).toEqual(['a2','a3']);
+ const sent=new Set(asks.slice(0,5).map(ask=>askInstance('a',ask.key,ask.asked)));
+ expect(keys(askDecks(f,'low',{gone:sent})[0])).toEqual(['a6','a7','a8','a9','a10','a11']);
  expect(askDecks(f,'low',{gone:sent,stopped:true})).toEqual([]);
 });
 
