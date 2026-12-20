@@ -259,3 +259,19 @@ test('a later energy correction outweighs the check-in label, and so does a heav
  expect(sittingEnergy(low,[],['quick','think'])).toBe('ok');
  expect(sittingEnergy({energy:'high',at:1},[],['quick'])).toBe('high');
 });
+
+test('a quick sitting keeps an answered card when a new pick arrives and would push it past the cap, so its stop still counts',()=>{
+ const asks=[q('p1',{asked:'2026-01-01T12:00:00Z'}),q('p2',{asked:'2026-01-02T12:00:00Z'}),q('p3',{asked:'2026-01-03T12:00:00Z'}),q('p4',{asked:'2026-01-04T12:00:00Z'}),step('s1',{asked:'2026-01-05T12:00:00Z'}),step('s2',{asked:'2026-01-06T12:00:00Z'})];
+ const s2=askInstance('a','s2','2026-01-06T12:00:00Z');
+ const answers={[s2]:{lane:'a',key:'s2',kind:'cannot',asked:'2026-01-06T12:00:00Z'} as SittingAnswer};
+ const deck=askDecks(fleet([lane('a','build',[...asks,q('new',{asked:'2026-02-01T12:00:00Z'})])]),'low',{answers})[0];
+ expect(keys(deck)).toEqual(['p1','p2','p3','p4','new','s2']);
+ expect(sittingFull(deck,answers)).toBe(true);
+});
+
+test('a card answered in a deck stays in it when the room changes to Glance, which only deals quick cards',()=>{
+ const f=fleet([lane('a','build',[think])]);
+ const id=askInstance('a',think.key,think.asked);
+ expect(askDecks(f,'ok',{room:'glance'})).toEqual([]);
+ expect(askDecks(f,'ok',{room:'glance',answers:{[id]:{lane:'a',key:think.key,kind:'skip',asked:think.asked}}}).map(keys)).toEqual([['pick-host']]);
+});

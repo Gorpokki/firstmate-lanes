@@ -96,15 +96,19 @@ export function quickKind(ask:Ask):QuickKind|null{
 const quickRank=(card:AskCard)=>QUICK_ORDER.indexOf(quickKind(card.ask)??'analysis');
 const quickOrder=(a:AskCard,b:AskCard)=>quickRank(a)-quickRank(b)||blockingFirst(a,b);
 // The cards a quick sitting offers: ordered, at most one picture and one analysis, then cut at the item and minute caps.
-export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_LIMITS):AskCard[]{
- const kept:AskCard[]=[],seen=new Set<QuickKind>();
+export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_LIMITS,answers:Readonly<Record<string,SittingAnswer>>={}):AskCard[]{
+ const kindOf=(card:AskCard)=>quickKind(card.ask)??'analysis';
+ const ordered=cards.filter(card=>answers[card.id]||quickKind(card.ask)!==null).toSorted(quickOrder);
+ const kept=new Set<AskCard>(),seen=new Set<QuickKind>();
  let minutes=0;
- for(const card of cards.filter(c=>quickKind(c.ask)!==null).toSorted(quickOrder)){
-  const kind=quickKind(card.ask)!,cost=limits.cost[kind];
-  if(kept.length>=limits.items||minutes+cost>limits.minutes||(QUICK_ONE.includes(kind)&&seen.has(kind)))continue;
-  seen.add(kind);minutes+=cost;kept.push(card);
+ const take=(card:AskCard)=>{const kind=kindOf(card);seen.add(kind);minutes+=limits.cost[kind];kept.add(card);};
+ ordered.filter(card=>answers[card.id]).forEach(take);
+ for(const card of ordered){
+  const kind=kindOf(card);
+  if(kept.has(card)||kept.size>=limits.items||minutes+limits.cost[kind]>limits.minutes||(QUICK_ONE.includes(kind)&&seen.has(kind)))continue;
+  take(card);
  }
- return kept;
+ return ordered.filter(card=>kept.has(card));
 }
 // After a failed step (can't do it) or a clarifying question (a grill request), stop offering more.
 export const quickStop=(answered:readonly SittingAnswer[])=>answered.some(a=>a.kind==='cannot'||a.kind==='grill');
@@ -128,12 +132,12 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits};
+export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits;answers?:Readonly<Record<string,SittingAnswer>>};
 // Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
 // In Glance only quick cards are dealt, the saved ones too.
-function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
- if(room==='glance'&&!pinned.has(card.id)&&judge(card,mine).weight!=='quick')return null;
+function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>(),answers={}}:Picks){
+ if(room==='glance'&&!pinned.has(card.id)&&!answers[card.id]&&judge(card,mine).weight!=='quick')return null;
  if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
  if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
  return energy==='low'?QUICK_ANSWER:contextOf(card.lane);
@@ -150,7 +154,7 @@ function orderFor(deck:string,energy:Energy,{dealt={},deferred={}}:Picks){
 // The decks for one energy level.
 export function askDecks(fleet:Fleet,energy:Energy,picks:Picks={}):Deck[]{
  const decks=dealDecks(fleet,energy,picks);
- return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:quickSitting(deck.cards,picks.quick)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
+ return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:quickSitting(deck.cards,picks.quick,picks.answers)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
 }
 function dealDecks(fleet:Fleet,energy:Energy,picks:Picks):Deck[]{
  const byName=new Map<string,Deck>();

@@ -301,7 +301,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const [room,setRoom]=useState<Room>(startRoom),[energy,setEnergy]=useState<Energy|null>(null),[mine,setMine]=useState<Weights>(loadWeights),[deferred,setDeferred]=useState<Deferrals>(loadDeferred),[later,setLater]=useState<ReadonlySet<string>>(new Set()),[gone,setGone]=useState<ReadonlySet<string>>(new Set()),[rested,setRested]=useState<ReadonlySet<string>>(new Set()),[putOff,setPutOff]=useState<ReadonlySet<string>>(new Set()),[pinned,setPinned]=useState<ReadonlySet<string>>(new Set()),[dealt,setDealt]=useState<Weights>({});
  const [answers,setAnswers]=useState<Answers>({}),[open,setOpen]=useState<string|null>(null),[at,setAt]=useState<Record<string,string|null|undefined>>({}),[delivery,setDelivery]=useState<Record<string,DeliveryResult[]|undefined>>({}),[sending,setSending]=useState(false),[sendError,setSendError]=useState('');
  const noteRef=useRef<HTMLInputElement>(null),ownRef=useRef<HTMLInputElement>(null);
- const [quick]=useState(loadQuickLimits),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick};
+ const [quick]=useState(loadQuickLimits),pickState={room,mine,dealt,deferred,gone,putOff,pinned,quick,answers};
  const pickRoom=(r:Room)=>{setRoom(r);keepRoom(r);};
  const {counts,total,left,overdue}=tallies(fleet,gone,mine,deferred,pickState);
  const {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked}=deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState});
