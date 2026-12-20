@@ -28,11 +28,11 @@ const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(deck.
 
 const ROOMS=Object.keys(ROOM) as Room[];
 // The room the page opened in, guessed from the device; one tap picks the other.
-function RoomRow({room,pick}:{room:Room;pick:(r:Room)=>void}){
+function RoomRow({room,quick,pick}:{room:Room;quick:QuickLimits;pick:(r:Room)=>void}){
  return <div className="ad-rooms" role="group" aria-label="Room">
   <span className="lab">Room</span>
   {ROOMS.map(r=><button key={r} className="ad-room" aria-pressed={r===room} onClick={()=>pick(r)}>{ROOM[r].label}</button>)}
-  <small className="ad-dim">{ROOM[room].words}</small>
+  <small className="ad-dim">{ROOM[room].words(quick)}</small>
  </div>;
 }
 // The pace line, or why it is missing.
@@ -352,7 +352,7 @@ export function AskCards({fleet,error,onConfirm}:Props){
     <p className="ad-dim">A pick marks the card; Next moves on. Nothing goes to Firstmate until you send.</p>
    </>:<DeckEnd deck={deck} answers={answers} full={full} delivery={delivery[deck.name]} sending={sending} error={sendError} canSend={!!onConfirm} next={next} left={total} halted={halted} send={send} goTo={goTo} openNext={openNext} leave={leave}/>}
   </section>
-  :<><RoomRow room={room} pick={pickRoom}/><Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home></>}
+  :<><RoomRow room={room} quick={quickLimits} pick={pickRoom}/><Home counts={counts} energy={energy} left={left} overdue={overdue} pick={checkIn}>{energy&&<DeckList shown={shown} energy={energy} counts={counts} answers={answers} mine={mine} started={at} locked={locked} checkIn={()=>checkIn(null)} openDeck={openDeck}/>}</Home></>}
  </main>;
 }
 

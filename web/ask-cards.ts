@@ -29,6 +29,10 @@ export function standIn(ask:Ask):Omit<Judged,'mine'>{
 // Room: how much room the user has now. A phone opens in Glance, quick cards only and 4 points; a desk browser in
 // Sitting, 8 points as before. One tap changes it; a pick lasts for this browser tab only.
 export type Room='glance'|'sitting';
+export const ROOM:Record<Room,{label:string;words:(quick:QuickLimits)=>string;points:number}>={
+ glance:{label:'Glance',words:q=>`quick cards only · up to 4 points; Low: up to ${q.items} cards or ${q.minutes} min`,points:4},
+ sitting:{label:'Sitting',words:q=>`8 points; Low: up to ${q.items} cards or ${q.minutes} min`,points:8},
+};
 export const roomFor=({narrow,coarse}:{narrow:boolean;coarse:boolean}):Room=>narrow||coarse?'glance':'sitting';
 const ROOM_KEY='lanes.room';
 export function startRoom():Room{
@@ -79,10 +83,6 @@ export const QUICK_COST:Record<QuickKind,number>={pick:1,'plain-pick':1,action:2
 export const QUICK_ONE:QuickKind[]=['picture','analysis']; // at most one of each in a sitting
 export type QuickLimits={items:number;minutes:number;cost:Record<QuickKind,number>};
 export const QUICK_LIMITS:QuickLimits={items:6,minutes:20,cost:QUICK_COST};
-export const ROOM:Record<Room,{label:string;words:string;points:number}>={
- glance:{label:'Glance',words:`quick cards only · up to 4 points; Low: up to ${QUICK_LIMITS.items} cards or ${QUICK_LIMITS.minutes} min`,points:4},
- sitting:{label:'Sitting',words:'8 points',points:8},
-};
 // null leaves the ask out of a quick sitting: the crew can do it, it is not pre-checked, it is a design choice of three
 // or more options, it needs reading an experiment design, or it is an open topic.
 export function quickKind(ask:Ask):QuickKind|null{
