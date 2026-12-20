@@ -1,7 +1,7 @@
 import {test,expect} from 'bun:test';
 import {createElement,createRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {QUICK_LIMITS,observedWeights,sittingEnergy,type QuickLimits,askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
+import {QUICK_LIMITS,carries,quickDone,sittingEnergy,type QuickLimits,askDecks,blocks,currentId,DEFER_CAP,deckOrder,energyCounts,judge,moveTarget,mustWork,mustWorkNow,openCards,overdueCount,pointsOf,QUICK_ANSWER,SAVED_DECK,sittingFull,standIn,stepFrom,weightCounts} from './ask-cards';
 import {answerFor,askInstance,type SittingAnswer} from './sitting';
 import {AskCards,Choices,DeckList,deal,openable} from './AskCards';
 import type {Ask,Fleet,Lane} from './stations';
@@ -274,12 +274,26 @@ test('a later energy correction changes which decks are dealt; with no correctio
 });
 
 test('only a choice, an own answer or a done step is observed energy; a skip, a stop or a grill is not',()=>{
- const todo=step('todo',{effort:'read'});
- const f=fleet([lane('a','build',[choice,think,discussion,todo])]);
- const id=(ask:Ask)=>askInstance('a',ask.key,ask.asked);
- const answer=(ask:Ask,kind:SittingAnswer['kind']):SittingAnswer=>({lane:'a',key:ask.key,kind,asked:ask.asked});
- expect(observedWeights(openCards(f),{[id(think)]:answer(think,'skip'),[id(discussion)]:answer(discussion,'cannot'),[id(todo)]:answer(todo,'grill')})).toEqual([]);
- expect(observedWeights(openCards(f),{[id(think)]:answer(think,'choice'),[id(discussion)]:answer(discussion,'own'),[id(todo)]:answer(todo,'done')})).toEqual(['think','deep','think']);
+ const kinds:SittingAnswer['kind'][]=['choice','own','done','skip','cannot','grill'];
+ expect(kinds.map(kind=>carries({lane:'a',key:'k',kind,asked:'2026-01-01T12:00:00Z'}))).toEqual([true,true,true,false,false,false]);
+});
+
+test('Can\'t do it stops a quick sitting: no open card is offered at its end, and the answered card stays',()=>{
+ const asks=[q('a1',{asked:'2026-01-01T12:00:00Z'}),q('a2',{asked:'2026-01-02T12:00:00Z'}),q('a3',{asked:'2026-01-03T12:00:00Z'})];
+ const f=fleet([lane('a','build',asks)]);
+ const one=askInstance('a','a1',asks[0].asked);
+ const answers={[one]:{lane:'a',key:'a1',kind:'cannot',asked:asks[0].asked} as SittingAnswer};
+ expect(keys(askDecks(f,'low',{answers,stopped:true})[0])).toEqual(['a1']);
+ expect(quickDone(askDecks(f,'low',{answers})[0],answers)).toBe(true);
+ expect(quickDone(askDecks(f,'low')[0],{[one]:{lane:'a',key:'a1',kind:'choice',asked:asks[0].asked} as SittingAnswer})).toBe(false);
+});
+
+test('after Send a stopped quick sitting does not refill until a new check-in',()=>{
+ const asks=[q('a1',{asked:'2026-01-01T12:00:00Z'}),q('a2',{asked:'2026-01-02T12:00:00Z'}),q('a3',{asked:'2026-01-03T12:00:00Z'})];
+ const f=fleet([lane('a','build',asks)]);
+ const sent=new Set([askInstance('a','a1',asks[0].asked)]);
+ expect(keys(askDecks(f,'low',{gone:sent})[0])).toEqual(['a2','a3']);
+ expect(askDecks(f,'low',{gone:sent,stopped:true})).toEqual([]);
 });
 
 test('a later energy correction outweighs the check-in label, and so does a heavier card the reader answered',()=>{
@@ -301,9 +315,3 @@ test('a quick sitting keeps an answered card when a new pick arrives and would p
  expect(sittingFull(deck,answers)).toBe(true);
 });
 
-test('a card answered in a deck stays in it when the room changes to Glance, which only deals quick cards',()=>{
- const f=fleet([lane('a','build',[think])]);
- const id=askInstance('a',think.key,think.asked);
- expect(askDecks(f,'ok',{room:'glance'})).toEqual([]);
- expect(askDecks(f,'ok',{room:'glance',answers:{[id]:{lane:'a',key:think.key,kind:'skip',asked:think.asked}}}).map(keys)).toEqual([['pick-host']]);
-});

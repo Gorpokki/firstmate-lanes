@@ -112,6 +112,11 @@ export function quickSitting(cards:readonly AskCard[],limits:QuickLimits=QUICK_L
 }
 // After a failed step (can't do it) or a clarifying question (a grill request), stop offering more.
 export const quickStop=(answered:readonly SittingAnswer[])=>answered.some(a=>a.kind==='cannot'||a.kind==='grill');
+export const quickMinutes=(cards:readonly AskCard[],limits:QuickLimits)=>cards.reduce((n,c)=>n+limits.cost[quickKind(c.ask)??'analysis'],0);
+export function quickDone(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,handSize?:number,limits:QuickLimits=QUICK_LIMITS){
+ const answered=deck.cards.filter(card=>answers[card.id]);
+ return quickStop(answered.map(c=>answers[c.id]))||quickMinutes(answered,limits)>=limits.minutes||answered.length>=(handSize||limits.items);
+}
 // Energy: a check-in label is a guess. A later correction wins; failing that, what the user did wins over the label:
 // answering a heavier card than the label allows lifts the sitting to the level that card needs.
 export type EnergyReading={energy:Energy;at:number};
@@ -123,11 +128,9 @@ export function sittingEnergy(checkIn:EnergyReading,later:readonly EnergyReading
  return LEVEL[Math.max(LEVEL.indexOf(checkIn.energy),LEVEL.indexOf(need))];
 }
 
-// The weights of the cards answered with a choice, an own answer or a done step: the answers that show what the reader can carry.
+// The answers that show what the reader can carry: a choice, an own answer or a done step.
 const CARRIED:SittingAnswer['kind'][]=['choice','own','done'];
-export function observedWeights(cards:readonly AskCard[],answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={}):Weight[]{
- return cards.filter(card=>answers[card.id]&&CARRIED.includes(answers[card.id].kind)).map(card=>judge(card,mine).weight);
-}
+export const carries=(answer:SittingAnswer)=>CARRIED.includes(answer.kind);
 
 // Every open card of a reading, with sent cards gone.
 export const openCards=(fleet:Fleet,gone:ReadonlySet<string>=new Set())=>fleet.stationLanes.flatMap(lane=>lane.asks.map(ask=>cardOf(lane,ask))).filter(card=>!gone.has(card.id));
@@ -138,12 +141,12 @@ export function weightCounts(cards:readonly AskCard[],mine:Weights={}):Record<We
  return counts;
 }
 
-export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits;answers?:Readonly<Record<string,SittingAnswer>>};
+export type Picks={room?:Room;mine?:Weights;dealt?:Weights;deferred?:Deferrals;gone?:ReadonlySet<string>;putOff?:ReadonlySet<string>;pinned?:ReadonlySet<string>;quick?:QuickLimits;answers?:Readonly<Record<string,SittingAnswer>>;stopped?:boolean};
 // Where a card goes for one energy level: a deferred card waits for High's first deck, but one put off during this check-in
 // waits for the next High check-in; null leaves it out. A card whose weight the user picked in this check-in stays put.
 // In Glance only quick cards are dealt, the saved ones too.
-function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>(),answers={}}:Picks){
- if(room==='glance'&&!pinned.has(card.id)&&!answers[card.id]&&judge(card,mine).weight!=='quick')return null;
+function placeOf(card:AskCard,energy:Energy,{room,mine={},deferred={},putOff=new Set<string>(),pinned=new Set<string>()}:Picks){
+ if(room==='glance'&&!pinned.has(card.id)&&judge(card,mine).weight!=='quick')return null;
  if(deferred[card.id])return energy==='high'&&!putOff.has(card.id)?SAVED_DECK:null;
  if(!pinned.has(card.id)&&!ENERGY[energy].weights.includes(judge(card,mine).weight))return null;
  return energy==='low'?QUICK_ANSWER:contextOf(card.lane);
@@ -160,7 +163,8 @@ function orderFor(deck:string,energy:Energy,{dealt={},deferred={}}:Picks){
 // The decks for one energy level.
 export function askDecks(fleet:Fleet,energy:Energy,picks:Picks={}):Deck[]{
  const decks=dealDecks(fleet,energy,picks);
- return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:quickSitting(deck.cards,picks.quick,picks.answers)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
+ const answered=(card:AskCard)=>!!picks.answers?.[card.id];
+ return energy==='low'?decks.map(deck=>deck.name===QUICK_ANSWER?{...deck,cards:picks.stopped?deck.cards.filter(answered):quickSitting(deck.cards,picks.quick,picks.answers)}:deck).filter(deck=>deck.cards.length||deck.readOnly):decks;
 }
 function dealDecks(fleet:Fleet,energy:Energy,picks:Picks):Deck[]{
  const byName=new Map<string,Deck>();
@@ -199,12 +203,8 @@ export const currentId=(order:readonly string[],kept:string|null|undefined,answe
 };
 // A deck's sitting is full when its answers not yet sent reach the sitting's points, or the size the user set by hand.
 export function sittingFull(deck:Deck,answers:Readonly<Record<string,SittingAnswer>>,mine:Weights={},handSize?:number,points=SITTING_POINTS,limits:QuickLimits=QUICK_LIMITS){
+ if(deck.name===QUICK_ANSWER&&quickDone(deck,answers,handSize,limits))return true;
  const answered=deck.cards.filter(card=>answers[card.id]);
- if(deck.name===QUICK_ANSWER){
-  const minutes=answered.reduce((n,c)=>n+limits.cost[quickKind(c.ask)??'analysis'],0);
-  if(quickStop(answered.map(c=>answers[c.id]))||minutes>=limits.minutes)return true;
-  if(!handSize&&answered.length>=limits.items)return true;
- }
  if(handSize)return answered.length>=handSize;
  return pointsOf(answered,mine)>=points;
 }
