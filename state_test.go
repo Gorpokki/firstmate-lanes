@@ -40,7 +40,6 @@ func TestParseAndFold(t *testing.T) {
 }
 
 func TestParseBareTokensAfterTags(t *testing.T) {
-	// The reported shape: a bare token used to glue the blocked line onto "started".
 	events := ParseLog("working [at=1797450000]: started\nblocked [at=1797450100] corr=abc123: runner out of disk")
 	if len(events) != 2 || events[1].Verb != "blocked" || events[1].Text != "runner out of disk" || events[1].At.Unix() != 1797450100 {
 		t.Fatalf("events = %+v", events)
@@ -61,7 +60,6 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 			t.Errorf("parseLine(%q) = %+v, %v; want %+v", line, e, ok, want)
 		}
 	}
-	// Anything else before the colon is still prose that continues the previous event.
 	for _, line := range []string{
 		"blocked [at=5] some words: text",
 		"blocked [at=5] corr=abc some words: text",
@@ -76,7 +74,6 @@ func TestParseBareTokensAfterTags(t *testing.T) {
 }
 
 func TestParseBareTokensBeforeTags(t *testing.T) {
-	// The reported shape: a token before the tags used to glue the decision onto "started".
 	events := ParseLog("working [at=1797450000]: started\nneeds-decision corr=abc123 [key=disk]: pick a runner")
 	if len(events) != 2 || events[1].Verb != "needs-decision" || events[1].Key != "disk" || events[1].Text != "pick a runner" {
 		t.Fatalf("events = %+v", events)
@@ -96,7 +93,6 @@ func TestParseBareTokensBeforeTags(t *testing.T) {
 			t.Errorf("parseLine(%q) = %+v, %v; want %+v", line, e, ok, want)
 		}
 	}
-	// Near-misses still continue the previous event.
 	for _, line := range []string{
 		"blocked corr=abc some words [at=5]: text",
 		"blocked corr=abc run=7: tokens but no tag",
@@ -115,13 +111,13 @@ func TestSampleHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"flaky-tests":    "needs-decision", // keyed ask still open
-		"docs-mate":      "needs-decision", // second mate: child done line keeps its ask open
-		"deps-bump":      "needs-decision", // backlog captain hold
+		"flaky-tests":    "needs-decision",
+		"docs-mate":      "needs-decision",
+		"deps-bump":      "needs-decision",
 		"release-notes":  "blocked",
 		"api-retry":      "working",
-		"triage-bot":     "unknown", // in-flight backlog entry with no status log yet
-		"cache-research": "done",    // done clears the task's asks
+		"triage-bot":     "unknown",
+		"cache-research": "done",
 	}
 	got := map[string]Lane{}
 	for _, l := range lanes {
@@ -146,7 +142,6 @@ func TestSampleHome(t *testing.T) {
 	}
 }
 
-// Every view fills the terminal exactly, from the minimum size up.
 func TestViewFillsTerminal(t *testing.T) {
 	lanes, err := NewReader().Load("testdata/sample-home")
 	if err != nil {
@@ -170,7 +165,6 @@ func TestViewFillsTerminal(t *testing.T) {
 	}
 }
 
-// Empty fleet remains navigable in the Lane station.
 func TestSelectionOnEmptyList(t *testing.T) {
 	m, _ := model{w: 120, h: 34, view: 3}.key("j")
 	if m.selIndex() != 0 {
@@ -181,7 +175,6 @@ func TestSelectionOnEmptyList(t *testing.T) {
 	}
 }
 
-// --serve answers only the Host names the user allows: localhost, IP literals and --allow-host names.
 func TestServeHostGuard(t *testing.T) {
 	ok := hostGuard(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }), []string{"fleet.example"})
 	for host, want := range map[string]int{
@@ -199,7 +192,6 @@ func TestServeHostGuard(t *testing.T) {
 }
 
 func TestHullBuildByLaneStateAsBefore(t *testing.T) {
-	// oracle: the server's stationLaneProgress table at 79d369d (station.go), the fractions the terminal drew before progress moved client-side
 	cases := []struct {
 		state, source string
 		want          float64

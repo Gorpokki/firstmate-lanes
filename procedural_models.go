@@ -23,7 +23,6 @@ func proceduralModels() []ModelAsset {
 	return proceduralCache
 }
 
-// Each consecutive triple is one outward-facing triangle; forward is +x.
 func scoutMesh() []meshPoint {
 	return []meshPoint{
 		{1, 0, 0}, {-.72, .34, .3}, {-.72, -.34, .3},

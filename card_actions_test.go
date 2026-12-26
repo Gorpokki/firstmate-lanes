@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-// cardActionsHome writes a choice ask, three to-do asks and a second mate's lane, plus stand-ins for
-// the answer intake (it records stdin) and the steering command (it records its home and arguments).
 func cardActionsHome(t *testing.T, asked time.Time) (home, received, sendLog string, service AnswerService) {
 	t.Helper()
 	home = t.TempDir()

@@ -10,13 +10,11 @@ import (
 )
 
 type runtimeConfig struct {
-	DropIn string `json:"drop_in"`
-	Ships  string `json:"ships"`
-	Models string `json:"models"`
-	// External is the external ask directory (external_asks); empty reads none.
-	External string `json:"external_asks"`
-	StateDir string `json:"-"`
-	// Recordings is the directory --recordings names; empty serves the built-in samples.
+	DropIn     string `json:"drop_in"`
+	Ships      string `json:"ships"`
+	Models     string `json:"models"`
+	External   string `json:"external_asks"`
+	StateDir   string `json:"-"`
 	Recordings string `json:"-"`
 }
 

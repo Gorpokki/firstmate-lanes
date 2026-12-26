@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// answersTestBatchHome builds a main home plus one secondmate home and a stub intake command.
 func answersTestBatchHome(t *testing.T, asked time.Time) (home, log, command string) {
 	t.Helper()
 	home = t.TempDir()
@@ -65,7 +64,6 @@ func TestConfirmedAnswersBatchByHomeAndRefuseStale(t *testing.T) {
 	}
 }
 
-// closeModeHome writes one lane per ask form and close mode, plus a stand-in intake that records its stdin.
 func closeModeHome(t *testing.T, asked time.Time) (home, received, command string) {
 	t.Helper()
 	home = t.TempDir()
@@ -94,8 +92,6 @@ func closeModeHome(t *testing.T, asked time.Time) (home, received, command strin
 	return home, received, command
 }
 
-// A held work item is released; a question keeps the intake default. The real batch writer
-// feeds a stand-in intake that records its stdin, and both ask forms and all answer kinds go through it.
 func TestCloseModeReachesTheIntakeFourthField(t *testing.T) {
 	asked := time.Now().UTC().Truncate(time.Second)
 	home, received, command := closeModeHome(t, asked)
@@ -125,7 +121,6 @@ func TestCloseModeReachesTheIntakeFourthField(t *testing.T) {
 	if string(got) != want {
 		t.Fatalf("intake received:\n%q\nwant:\n%q", got, want)
 	}
-	// The ask that supplied an empty close is malformed, so it is not open and the intake is not called again.
 	blank, err := service.Send(context.Background(), true, []SittingAnswer{{Lane: "blank", Key: "blank", Kind: "choice", Choice: 0, Asked: asked}})
 	if err != nil || blank[0].Accepted || blank[0].Reason != "Ask is no longer open" {
 		t.Fatalf("blank close: results=%#v err=%v", blank, err)

@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// The ledger command runs at most once per window however many board requests arrive, and once more after the window.
 func TestBeadsLedgerRunsOncePerWindow(t *testing.T) {
 	dir := t.TempDir()
 	runs := filepath.Join(dir, "runs")
@@ -47,7 +46,6 @@ func TestBeadsLedgerRunsOncePerWindow(t *testing.T) {
 	}
 }
 
-// Only a lane with its own status log can ship: a drop-in or a lane record alone is a preview, and a paused task shows its state without shipping.
 func TestOnlyFleetLanesWithOwnLogShip(t *testing.T) {
 	now := time.Now()
 	fleet := BuildFleet([]Lane{
@@ -74,7 +72,6 @@ func TestOnlyFleetLanesWithOwnLogShip(t *testing.T) {
 	}
 }
 
-// A pending-reply marker is delivery bookkeeping: a fresh working line after it ships, for a main task and for a second mate, and a stale one does not.
 func TestPendingReplyMarkerDoesNotHideFreshWork(t *testing.T) {
 	now := time.Now()
 	fleet := BuildFleet([]Lane{
@@ -97,7 +94,6 @@ func TestPendingReplyMarkerDoesNotHideFreshWork(t *testing.T) {
 	}
 }
 
-// A pending-reply close after a PR-ready line keeps the PR ready, for the task and for its second mate.
 func TestPendingReplyCloseKeepsPRReady(t *testing.T) {
 	now := time.Now()
 	const pr = "https://example.test/sample/repo/pull/7"
@@ -123,7 +119,6 @@ func TestPendingReplyCloseKeepsPRReady(t *testing.T) {
 	}
 }
 
-// An untimestamped working line is fresh by its status file's write time, as the station grid reads it, for a main task and a second mate; a marker written after it does not refresh it.
 func TestUntimestampedWorkingIsFreshByWriteTime(t *testing.T) {
 	now := time.Now()
 	written := func(id, kind string, age time.Duration, lines ...string) Lane {
@@ -151,7 +146,6 @@ func TestUntimestampedWorkingIsFreshByWriteTime(t *testing.T) {
 	}
 }
 
-// ledgerEventLane builds a lane from status lines the way the reader folds them.
 func ledgerEventLane(id, kind, pr string, lines ...string) Lane {
 	var events []Event
 	for _, s := range lines {
@@ -179,7 +173,6 @@ func pendingResolved(now time.Time, age time.Duration) string {
 	return fmt.Sprintf("resolved [key=pending-reply-0a1b2c3d] [at=%d]: pending-reply-resolved: host back\n", now.Add(-age).Unix())
 }
 
-// A ledger item in progress makes a second mate a working ship only with fresh evidence: a status line inside the two-hour window or a working crew.
 func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
 	now := time.Now()
 	ledger, err := beadsHomes([]byte(`[
@@ -215,7 +208,6 @@ func TestLedgerInProgressNeedsFreshEvidence(t *testing.T) {
 	}
 }
 
-// A ledger child that keeps the output pipe open cannot hold the board past the read's bound.
 func TestBeadsReadIsBoundedWhenChildHoldsPipe(t *testing.T) {
 	dir := t.TempDir()
 	bd := filepath.Join(dir, "bd")

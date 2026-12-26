@@ -20,7 +20,7 @@ type SittingAnswer struct {
 	Kind   string    `json:"kind"`
 	Choice int       `json:"choice,omitempty"`
 	Text   string    `json:"text,omitempty"`
-	Note   string    `json:"note,omitempty"` // an optional note beside a choice; it goes to the crew with the choice
+	Note   string    `json:"note,omitempty"`
 	Asked  time.Time `json:"asked"`
 }
 type DeliveryResult struct {
@@ -32,12 +32,10 @@ type DeliveryResult struct {
 type AnswerService struct {
 	Reader        *Reader
 	Home, Command string
-	SendCommand   string // the steering command for lane messages; empty means the home's bin/fm-send.sh
+	SendCommand   string
 	mu            sync.Mutex
 }
 
-// Send validates a confirmed sitting against a fresh reading, then invokes the
-// installed keyed-answer intake exactly once for each owning home. No retries.
 func (s *AnswerService) Send(ctx context.Context, confirmed bool, answers []SittingAnswer) ([]DeliveryResult, error) {
 	if !confirmed {
 		return nil, errors.New("explicit confirmation required")
@@ -119,8 +117,6 @@ func answersFindAsk(row StationLane, answer SittingAnswer) *StationAsk {
 	return nil
 }
 
-// answersPrepare returns the lane and the TSV line for an answer, or a non-empty refusal reason.
-// The line's fourth field is the ask's close mode; an ask without one sends three fields.
 func answersPrepare(answer SittingAnswer, current map[string]Lane, openKeys map[string]int, seen map[string]bool) (Lane, string, string) {
 	const closed = "Ask is no longer open"
 	lane, ok := current[answer.Lane]
@@ -149,7 +145,6 @@ func answersPrepare(answer SittingAnswer, current map[string]Lane, openKeys map[
 	if reason != "" {
 		return lane, "", reason
 	}
-	// The installed intake is a TSV protocol, not a shell or a multiline transport.
 	if text == "" || len(text) > 8192 || strings.ContainsAny(text, "\r\n\t\x00") {
 		return lane, "", "Answer must be a single non-empty line without control separators"
 	}
@@ -160,7 +155,6 @@ func answersPrepare(answer SittingAnswer, current map[string]Lane, openKeys map[
 	return lane, strings.Join(fields, "\t") + "\n", ""
 }
 
-// answersExternal writes the answer file of an external ask. The file is the delivery: it closes the ask.
 func answersExternal(lane Lane, answer SittingAnswer) (bool, string) {
 	row, _ := stationLane(lane, time.Now())
 	ask := answersFindAsk(row, answer)
@@ -208,7 +202,6 @@ func answersText(answer SittingAnswer, ask *StationAsk) (string, string) {
 	return "", "Invalid answer kind"
 }
 
-// answersChoiceText is the chosen label and effect, then the user's note when there is one.
 func answersChoiceText(answer SittingAnswer, ask *StationAsk) (string, string) {
 	if ask.Form != "choice" || answer.Choice < 0 || answer.Choice >= len(ask.Choices) {
 		return "", "Choice is no longer available"
@@ -221,7 +214,6 @@ func answersChoiceText(answer SittingAnswer, ask *StationAsk) (string, string) {
 	return text, ""
 }
 
-// answersStepText answers a to-do ask: the step is done, or the user cannot do it and says why.
 func answersStepText(answer SittingAnswer, ask *StationAsk) (string, string) {
 	if ask.Form != "step" {
 		return "", "Invalid answer kind"
@@ -244,7 +236,6 @@ func (s *AnswerService) answersRunHome(ctx context.Context, home, input string) 
 	return runInHome(ctx, home, input, command, "answers", "--source", "fm-lanes")
 }
 
-// runInHome runs one Firstmate command for the owning home, with that home as FM_HOME and no other home override.
 func runInHome(ctx context.Context, home, input, command string, args ...string) ([]byte, error) {
 	callCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
@@ -261,21 +252,16 @@ func runInHome(ctx context.Context, home, input, command string, args ...string)
 	return cmd.Output()
 }
 
-// laneMessageLimit bounds the words of one lane message.
 const laneMessageLimit = 4000
 
-// laneTaskID is the lane's task ID in its owning home: a second mate's lanes carry the mate's name in front.
 func laneTaskID(l Lane) string {
 	return l.ID[strings.LastIndex(l.ID, "/")+1:]
 }
 
-// laneMessageable reports whether the user can write to the lane's crew: it needs an owning home and a task ID.
 func laneMessageable(l Lane) bool {
 	return l.OwnerDir != "" && nativeTaskKey(laneTaskID(l))
 }
 
-// Message sends the user's own words to one lane's crew as a new instruction, once, through the owning
-// home's steering command: the same route an answer takes to the crew after the intake. No retries.
 func (s *AnswerService) Message(ctx context.Context, laneID, text string) (DeliveryResult, error) {
 	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
 	if text == "" || utf8.RuneCountInString(text) > laneMessageLimit || strings.ContainsAny(text, "\r\x00") {
@@ -302,7 +288,6 @@ func (s *AnswerService) Message(ctx context.Context, laneID, text string) (Deliv
 	if command == "" {
 		command = filepath.Join(s.Home, "bin", "fm-send.sh")
 	}
-	// A fixed lead names the source and keeps the user's words from ever reading as a flag of the command.
 	body := "Message from the user, sent from the Lanes dashboard as a new instruction for this lane:\n" + text
 	if _, err := runInHome(ctx, lane.OwnerDir, "", command, laneTaskID(lane), body); err != nil {
 		result.Reason = "The steering command refused or failed; the message may not have reached the crew"

@@ -8,40 +8,38 @@ import (
 	"time"
 )
 
-// StationLane is the lane contract shared by all four stations.
 type StationLane struct {
 	ID            string            `json:"id"`
 	Name          string            `json:"name"`
-	Title         string            `json:"title,omitempty"` // the backlog sentence of a lane without a record
+	Title         string            `json:"title,omitempty"`
 	Home          string            `json:"home"`
 	SecondMate    string            `json:"secondMate"`
 	State         string            `json:"state"`
 	SourceState   string            `json:"sourceState"`
-	Shipping      bool              `json:"shipping,omitempty"`  // one of the Shipping now ships (admitShips)
-	ShipState     string            `json:"shipState,omitempty"` // live state: working, paused, blocked, pr ready, stale or unknown
-	Bead          string            `json:"bead,omitempty"`      // the Beads item a task works, from its task meta
+	Shipping      bool              `json:"shipping,omitempty"`
+	ShipState     string            `json:"shipState,omitempty"`
+	Bead          string            `json:"bead,omitempty"`
 	Now           string            `json:"now"`
 	UpdatedAt     time.Time         `json:"updatedAt"`
-	History       []StationChange   `json:"history,omitempty"` // the whole status log; the polled web reading leaves it out
+	History       []StationChange   `json:"history,omitempty"`
 	HistoryLines  int               `json:"historyLines"`
 	Asks          []StationAsk      `json:"asks"`
-	Reports       []LaneReport      `json:"reports,omitempty"` // the lane's reports shelf, read ones included
+	Reports       []LaneReport      `json:"reports,omitempty"`
 	Start         time.Time         `json:"start"`
 	Ticket        *LaneRecordLink   `json:"ticket,omitempty"`
 	InvalidAsks   int               `json:"invalidAsks"`
 	ReturnedSince *time.Time        `json:"returnedSince,omitempty"`
-	HeldSince     *time.Time        `json:"heldSince,omitempty"`   // the backlog hold's (since YYYY-MM-DD); zero when the line has none
-	Held          int               `json:"held,omitempty"`        // how many of InvalidAsks are backlog holds, not status-line decisions
-	Decisions     []StationDecision `json:"decisions,omitempty"`   // the open status-line decisions and holds the crew keeps: key, time and text
-	HoldNote      string            `json:"holdNote,omitempty"`    // first line of the first hold note
-	Kind          string            `json:"kind,omitempty"`        // the lane's task kind; admitShips folds tasks into their second mate
-	Messageable   bool              `json:"messageable,omitempty"` // the lane's crew can take a message from the Lane station
-	blocked       bool              // an open blocked decision that is not a parent-delivery marker (shipBlocked)
-	logged        bool              // the lane has its own status log
-	live          string            // the state the ship rules read (shipLive)
+	HeldSince     *time.Time        `json:"heldSince,omitempty"`
+	Held          int               `json:"held,omitempty"`
+	Decisions     []StationDecision `json:"decisions,omitempty"`
+	HoldNote      string            `json:"holdNote,omitempty"`
+	Kind          string            `json:"kind,omitempty"`
+	Messageable   bool              `json:"messageable,omitempty"`
+	blocked       bool
+	logged        bool
+	live          string
 }
 
-// StationDecision is one open status-line decision (or backlog hold): free text the board cannot answer.
 type StationDecision struct {
 	Key  string    `json:"key"`
 	At   time.Time `json:"at"`
@@ -55,18 +53,15 @@ type StationChange struct {
 }
 type StationAsk = LaneRecordAsk
 
-// historyPageLines bounds one page of a lane's status log; the Lane station draws one page at a time.
 const historyPageLines = 100
 
-// HistoryPage is one page of a lane's status log, oldest line first.
 type HistoryPage struct {
 	Total int             `json:"total"`
-	From  int             `json:"from"`            // index of the page's first line in the whole log
-	Until *time.Time      `json:"until,omitempty"` // time of the line after the page; absent on the newest page
+	From  int             `json:"from"`
+	Until *time.Time      `json:"until,omitempty"`
 	Lines []StationChange `json:"lines"`
 }
 
-// historyPage returns the page that ends before line index before. A before outside the log gives the newest page.
 func historyPage(history []StationChange, before int) HistoryPage {
 	if before <= 0 || before > len(history) {
 		before = len(history)
@@ -86,11 +81,9 @@ func readOnlyReason(lane StationLane) string {
 	return "This ask has no verifiable task ID, so it cannot be answered here."
 }
 
-// Hidden counts what is older than 7 days and so off the board: fixed-form asks and status-line decisions apart.
 type Hidden struct{ Asks, Decisions int }
 
 func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
-	// A lane without a record is named by its ID, as the reference board does; its sentence stays as Title.
 	out := StationLane{ID: l.ID, Name: l.ID, SourceState: l.State, UpdatedAt: l.UpdatedAt, Asks: []StationAsk{}, History: []StationChange{}}
 	out.Home, out.SecondMate, out.Kind = l.Home, l.SecondMate, l.Kind
 	out.Messageable = laneMessageable(l)
@@ -136,9 +129,6 @@ func stationLane(l Lane, at time.Time) (StationLane, Hidden) {
 	return out, hidden
 }
 
-// shipLive is the state the ship rules read. Lane state already leaves delivery markers out, so
-// a lane whose only open decisions are markers reads its latest state verb. A working line older
-// than two hours is stale.
 func shipLive(l Lane, at time.Time) string {
 	live := l.State
 	if live != "working" {
@@ -159,10 +149,6 @@ func shipLive(l Lane, at time.Time) string {
 
 var prURLRe = regexp.MustCompile(`^https://[^\s/]+/\S+/[0-9]+$`)
 
-// shipState is a task's ship state from its live state. working needs a fresh working line;
-// blocked needs an open blocked decision that is not a parent-delivery marker; pr ready needs the
-// pr= that Firstmate wrote and a done or paused line that names that exact PR. A retained PR link
-// alone is not readiness. Any other state is unknown and does not ship.
 func shipState(l Lane, live string) string {
 	if !l.Logged {
 		return "unknown"
@@ -185,18 +171,14 @@ func shipState(l Lane, live string) string {
 	return "unknown"
 }
 
-// shipsNow reports the ship states that enter Shipping now. A paused state is shown in the lane's detail only.
 func shipsNow(state string) bool {
 	return state == "working" || state == "pr ready" || state == "blocked"
 }
 
-// namesPR reports whether text carries pr as a whole word, so pull/70 does not name pull/7.
 func namesPR(text, pr string) bool {
 	return slices.ContainsFunc(strings.Fields(text), func(word string) bool { return strings.TrimRight(word, ".,;:") == pr })
 }
 
-// shipBlocked reports an open blocked decision that is not a parent-delivery marker. The
-// pending-reply- keys are Firstmate's reserved delivery markers, so a stale one is not blockage.
 func shipBlocked(l Lane) bool {
 	live := false
 	for _, d := range l.Decisions {
@@ -208,15 +190,12 @@ func shipBlocked(l Lane) bool {
 	return live
 }
 
-// returnDecisions folds open status-line decisions. Each is free text, not a fixed-form ask
-// (ADR 0003): the crew holds it and the board only counts and lists it, with no answer path.
-// Its text also stays in the lane's status log, and its oldest known time is the lane's wait.
 func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, returned int) {
 	for _, d := range ds {
 		if deliveryMarker(d) {
-			continue // delivery bookkeeping, not a decision to return
+			continue
 		}
-		if !d.At.IsZero() && d.At.Before(at.Add(-7*24*time.Hour)) && d.Verb != "captain-hold" { // a hold stays until released
+		if !d.At.IsZero() && d.At.Before(at.Add(-7*24*time.Hour)) && d.Verb != "captain-hold" {
 			hidden++
 			continue
 		}
@@ -230,7 +209,7 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 			when := d.At
 			*since = &when
 		}
-		if d.Verb == "captain-hold" { // a backlog hold has no status line to keep its text
+		if d.Verb == "captain-hold" {
 			out.Held++
 			if out.HoldNote == "" {
 				out.HoldNote, _, _ = strings.Cut(strings.TrimSpace(d.Text), "\n")
@@ -241,7 +220,6 @@ func returnDecisions(ds []Decision, at time.Time, out *StationLane) (hidden, ret
 	return hidden, returned
 }
 
-// waitSince is the oldest known time the lane waits from; zero when no time is known.
 func (l StationLane) waitSince() time.Time {
 	var t time.Time
 	for _, ask := range l.Asks {
@@ -303,7 +281,7 @@ func stationFleet(lanes []Lane, at time.Time) ([]StationLane, Hidden, float64) {
 			return rank[a.State] < rank[b.State]
 		}
 		if ta, tb := a.waitSince(), b.waitSince(); a.State == "needs you" && !ta.Equal(tb) {
-			return tb.IsZero() || !ta.IsZero() && ta.Before(tb) // an unknown wait follows every known one
+			return tb.IsZero() || !ta.IsZero() && ta.Before(tb)
 		}
 		return a.ID < b.ID
 	})

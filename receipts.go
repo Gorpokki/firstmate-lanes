@@ -70,7 +70,6 @@ func (r *Reader) acknowledge(home, lane, key string, asked time.Time) error {
 	return nil
 }
 
-// storeReceipt adds one receipt to the file at path under a file lock and returns every receipt it now holds.
 func storeReceipt(path, id string, at time.Time) (map[string]time.Time, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err

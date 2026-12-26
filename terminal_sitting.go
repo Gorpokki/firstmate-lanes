@@ -289,8 +289,6 @@ func (s *sitting) answered(it sittingItem) bool {
 	return false
 }
 
-// unanswered counts the asks of the batch that still lack a choice, own answer, skip or grill.
-// Deferred asks have left the batch; y sends only when this is zero.
 func (s *sitting) unanswered() int {
 	n := 0
 	for _, it := range s.items {
@@ -359,8 +357,6 @@ func (m *model) applyAnswerResult(msg answerResultMsg) {
 		}
 	}
 	m.sitting.answers = remaining
-	// After a partial refusal, accepted asks leave the batch so the refused answers can be changed and sent again.
-	// A fully accepted sitting keeps its items so the delivery report stays until n starts the next sitting.
 	if len(remaining) > 0 {
 		items := m.sitting.items[:0]
 		for _, it := range m.sitting.items {

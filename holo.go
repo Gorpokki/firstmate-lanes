@@ -41,7 +41,6 @@ func shipLines(lane StationLane, tick, width, height int) []string {
 		fracture = float64(motionTick) / 24
 	}
 	triangles := shipTriangles(asset.geometry, motionTick, fracture)
-	// Terminal cells are roughly twice as tall as they are wide.
 	aspect := math.Min(float64(width)/2.0, float64(height))
 	cols, rows := max(1, min(width, int(math.Ceil(aspect*2)))), max(1, min(height, int(math.Ceil(aspect))))
 	out := make([]string, rows)
@@ -67,7 +66,6 @@ func shipLines(lane StationLane, tick, width, height int) []string {
 	return out
 }
 
-// shipTriangles rotates and fractures the model, dropping degenerate triangles.
 func shipTriangles(points []meshPoint, motionTick int, fracture float64) [][3]meshPoint {
 	sin, cos := math.Sincos(float64(motionTick) * .08)
 	triangles := make([][3]meshPoint, 0, len(points)/3)
@@ -90,7 +88,6 @@ func shipTriangles(points []meshPoint, motionTick int, fracture float64) [][3]me
 	return triangles
 }
 
-// shipCell picks the glyph for one terminal cell.
 func shipCell(lane StationLane, tick int, triangles [][3]meshPoint, row, col, rows, cols int) rune {
 	x := (float64(col)+.5)/float64(cols)*2 - 1
 	y := 1 - (float64(row)+.5)/float64(rows)*2
