@@ -72,6 +72,22 @@ func externalAnswered(dir, key string) bool {
 	return err == nil
 }
 
+func externalClosedAt(dir, id string, asked, reading time.Time) time.Time {
+	part := strings.Split(id, "\x00")
+	if dir == "" || len(part) != 3 || !strings.HasPrefix(part[0], "external/") || !nativeTaskKey(part[1]) {
+		return reading
+	}
+	var answer ExternalAnswer
+	data, err := os.ReadFile(filepath.Join(dir, "answers", part[1]+".json"))
+	if err != nil || json.Unmarshal(data, &answer) != nil || answer.Key != part[1] || !answer.Asked.IsZero() && !answer.Asked.Equal(asked) {
+		return reading
+	}
+	if answer.AnsweredAt.Before(asked) || answer.AnsweredAt.After(reading) {
+		return reading
+	}
+	return answer.AnsweredAt
+}
+
 func LoadExternalAsks(dir string) ([]Lane, error) {
 	if dir == "" {
 		return nil, nil

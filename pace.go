@@ -37,7 +37,7 @@ func openAsks(lanes []Lane) map[string]time.Time {
 	return open
 }
 
-func notePace(seen map[string]seenAsk, open map[string]time.Time, at time.Time) (Pace, bool) {
+func notePace(seen map[string]seenAsk, open map[string]time.Time, external string, at time.Time) (Pace, bool) {
 	changed := false
 	for id, asked := range open {
 		if s, ok := seen[id]; !ok || s.Closed != nil {
@@ -49,7 +49,7 @@ func notePace(seen map[string]seenAsk, open map[string]time.Time, at time.Time) 
 	week := at.Add(-paceWeek)
 	for id, s := range seen {
 		if _, ok := open[id]; !ok && s.Closed == nil {
-			closed := at
+			closed := externalClosedAt(external, id, s.Asked, at)
 			s.Closed = &closed
 			seen[id] = s
 			changed = true
@@ -96,12 +96,12 @@ func (r *Reader) pace(lanes []Lane, at time.Time) (Pace, error) {
 	if r.seen == nil {
 		seen, err := loadSeenAsks(r.pacePath)
 		if err != nil {
-			p, _ := notePace(map[string]seenAsk{}, openAsks(lanes), at)
+			p, _ := notePace(map[string]seenAsk{}, openAsks(lanes), r.External, at)
 			return p, err
 		}
 		r.seen = seen
 	}
-	p, changed := notePace(r.seen, openAsks(lanes), at)
+	p, changed := notePace(r.seen, openAsks(lanes), r.External, at)
 	r.paceDirty = r.paceDirty || changed
 	if r.paceDirty && r.pacePath != "" {
 		if err := writePrivateJSON(r.pacePath, r.seen); err != nil {
