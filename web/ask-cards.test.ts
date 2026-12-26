@@ -64,7 +64,7 @@ test('a deferred card waits for High, where it comes first; after the cap it mus
  const high=askDecks(f,'high',{deferred});
  expect(high.map(d=>[d.name,keys(d)])).toEqual([[SAVED_DECK,['pick-host','new-pick']],['build',['old-host']]]);
  expect(high[0].cards.map(card=>mustWork(card,deferred))).toEqual([true,false]);
- expect(mustWork({...high[0].cards[1],ask:choice},{[high[0].cards[1].id]:1})).toBe(true); // waited past the cap after one defer
+ expect(mustWork({...high[0].cards[1],ask:choice},{[high[0].cards[1].id]:1})).toBe(true);
  expect(mustWork(high[1].cards[0],{})).toBe(false);
  expect(energyCounts(f,{deferred})).toEqual({low:0,ok:1,high:3});
 });
@@ -207,7 +207,6 @@ test('a work-through card stays first in its deck when the user had marked it th
  expect(d.order).toEqual([waitId,freshId]);
 });
 
-// A quick-answer sitting (ADR 0013). All data is synthetic.
 const q=(key:string,extra:Partial<Ask>={}):Ask=>({...choice,key,question:`Synthetic question ${key}?`,...extra});
 const step=(key:string,extra:Partial<Ask>={}):Ask=>({key,form:'step',step:'Press the example button.',how:'It is on the shelf.',reason:'Only the reader can reach it.',effort:'quick',asked:'2026-01-09T12:00:00Z',answerable:true,...extra});
 const three=[{label:'A',effect:'a'},{label:'B',effect:'b'},{label:'C',effect:'c'}];
@@ -215,7 +214,6 @@ const quickKeys=(asks:Ask[],limits?:QuickLimits)=>askDecks(fleet([lane('a','buil
 
 test('a quick sitting orders recommended picks, then actions, then one picture, then one analysis',()=>{
  const asks=[q('analysis',{effort:'read'}),q('picture',{diagram:{} as never}),step('action'),q('plain',{pick:undefined}),q('rec')];
- // analysis has effort read, so Low would not deal it by weight: the reader marked it quick
  const mine=Object.fromEntries(asks.map(a=>[askInstance('a',a.key,a.asked),'quick' as const]));
  const out=askDecks(fleet([lane('a','build',asks)]),'low',{mine}).flatMap(keys);
  expect(out).toEqual(['rec','plain','action','picture','analysis']);
@@ -317,7 +315,7 @@ test('a later energy correction outweighs the check-in label, and so does a heav
  const low={energy:'low' as const,at:100};
  expect(sittingEnergy(low)).toBe('low');
  expect(sittingEnergy(low,[{energy:'ok',at:500}])).toBe('ok');
- expect(sittingEnergy(low,[{energy:'ok',at:50}])).toBe('low'); // before the check-in: not a correction
+ expect(sittingEnergy(low,[{energy:'ok',at:50}])).toBe('low');
  expect(sittingEnergy(low,[{energy:'ok',at:200},{energy:'high',at:300}])).toBe('high');
  expect(sittingEnergy(low,[],['quick','think'])).toBe('ok');
  expect(sittingEnergy({energy:'high',at:1},[],['quick'])).toBe('high');

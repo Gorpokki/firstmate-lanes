@@ -1,5 +1,3 @@
-// The playback's one ship: the lane viewer's ASCII renderer drawing a small wedge hull, with the repair marks as line segments
-// in the ship's own scene (so they turn with the hull) and the explosion of a failed run.
 import {frame,paint,render,shipMesh} from './ascii3d';
 import type {Frame,Scene,Seg} from './ascii3d';
 import {blastFrame,carouselCam,carouselScene,startBlast,CAR0,SPIN} from './scenes';
@@ -7,7 +5,6 @@ import type {Blast} from './scenes';
 import {inHue,shipHex} from './Holo';
 
 export {CAR0,SPIN};
-// a four-sided wedge: nose (1,0,0), stern face at x=-.72 (y +-.34, z +-.3)
 const WEDGE=[1,0,0,-.72,.34,.3,-.72,-.34,.3, 1,0,0,-.72,-.34,-.3,-.72,.34,-.3, 1,0,0,-.72,.34,-.3,-.72,.34,.3, 1,0,0,-.72,-.34,.3,-.72,-.34,-.3,
  -.72,.34,.3,-.72,.34,-.3,-.72,-.34,-.3, -.72,.34,.3,-.72,-.34,-.3,-.72,-.34,.3, -.2,.04,.97,-.8,.04,.26,-.55,.04,.26, -.2,-.04,-.97,-.55,-.04,-.26,-.8,-.04,-.26];
 const q=Int16Array.from(WEDGE,v=>Math.round(v*32767));
@@ -16,12 +13,11 @@ export const makeBlast=(seed:number)=>startBlast(shipMesh({lod:[q,q]}),CAR0.yaw,
 
 const mix=(a:string,b:string,k:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
 export const mixHex=mix;
-// A cross-section of the wedge at x is the stern rectangle scaled by (1-x)/1.72.
 const MARK_X=[-.38,-.1,.18],AMBER='#FFB000',HOT='#FFFFFF';
 export function repairMarks(n:number,age:number[],style:'band'|'patch'):Seg[]{
  const out:Seg[]=[];
  for(let k=0;k<Math.min(n,MARK_X.length);k++){
-  const x0=MARK_X[k]!,f=Math.max(0,Math.min(1,(age[k]??9)/1.4)),color=mix(HOT,AMBER,f); // a mark flashes white, then settles to amber
+  const x0=MARK_X[k]!,f=Math.max(0,Math.min(1,(age[k]??9)/1.4)),color=mix(HOT,AMBER,f);
   const seg=(a:number[],b:number[],ch?:string)=>out.push({a:a as Seg['a'],b:b as Seg['b'],color,id:0,ch});
   if(style==='patch'){
    const sf=(x:number)=>(1-x)/1.72,y=(x:number)=>.34*sf(x)+.03,hz=(x:number)=>.3*sf(x)*.8,xa=x0-.2,xb=x0+.2;
@@ -46,7 +42,7 @@ export function makeShip(cv:HTMLCanvasElement,pw:number,ph:number,fontPx:number)
 }
 export type Pose={hex:string;prog:number;yaw:number;marks:{n:number;age:number[]};style:'band'|'patch';blast?:{b:Blast;t:number}};
 export function drawShip(S:Ship,o:Pose){
- S.f=frame(S.f,S.w,S.h,S.cw,S.ch);S.f.ex=undefined; // a still exposure per frame: a frame depends on its own time only
+ S.f=frame(S.f,S.w,S.h,S.cw,S.ch);S.f.ex=undefined;
  const tone=shipHex(o.hex);let scene:Scene,cam;
  if(o.blast){
   const r=blastFrame(o.blast.b,tone,o.prog,o.blast.t,o.yaw,CAR0.pitch,{zoom:.8,w:S.w,h:S.h,cw:S.cw,ch:S.ch},'dot');scene=r.scene;cam=r.cam;

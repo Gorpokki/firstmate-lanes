@@ -2,7 +2,6 @@ import {expect,test} from 'bun:test';
 import {detailFor,frame,render,shipMesh,type Frame} from './ascii3d';
 import {carouselCam,carouselScene} from './scenes';
 
-// A lumpy hull of 4,000 triangles, many smaller than a sub cell, as converted ship models are.
 function hull(rings:number,segs:number){
  const P=(i:number,j:number)=>{const u=i/rings*Math.PI,v=j/segs*2*Math.PI,r=1+.08*Math.sin(5*u)*Math.cos(7*v);return [Math.cos(u)*r,.3*Math.sin(u)*Math.cos(v)*r,.4*Math.sin(u)*Math.sin(v)*r];};
  const out:number[]=[];
@@ -19,11 +18,11 @@ test('a dense hull renders the same glyphs and colours as before the raster was 
   for(let i=0;i<f.glyph.length;i++){const s=f.glyph[i]!+f.color[i]!;for(let c=0;c<s.length;c++)digest=(Math.imul(digest,31)+s.charCodeAt(c))|0;}
  }
  expect(m.n).toBe(4000);
- expect(digest).toBe(956638213); // taken from the renderer before the change
+ expect(digest).toBe(956638213);
 });
 
 test('a ship drawn small takes the low level of detail, a large one keeps the high level',()=>{
- expect(detailFor(8*5.4/2,5.4)).toBe(0); // a yard berth: 8 sub cells per hull radius
- expect(detailFor(38*3.6/2,3.6)).toBe(0); // the size the low level is checked at
- expect(detailFor(72*3.6/2,3.6)).toBe(1); // the side panel ship
+ expect(detailFor(8*5.4/2,5.4)).toBe(0);
+ expect(detailFor(38*3.6/2,3.6)).toBe(0);
+ expect(detailFor(72*3.6/2,3.6)).toBe(1);
 });

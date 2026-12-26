@@ -1,4 +1,3 @@
-// Loading: recordings/index.json lists the files; each is one lane (docs/playback-recordings.md). URLs are relative to the page.
 import {parseRecording} from './playback-model';
 import type {Recording} from './playback-model';
 
