@@ -42,7 +42,6 @@ def function_groups(filename, source):
         signature = (receiver, function.name, tuple(function.full_parameters))
         groups[signature].append(function)
     for functions in groups.values():
-        # ponytail: Lizard omits dynamic-language class scope; AST names if duplicate methods move.
         functions.sort(key=lambda function: function.start_line)
     return groups
 

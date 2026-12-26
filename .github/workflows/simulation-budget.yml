@@ -22,7 +22,6 @@ jobs:
       - name: Install web dependencies
         run: bun install --frozen-lockfile
         working-directory: web
-      # Measure the current source, not whatever bundle is checked in.
       - name: Build web bundle
         run: bun run build
         working-directory: web
