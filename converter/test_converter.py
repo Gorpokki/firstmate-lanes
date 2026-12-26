@@ -89,7 +89,6 @@ def _check_tiny_face_dropped(closed):
 
 
 def _check_dense_lo_reduced():
-    # A dense synthetic hull that reduces well: its low level of detail must not keep the full source.
     hull = trimesh.creation.icosphere(subdivisions=5)
     hull.apply_scale([3., .8, 1.])
     outputs, certificate = convert(hull, "+x", "+y")
@@ -158,7 +157,6 @@ def run_checks():
     closed = tetrahedron()
     _check_admission_rules(closed)
 
-    # Exact float32-GLB reproduction: all four int16 faces survive the actual renderer check.
     repro = tetrahedron(np.asarray([[0, 0, 0], [2.4, 0, 0], [0, 3.2, 0], [0, 0, 1]],
                                    dtype=np.float32))
     for source in (closed, repro):

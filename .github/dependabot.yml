@@ -1,6 +1,5 @@
 version: 2
 updates:
-  # Go module dependencies only (require lines in go.mod at the repository root).
   - package-ecosystem: gomod
     directory: /
     schedule:
@@ -12,7 +11,6 @@ updates:
           - minor
           - patch
 
-  # Pinned action SHAs in .github/workflows/*.yml.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -24,16 +22,12 @@ updates:
           - minor
           - patch
 
-  # Web UI npm packages only (web/package.json and web/bun.lock).
   - package-ecosystem: bun
     directory: /web
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
     groups:
-      # react and react-dom must stay on the same version, so they and their
-      # types move in one PR, majors included. Listed first: the first
-      # matching group wins.
       react:
         patterns:
           - react

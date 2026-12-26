@@ -12,10 +12,8 @@ import sys
 SCANNER_PATH = "scripts/leak-check.py"
 SAFE_FIXTURE = 'for safe_text in ("https://github.com/users/synthetic/projects/1", "https://github.com/home/synthetic", "time.Local"):'
 FIXTURE_ASSIGNMENT = 'fixture_denylist = "' + SAFE_FIXTURE.split('"')[1] + '"'
-# Reason: one synthetic credentialed-URL rejection fixture in a Go test; only the generic email shape rule skips it.
 EMAIL_EXCEPTION_PATH = "lane_record_test.go"
 EMAIL_EXCEPTION = '"' + "https://" + "user:secret@" + "example.test/" + '"'
-# Reason: one synthetic private-host row in a Go Host-guard test; only the generic private-IP rule skips it.
 IP_EXCEPTION_PATH = "state_test.go"
 IP_EXCEPTION_HOST = '"' + "192" + ".168.1.20:7777" + '"'
 
@@ -111,10 +109,7 @@ def report(text, denylist, name=None):
 
 
 NOREPLY_EMAIL = re.compile(r"\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com")
-# Reason: GitHub's public web-flow committer, which signs commits GitHub creates (Dependabot, web edits);
-# accepted only as a committer email, never as an author.
 WEB_FLOW_EMAIL = "noreply" + "@" + "github.com"
-# Reason: Dependabot's fixed public sign-off trailer; skipped only as an exact line in a message's final trailer block.
 DEPENDABOT_SIGNOFF = "Signed-off-by: dependabot[bot] <" + "support" + "@" + "github.com>"
 
 
@@ -449,7 +444,6 @@ def self_test():
         host_forms = tuple(".".join(parts) for parts in (("printer", "local"), ("nas", "home", "arpa"), ("app", "localhost"), ("Johns-MacBook-Pro", "local"), ("NAS", "LOCAL")))
         noreply = "1+synthetic@" + "users.noreply.github.com"
 
-        # Keep synthetic commits independent of per-user hooks and templates.
         hooks = Path(directory) / "empty-hooks"
         hooks.mkdir()
 

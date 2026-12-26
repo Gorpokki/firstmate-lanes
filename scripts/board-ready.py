@@ -21,7 +21,6 @@ ROOT_LIMIT = 1_000_000
 ASSET_LIMIT = 16_000_000
 REQUEST_TIMEOUT = 1.0
 RETRY_PAUSE = 0.05
-# Connection failures a board still starting up can return; every other failure is final.
 TRANSIENT_ERRORS = (ConnectionRefusedError, ConnectionResetError, TimeoutError, socket.timeout)
 
 
