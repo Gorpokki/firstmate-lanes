@@ -29,7 +29,6 @@ type ListProps = {
 const AGE_KEY = "Age of the oldest ask, open status-line decision or backlog hold, or time since the latest lane update. Ask squares: one per day; orange and tall from 5.5 days.";
 const COLS: [string, string?][] = [["Time", AGE_KEY], ["Lane"], ["Asks", "Open asks on the lane"], ["Ask or status"]];
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-// One segment per day; an overdue day is bright and tall. The List and the Ask card both draw it.
 export function AgeBar({ minutes }: { minutes: number }) {
 	const days = ageDays(minutes);
 	return (
@@ -46,7 +45,6 @@ export function AgeBar({ minutes }: { minutes: number }) {
 		</span>
 	);
 }
-// Inside its second mate's group a lane drops that mate's prefix from its name.
 const shortName = ({ name, secondMate }: ListRow["lane"]) =>
 	secondMate && name.startsWith(`${secondMate}/`) ? name.slice(secondMate.length + 1) : name;
 function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidden" | "decide">) {
@@ -59,7 +57,6 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 		quick = ask?.effort === "quick",
 		omitted = !!lane.invalidAsks && !returnedOnly(lane) ? openWords(lane.invalidAsks, lane.held) : "",
 		full = omitted ? `${omitted} · ${preview}` : preview;
-	// Space ticks the lane from the row as from its box; Enter and a click open the lane.
 	const key = (e: React.KeyboardEvent) => {
 		if (e.key !== " ") return;
 		e.preventDefault();
@@ -107,7 +104,6 @@ function Row(p: { row: ListRow } & Omit<ListProps, "fleet" | "hidden" | "setHidd
 		</div>
 	);
 }
-// Every lane that needs you: a decision or a block the crew cannot clear, grouped by second mate.
 export function ListStation(p: ListProps) {
 	const { groups, mates } = listRows(p.fleet, p.hidden),
 		hidden = hiddenTicked(p.fleet, p.ticked, p.hidden),
@@ -176,7 +172,6 @@ export function ListStation(p: ListProps) {
 		</div>
 	);
 }
-// D's List, scoped to the station; the frame owns tokens and geometry. Cells hold one line; the selected row shows the whole text.
 const LIST_CSS = `
 .lst{display:flex;flex-direction:column}
 .lst .vtitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:12px 0 2px;color:var(--dim);font-size:15.5px}.lst .vtitle .lab{color:var(--text);font-size:17px;margin:0}.lst .vtitle .sp{flex:1}

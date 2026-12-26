@@ -2,13 +2,10 @@ import React,{useState} from 'react';
 import type {Lane,Media,Report} from './stations';
 import {AskDiagram} from './AskDiagram';
 
-// Media from a lane's own folder (ADR 0009). The board serves each file; a card shows pictures as thumbnails that open full size,
-// a before and after pair side by side, a video with the browser's own controls, and a page in a sandbox frame or a new tab.
 const shown=(items:Media[]|undefined)=>(items||[]).filter(m=>m.url&&m.choice===undefined);
 function Picture({m,i}:{m:Media;i:number}){
  return <a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.caption||`Picture ${i+1}`} loading="lazy"/>{m.caption&&<span>{m.caption}</span>}</a>;
 }
-// One page: a chip that opens it in the card, or in a new tab. The frame may run the page's own script, and nothing else.
 function Page({m}:{m:Media}){
  const [open,setOpen]=useState(false),name=m.caption||m.file.split('/').pop()||'page';
  return <div className="mpage">
@@ -32,12 +29,10 @@ export function MediaList({items}:{items?:Media[]}){
   {all.filter(m=>m.kind==='page').map(m=><Page key={m.url} m={m}/>)}
  </div>;
 }
-// The picture a choice carries, beside its label.
 export function ChoicePicture({items,choice}:{items?:Media[];choice:number}){
  const m=(items||[]).find(item=>item.url&&item.choice===choice);
  return m?<img className="mchoice" src={m.url} alt={m.caption||`Choice ${choice+1}`} loading="lazy"/>:null;
 }
-// A report's body: its summary, its pictures and pages, and its diagram. A card shows it as its explainer; the reports shelf shows it under its title.
 export function ReportBody({report}:{report:Report}){
  return <div className="rbody">
   <p className="adetail">{report.summary}</p>

@@ -7,10 +7,6 @@ import {AskDiagram} from './AskDiagram';
 import {AskExtras} from './display-text';
 import {ChoicePicture} from './CardMedia';
 
-// /ask-cards: the user checks in with their energy and the page deals decks to match (ADR 0011). A deck opens one
-// card at a time. A pick marks the card and does not move on; Next moves on. Think later moves a card to the end of
-// its deck; Save for the next deep session books it into the next High check-in, a limited number of times. A deck's
-// answers go to Firstmate together, through the answer intake: at its end, when its sitting is full, or on a stop.
 type Answers=Record<string,SittingAnswer>;
 type Props={fleet:Fleet|null;error:string;onConfirm?:(answers:SittingAnswer[])=>Promise<DeliveryResult[]>};
 const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
@@ -23,11 +19,9 @@ const toggled=(set:ReadonlySet<string>,id:string)=>{const next=new Set(set);next
 const emptyDeck=(name:string):Deck=>({name,cards:[],readOnly:0,returned:0,held:0});
 const ENERGIES=Object.keys(ENERGY) as Energy[];
 const WEIGHTS:Weight[]=['quick','think','deep'];
-// The size set by hand wins over the points: the one-lane size for a deck from one lane, the mixed size otherwise; the quick answer deck always takes the mixed size, since it draws from every lane.
 const handSize=(deck:Deck)=>{const size=handSetSittingSize();return size&&(deck.name===QUICK_ANSWER||new Set(deck.cards.map(c=>c.lane.id)).size>1?size.mixed:size.lane);};
 
 const ROOMS=Object.keys(ROOM) as Room[];
-// The room the page opened in, guessed from the device; one tap picks the other.
 function RoomRow({room,quick,pick}:{room:Room;quick:QuickLimits;pick:(r:Room)=>void}){
  return <div className="ad-rooms" role="group" aria-label="Room">
   <span className="lab">Room</span>
@@ -35,12 +29,10 @@ function RoomRow({room,quick,pick}:{room:Room;quick:QuickLimits;pick:(r:Room)=>v
   <small className="ad-dim">{ROOM[room].words(quick)}</small>
  </div>;
 }
-// The pace line, or why it is missing.
 function PaceLines({fleet}:{fleet:Fleet|null}){
  return <>{fleet?.pace&&<p className="ad-pace ad-dim" role="status">{paceWords(fleet.pace)}</p>}
   {fleet?.paceError&&<p role="alert">{fleet.paceError}</p>}</>;
 }
-// Opening the page: how much energy now. Each row says what it deals and how many cards.
 function CheckIn({counts,pick}:{counts:Record<Energy,number>;pick:(e:Energy)=>void}){
  return <section className="ad-checkin" aria-label="Energy check-in">
   <h2>How much energy do you have now?</h2>
@@ -88,7 +80,6 @@ export function Choices({card,given,noteRef,save}:ChoicesProps){
  </>;
 }
 
-// A to-do card's drawing and its Done, Can't do it and Skip.
 function Step({card,given,save}:{card:AskCard;given?:SittingAnswer;save:(a:SittingAnswer)=>void}){
  const item=itemOf(card);
  return <div className="ad-step">
@@ -107,12 +98,10 @@ function Chips({card,later,deferred}:{card:AskCard;later:boolean;deferred:number
  const {ask,lane}=card;
  return <div className="ad-chips"><span>{ask.form==='step'?'to-do':ask.form}</span>{later&&<span className="later">think later</span>}{deferred>0&&<span className="later">deferred {deferred} of {DEFER_CAP}</span>}<span className="ad-dim">{lane.name} · waiting {ageWords(minutesSince(ask.asked))}</span></div>;
 }
-// The card's weight, why, and an explicit pick of Quick, Think or Deep. The reason names the stand-in rule until a light agent judges it.
 function WeightLine({card,mine,weigh}:{card:AskCard;mine:Weights;weigh:(weight:Weight)=>void}){
  const {weight,reason,mine:byYou}=judge(card,mine);
  return <p className="ad-weight"><span className={`ad-w ${weight}`}>{weight}</span><span className="ad-dim">{reason}{byYou?'':' (stand-in rule until a light agent judges weight)'}</span><span className="ad-weighs" role="group" aria-label="Change weight">{WEIGHTS.map(w=><button key={w} className="ad-link" aria-pressed={weight===w} onClick={()=>weigh(w)}>{w}</button>)}</span></p>;
 }
-// Why the card matters: its reason, the crew work waiting on it, what a discussion must decide, and how to do a to-do step.
 function Why({ask}:{ask:AskCard['ask']}){
  return <>
   {ask.reason&&<p className="ad-why"><b>Why it matters</b> {ask.reason}</p>}
@@ -121,12 +110,10 @@ function Why({ask}:{ask:AskCard['ask']}){
   {ask.form==='step'&&<p className="ad-why"><b>How</b> {ask.how}</p>}
  </>;
 }
-// A card put off as often as allowed: it cannot be put off again, and says how to close it.
 const WorkThrough=({deferred,step}:{deferred:number;step:boolean})=><p className="ad-force" role="note"><b>Work this through now.</b> {deferred>=DEFER_CAP?`You put it off ${plural(deferred,'time')}`:'It has waited a long time since it was asked'}, so it cannot be put off again. {step?"Mark it Done, or pick what blocks it: Can't do it, or Skip.":'Pick a choice, or pick what blocks it: ask for a grill to talk it through, let the crew decide, or write what blocks it as your own answer.'}</p>;
 
 const Given=({item,given}:{item:SittingItem;given:SittingAnswer})=><p className="ad-given" role="status">Your answer: {given.kind==='own'&&<i>your words: </i>}{answerWords(item,given)}</p>;
 
-// One card: the question, why it matters, its drawing, and its answer controls. Nothing here moves to the next card.
 function FocusCard({card,given,later,deferred,forced,mine,noteRef,ownRef,save,weigh}:CardProps){
  const {ask,lane}=card,item=itemOf(card),headRef=useRef<HTMLHeadingElement>(null);
  useEffect(()=>{headRef.current?.focus({preventScroll:true});},[card.id]);
@@ -145,7 +132,6 @@ function FocusCard({card,given,later,deferred,forced,mine,noteRef,ownRef,save,we
 
 const stopLabel=(answered:number)=>answered>0?`stop and send · ${answered}`:'stop for now';
 
-// Before a card that must be worked through: a break first, so it gets a clear head.
 function BreakFirst({card,answered,ready,stop}:{card:AskCard;answered:number;ready:()=>void;stop:()=>void}){
  return <article className="ad-card ad-break" aria-label="Take a break first">
   <h3 className="ad-q" tabIndex={-1}>Take a break before the next card</h3>
@@ -155,7 +141,6 @@ function BreakFirst({card,answered,ready,stop}:{card:AskCard;answered:number;rea
 }
 
 const endTitle=(answered:number,full:boolean,delivery?:DeliveryResult[])=>delivery?`${plural(delivery.filter(r=>r.accepted).length,'answer')} sent`:!answered?'End of this deck':`${full?'This sitting is full: ':''}${plural(answered,'answer')} ready to send`;
-// The next deck, else a new check-in while cards are left, else the all-clear. Offered, never opened by itself.
 function Offer({next,left,clear,open}:{next?:Deck;left:number;clear:boolean;open:()=>void}){
  if(next)return <button className="ad-go alt" onClick={open}>Next deck: {next.name} · {next.cards.length}<K k="enter"/></button>;
  if(left)return <button className="ad-go alt" onClick={open}>Check in again · {left} left<K k="enter"/></button>;
@@ -163,8 +148,6 @@ function Offer({next,left,clear,open}:{next?:Deck;left:number;clear:boolean;open
 }
 
 type EndProps={deck:Deck;answers:Answers;full:boolean;delivery?:DeliveryResult[];sending:boolean;error:string;canSend:boolean;next?:Deck;left:number;halted:boolean;send:()=>void;goTo:(id:string)=>void;openNext:()=>void;leave:()=>void};
-// A deck's end, or a stop: what was answered, what is still open, send, and the next deck offered, never opened by itself.
-// After a stop past a work-through card the check-in is over: only the send and the check-in again remain.
 function DeckEnd({deck,answers,full,delivery,sending,error,canSend,next,left,halted,send,goTo,openNext,leave}:EndProps){
  const answered=deck.cards.filter(card=>answers[card.id]),open=deck.cards.filter(card=>!answers[card.id]);
  return <article className="ad-card ad-end" aria-label={`${deck.name}: send`}>
@@ -197,7 +180,6 @@ function DeckNav({first,later,canDefer,step,held,answered,on}:NavProps){
 }
 
 type ListProps={shown:Deck[];energy:Energy;counts:Record<'quick'|'think'|'deep',number>;answers:Answers;mine:Weights;started:Record<string,unknown>;locked?:string;checkIn:()=>void;openDeck:(d:Deck)=>void};
-// The decks for the energy the user checked in with, one tile per deck. While a work-through card waits, only its deck opens.
 export function DeckList({shown,energy,counts,answers,mine,started,locked,checkIn,openDeck}:ListProps){
  return <>
   <p className="ad-energynow">Energy: <b>{ENERGY[energy].label}</b> · {ENERGY[energy].words} <button className="ad-link" onClick={checkIn}>change<K k="e"/></button></p>
@@ -206,7 +188,6 @@ export function DeckList({shown,energy,counts,answers,mine,started,locked,checkI
  </>;
 }
 
-// An open deck's head: its name, where the user is, which cards are answered, and how full the sitting is.
 type HeadProps={deck:Deck;order:string[];cur:string|null;answers:Answers;later:ReadonlySet<string>;mine:Weights;points:number;quick:QuickLimits;sitting:ReadonlySet<string>;leave?:()=>void};
 function DeckHead({deck,order,cur,answers,later,mine,points,quick,sitting,leave}:HeadProps){
  const answered=deck.cards.filter(c=>answers[c.id]),current=deck.name===QUICK_ANSWER?sittingAnswers(deck.cards,answers,sitting):answered,size=handSize(deck),pos=cur?order.indexOf(cur)+1:order.length;
@@ -217,7 +198,6 @@ function DeckHead({deck,order,cur,answers,later,mine,points,quick,sitting,leave}
   {leave&&<button className="ad-link" onClick={leave}>leave<K k="esc"/></button>}</div>;
 }
 
-// With no deck open: one count for every lane, then the all-clear, the check-in, or the decks for the chosen energy.
 function Home({counts,energy,left,overdue,pick,children}:{counts:Record<'quick'|'think'|'deep',number>;energy:Energy|null;left:Record<Energy,number>;overdue:number;pick:(e:Energy)=>void;children:React.ReactNode}){
  const total=counts.quick+counts.think+counts.deep;
  return <>
@@ -237,7 +217,6 @@ function keysFor(k:KeyCtx):Record<string,Action>{
  const {next}=k;
  return k.energy?{Enter:!!next&&(()=>k.openDeck(next)),e:()=>k.checkIn(null)}:{};
 }
-// 1-9: a choice on a card, a deck on the decks page, an energy level at the check-in
 function digitAction(i:number,k:KeyCtx):Action{
  const {card}=k;
  if(k.needsBreak)return false;
@@ -247,7 +226,7 @@ function digitAction(i:number,k:KeyCtx):Action{
 }
 function onKey(event:KeyboardEvent,k:KeyCtx){
  if(event.metaKey||event.ctrlKey||event.altKey||event.repeat||isEditing(event.target))return;
- if(event.key==='Enter'&&event.target instanceof HTMLElement&&event.target.closest('button,a,summary'))return; // a focused control keeps its own Enter
+ if(event.key==='Enter'&&event.target instanceof HTMLElement&&event.target.closest('button,a,summary'))return;
  const action=/^[1-9]$/.test(event.key)?digitAction(Number(event.key)-1,k):keysFor(k)[event.key];
  if(action){event.preventDefault();action();}
 }
@@ -257,32 +236,24 @@ function useDeckKeys(ctx:KeyCtx){
  useEffect(()=>{const key=(event:KeyboardEvent)=>keyRef.current(event);window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
 }
 
-// Whether the focus card is a work-through card, is held (not passed until answered), and still owes its break.
 function cardState(card:AskCard|undefined,deferred:Deferrals,answers:Answers,rested:ReadonlySet<string>){
  const forced=!!card&&mustWork(card,deferred),held=!!card&&mustWorkNow(card,deferred,!!answers[card.id]);
  return {forced,held,needsBreak:held&&!rested.has(card!.id)};
 }
-// The think-later marks to show: a work-through card is dealt first and shows none.
 function laterShown(deck:Deck|undefined,later:ReadonlySet<string>,deferred:Deferrals){
  return new Set((deck?.cards??[]).filter(c=>later.has(c.id)&&!mustWork(c,deferred)).map(c=>c.id));
 }
 
 type DealIn={fleet:Fleet|null;energy:Energy|null;open:string|null;later:ReadonlySet<string>;at:Record<string,string|null|undefined>;answers:Answers;deferred:Deferrals;rested:ReadonlySet<string>;mine:Weights;pickState:Picks};
-// A deck can be opened unless another deck is locked: while a work-through card waits, only its saved deck opens.
 export const openable=(locked:string|undefined,name:string)=>locked===undefined||locked===name;
-// Whether the open deck's sitting is full, with the points the room allows.
 const sittingDone=(deck:Deck|undefined,answers:Answers,mine:Weights,room:Room|undefined,quick?:QuickLimits,sitting?:ReadonlySet<string>)=>!!deck&&sittingFull(deck,answers,mine,handSize(deck),ROOM[room??'sitting'].points,quick,sitting);
-// The decks for this energy, the open deck, and where its focus card stands.
 export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pickState}:DealIn){
  const shown=fleet&&energy?askDecks(fleet,energy,pickState):[];
- // an open deck stays open after its last cards are sent, to show what was sent and offer the next deck
  const deck=open===null?undefined:shown.find(d=>d.name===open)??emptyDeck(open);
  const order=deck?deckOrder(deck,later,deferred):[];
- // a card that left the deck (answered elsewhere, deferred, reweighed, or gone from the feed) gives way to the first open card
  const cur=currentId(order,deck&&at[deck.name],id=>!!answers[id]);
  const card=deck?.cards.find(c=>c.id===cur);
  const waiting=deck?waitingCard(deck.cards,deferred,answers):undefined,halted=!!waiting&&!card;
- // while a work-through card waits in the saved deck, that deck is the only one to open
  const lock=shown.find(d=>d.name===SAVED_DECK&&!!waitingCard(d.cards,deferred,answers));
  const next=halted?undefined:(lock?[lock]:shown).find(d=>d!==deck&&d.cards.some(c=>!answers[c.id]));
  const {forced,held,needsBreak}=cardState(card,deferred,answers,rested);
@@ -291,19 +262,14 @@ export function deal({fleet,energy,open,later,at,answers,deferred,rested,mine,pi
  return {shown,deck,order,cur,card,next,forced,held,needsBreak,full,waiting,halted,shownLater,locked:lock?.name};
 }
 
-// The counts for the page header and the check-in: open cards by weight, cards per energy level, and overdue cards.
 function tallies(fleet:Fleet|null,gone:ReadonlySet<string>,mine:Weights,deferred:Deferrals,pickState:Picks){
  const open=fleet?openCards(fleet,gone):[],counts=weightCounts(open,mine);
  return {counts,total:counts.quick+counts.think+counts.deep,left:fleet?energyCounts(fleet,pickState):{low:0,ok:0,high:0},overdue:overdueCount(open,deferred)};
 }
 
-// The energy the sitting is dealt for: none while the reader is choosing, else the latest check-in weighed against later corrections and observed picks.
 const readEnergy=(choosing:boolean,reads:EnergyReading[],observed:Weight[])=>{const [first,...fixes]=reads;return choosing||!first?null:sittingEnergy(first,fixes,observed);};
-// The quick answer limits, with a sitting size set by hand replacing the item cap.
 const liveQuick=(quick:QuickLimits)=>{const mixed=handSetSittingSize()?.mixed;return mixed?{...quick,items:mixed}:quick;};
-// The picks that still stand as observed behavior: one entry per card, dropped when the card is put off.
 const withCarried=(old:Record<string,Weight>,id:string,weight:Weight|undefined)=>{const next=Object.fromEntries(Object.entries(old).filter(([key])=>key!==id));return weight===undefined?next:{...next,[id]:weight};};
-// Whether this answer ends a quick sitting.
 const quickStopped=(deck:Deck|undefined,answers:Answers,quick:QuickLimits,sitting:ReadonlySet<string>)=>!!deck&&deck.name===QUICK_ANSWER&&quickDone(deck,answers,handSize(deck),quick,sitting);
 
 export function AskCards({fleet,error,onConfirm}:Props){
@@ -320,10 +286,8 @@ export function AskCards({fleet,error,onConfirm}:Props){
  const openDeck=(d:Deck)=>{if(!openable(locked,d.name))return;setOpen(d.name);setSendError('');setDelivery(old=>({...old,[d.name]:undefined}));setAt(old=>d.name in old?old:{...old,[d.name]:undefined});};
  const readObserved=()=>setObserved(Object.values(carried));
  const checkIn=(e:Energy|null)=>{if(e)setReads(old=>[...old,{energy:e,at:Date.now()}]);setStopped(false);setSitting(new Set());readObserved();setChoosing(!e);setOpen(null);setAt({});setDealt(mine);setPutOff(new Set());setPinned(new Set());};
- // a pick pins the card, so the fallback to the first open card does not move past it
  const carry=(id:string,weight:Weight|undefined)=>setCarried(old=>withCarried(old,id,weight));
  const save=(answer:SittingAnswer)=>{if(!card)return;const next={...answers,[card.id]:answer},nextSitting=new Set(sitting).add(card.id);setAnswers(next);setSitting(nextSitting);carry(card.id,carries(answer)?judge(card,mine).weight:undefined);if(quickStopped(deck,next,quickLimits,nextSitting))setStopped(true);goTo(card.id);};
- // Next stops at the send card once the sitting is full; Back walks freely
  const move=(step:-1|1)=>{if(halted||(step>0&&held))return;goTo(moveTarget(order,cur,step,{answers,full,waiting}));};
  const thinkLater=()=>{if(!card)return;setLater(old=>toggled(old,card.id));goTo(landing(stepFrom(order,cur,1),waiting));};
  const defer=()=>{if(!card||forced)return;const list={...deferred,[card.id]:(deferred[card.id]??0)+1};setDeferred(list);storeDeferred(list);setPutOff(old=>new Set(old).add(card.id));setAnswers(old=>undoAnswer(old,card.id));carry(card.id,undefined);goTo(landing(stepFrom(order,cur,1),waiting));};
