@@ -212,6 +212,7 @@ func TestPaceLogsTheRecordedAnswerTimeOfAnExternalAsk(t *testing.T) {
 	for name, body := range map[string]string{
 		"with asked":    `{"key":"route-1","asked":"2026-01-08T12:00:00Z","answered_at":"2026-01-18T12:00:00Z"}`,
 		"without asked": `{"key":"route-1","answered_at":"2026-01-18T12:00:00Z"}`,
+		"asked again":   `{"key":"route-1","asked":"2026-01-12T12:00:00Z","answered_at":"2026-01-18T12:00:00Z"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, answer := externalPaceReader(t, now.AddDate(0, 0, -12), now.AddDate(0, 0, -10))
@@ -236,7 +237,6 @@ func TestPaceUsesTheReadingTimeWithoutAUsableAnswerTime(t *testing.T) {
 		"before asked":      `{"key":"route-1","answered_at":"2026-01-08T11:59:59Z"}`,
 		"after the reading": `{"key":"route-1","answered_at":"2026-01-20T12:00:01Z"}`,
 		"another key":       `{"key":"route-2","answered_at":"2026-01-18T12:00:00Z"}`,
-		"another asked":     `{"key":"route-1","asked":"2026-01-07T12:00:00Z","answered_at":"2026-01-18T12:00:00Z"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r, answer := externalPaceReader(t, now.AddDate(0, 0, -12), now.AddDate(0, 0, -10))

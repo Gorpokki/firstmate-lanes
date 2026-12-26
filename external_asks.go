@@ -79,7 +79,7 @@ func externalClosedAt(dir, id string, asked, reading time.Time) time.Time {
 	}
 	var answer ExternalAnswer
 	data, err := os.ReadFile(filepath.Join(dir, "answers", part[1]+".json"))
-	if err != nil || json.Unmarshal(data, &answer) != nil || answer.Key != part[1] || !answer.Asked.IsZero() && !answer.Asked.Equal(asked) {
+	if err != nil || json.Unmarshal(data, &answer) != nil || answer.Key != part[1] {
 		return reading
 	}
 	if answer.AnsweredAt.Before(asked) || answer.AnsweredAt.After(reading) {
