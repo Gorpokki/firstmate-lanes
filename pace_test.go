@@ -15,7 +15,7 @@ func TestPaceCountsNewClosedAndOldest(t *testing.T) {
 	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	day := 24 * time.Hour
 	fresh := LaneRecordAsk{Key: "fresh", Asked: now.Add(-2 * day)}
-	old := LaneRecordAsk{Key: "old", Asked: now.Add(-20 * day)} // hidden for age on the board, still the oldest open
+	old := LaneRecordAsk{Key: "old", Asked: now.Add(-20 * day)}
 	gone := LaneRecordAsk{Key: "gone", Asked: now.Add(-3 * day)}
 	path := filepath.Join(t.TempDir(), "ask-pace.json")
 	r := NewReader()
@@ -29,7 +29,6 @@ func TestPaceCountsNewClosedAndOldest(t *testing.T) {
 		t.Fatalf("first reading: %+v", p)
 	}
 
-	// "gone" leaves the board; a restarted reader keeps the log from disk.
 	r = NewReader()
 	r.pacePath = path
 	if p, err = r.pace([]Lane{paceLane("a", fresh, old)}, now.Add(time.Hour)); err != nil {
@@ -55,18 +54,17 @@ func TestPaceReaskedKeyIsNewAndOldClosesDropOut(t *testing.T) {
 		}
 	}
 
-	// The same key asked again is a new ask; a close older than a week drops out of the count.
 	again := LaneRecordAsk{Key: "gone", Asked: now.Add(8 * day)}
 	p, err := r.pace([]Lane{paceLane("a", again)}, now.Add(9*day))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.New != 1 || p.Closed != 2 || !p.OldestAsked.Equal(again.Asked) {
-		t.Fatalf("a week on: %+v", p) // fresh and old closed at day 9; gone's close at hour 1 is past the week
+		t.Fatalf("a week on: %+v", p)
 	}
 
 	if p, err = r.pace(nil, now.Add(30*day)); err != nil || p.OldestAsked != nil || p.New != 0 || p.Closed != 1 {
-		t.Fatalf("nothing open, a month on: %+v %v", p, err) // only the re-asked ask closed this week
+		t.Fatalf("nothing open, a month on: %+v %v", p, err)
 	}
 }
 
@@ -76,7 +74,7 @@ func TestPaceLogThatCannotBeReadIsReadAgain(t *testing.T) {
 	fresh := LaneRecordAsk{Key: "fresh", Asked: now.Add(-2 * day)}
 	gone := LaneRecordAsk{Key: "gone", Asked: now.Add(-3 * day)}
 	path := filepath.Join(t.TempDir(), "ask-pace.json")
-	if err := os.Mkdir(path, 0700); err != nil { // a folder where the log should be cannot be read
+	if err := os.Mkdir(path, 0700); err != nil {
 		t.Fatal(err)
 	}
 	r := NewReader()
@@ -94,10 +92,10 @@ func TestPaceLogThatCannotBeReadIsReadAgain(t *testing.T) {
 	if _, err = w.pace([]Lane{paceLane("a", fresh, gone)}, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = w.pace([]Lane{paceLane("a", fresh)}, now.Add(time.Hour)); err != nil { // gone leaves the board
+	if _, err = w.pace([]Lane{paceLane("a", fresh)}, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if p, err = r.pace([]Lane{paceLane("a", fresh)}, now.Add(2*time.Hour)); err != nil || p.New != 2 || p.Closed != 1 { // gone was asked 3 days ago: new and closed
+	if p, err = r.pace([]Lane{paceLane("a", fresh)}, now.Add(2*time.Hour)); err != nil || p.New != 2 || p.Closed != 1 {
 		t.Fatalf("log read on the next reading: %+v %v", p, err)
 	}
 }
@@ -131,7 +129,7 @@ func TestPaceLogThatCannotBeWrittenIsWrittenOnALaterReading(t *testing.T) {
 	}
 	w := NewReader()
 	w.pacePath = path
-	if p, err = w.pace([]Lane{paceLane("a", fresh)}, now.Add(2*time.Hour)); err != nil || p.Closed != 1 { // gone closed in the saved log
+	if p, err = w.pace([]Lane{paceLane("a", fresh)}, now.Add(2*time.Hour)); err != nil || p.Closed != 1 {
 		t.Fatalf("saved log: %+v %v", p, err)
 	}
 }

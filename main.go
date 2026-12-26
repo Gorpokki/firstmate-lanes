@@ -57,7 +57,7 @@ type model struct {
 	mateFilter    string
 	fleetDisplay  int
 	fleetFilter   string
-	shipping      []int // indices in fleet.Stations, in fleet order
+	shipping      []int
 	shipIndex     int
 }
 
@@ -83,7 +83,6 @@ func (m model) key(k string) (model, bool) {
 	return m, false
 }
 
-// keySitting forwards a key to the sitting when the Ask station is showing.
 func (m *model) keySitting(k string) {
 	if m.view == 0 {
 		m.sitting.key(m, k, m.askLanes())
@@ -198,7 +197,6 @@ func (m *model) keyShipping(k string) bool {
 	case " ", "space":
 		m.spinPaused = !m.spinPaused
 	case "1", "2", "3", "4", "5", "up", "down", "j", "k", "m":
-		// Grid and shipyard controls do not change the carousel.
 	default:
 		return false
 	}
@@ -581,7 +579,6 @@ func (m model) laneView(w, h int) []string {
 	return frame("Lane", stateColor(l.State), "space spins / pauses", rows, w, h)
 }
 
-// returnedWords counts n open items; held of them are backlog holds, the rest status-line decisions.
 func returnedWords(n, held int) string {
 	var parts []string
 	if s := n - held; s > 0 {
@@ -610,7 +607,6 @@ func (m model) askView(w, h int) []string {
 	return strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, left, strings.Join(ship, "\n")), "\n")
 }
 
-// The ship state pill: a word in its colour, so the colour never carries the state alone.
 var shipStateColor = map[string]string{"working": cSky, "paused": cGold, "blocked": cOrange, "pr ready": cBlue, "stale": cGray}
 
 func stateColor(s string) string {
@@ -639,7 +635,6 @@ func askCount(lanes []StationLane, effort string) int {
 	return n
 }
 
-// mateSuffix is the " · <second mate>" tail of a row; a lane with no second mate gets none.
 func mateSuffix(mate string) string {
 	if mate == "" {
 		return ""

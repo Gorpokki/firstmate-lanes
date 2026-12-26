@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// LaneRecord is the record-specific input contract; the station owner converts it to StationLane.
 type LaneRecord struct {
 	Name    string             `json:"name"`
 	State   string             `json:"state"`
@@ -41,14 +40,13 @@ type LaneRecordChoice struct {
 	Effect string `json:"effect"`
 }
 
-// LaneRecordAsk holds the three fixed ask forms: choice, discussion and to-do. Only fields for its Form are populated.
 type LaneRecordAsk struct {
 	Form                  string             `json:"form"`
 	Key                   string             `json:"key"`
 	Question              string             `json:"question,omitempty"`
 	Topic                 string             `json:"topic,omitempty"`
-	Step                  string             `json:"step,omitempty"` // a to-do ask (form "step"): the step only the user can do
-	How                   string             `json:"how,omitempty"`  // a to-do ask (form "step"): how to do the step
+	Step                  string             `json:"step,omitempty"`
+	How                   string             `json:"how,omitempty"`
 	MustDecide            []string           `json:"must_decide,omitempty"`
 	Reason                string             `json:"reason"`
 	Choices               []LaneRecordChoice `json:"choices,omitempty"`
@@ -61,20 +59,18 @@ type LaneRecordAsk struct {
 	PullRequests          []LaneRecordLink   `json:"pull_requests,omitempty"`
 	GrillPages            []LaneRecordLink   `json:"grill_pages,omitempty"`
 	WaitsOnThis           string             `json:"waits_on_this,omitempty"`
-	CrewCanDo             bool               `json:"crew_can_do,omitempty"`             // the crew could do this itself (a signed-in browser or keys): a quick sitting leaves it out
-	RunUnchecked          bool               `json:"run_unchecked,omitempty"`           // a runnable step not pre-checked where the user runs it: a quick sitting leaves it out
-	NeedsExperimentDesign bool               `json:"needs_experiment_design,omitempty"` // a result that needs reading an experiment design: a quick sitting leaves it out
-	Close                 string             `json:"close,omitempty"`                   // how the intake closes the held task: "done" (the default when absent) or "release"
+	CrewCanDo             bool               `json:"crew_can_do,omitempty"`
+	RunUnchecked          bool               `json:"run_unchecked,omitempty"`
+	NeedsExperimentDesign bool               `json:"needs_experiment_design,omitempty"`
+	Close                 string             `json:"close,omitempty"`
 	Diagram               *AskDiagram        `json:"diagram,omitempty"`
-	Pictures              []AskPicture       `json:"pictures,omitempty"`  // set only for external asks, whose pictures the board serves
-	Media                 []AskMedia         `json:"media,omitempty"`     // pictures, videos and pages from the lane's media folder (ADR 0009)
-	Explainer             string             `json:"explainer,omitempty"` // the key of a report of the same record, shown as the card's body
+	Pictures              []AskPicture       `json:"pictures,omitempty"`
+	Media                 []AskMedia         `json:"media,omitempty"`
+	Explainer             string             `json:"explainer,omitempty"`
 	Asked                 time.Time          `json:"asked"`
 	Answerable            bool               `json:"answerable"`
 }
 
-// ParseLaneRecord validates a lane record. Invalid asks are omitted and counted;
-// invalid record-level data returns an error so callers can distinguish it from absence.
 func ParseLaneRecord(data []byte) (LaneRecord, int, error) {
 	var record LaneRecord
 	type recordFields LaneRecord
@@ -115,7 +111,7 @@ func ParseLaneRecord(data []byte) (LaneRecord, int, error) {
 	}
 	record.Asks = valid
 	record.Reports = parseReports(input.Reports)
-	for i := range record.Asks { // an explainer must name a report of this record
+	for i := range record.Asks {
 		if !slices.ContainsFunc(record.Reports, func(r LaneReport) bool { return r.Key == record.Asks[i].Explainer }) {
 			record.Asks[i].Explainer = ""
 		}
@@ -152,11 +148,9 @@ func checkLaneRecordFields(record LaneRecord) error {
 	return nil
 }
 
-// decodeLaneRecordAsk unmarshals, cleans, and validates one raw ask.
 func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	var ask LaneRecordAsk
 	type askFields LaneRecordAsk
-	// The diagram is read on its own: a malformed drawing drops the drawing, never the ask.
 	input := struct {
 		*askFields
 		Diagram json.RawMessage `json:"diagram"`
@@ -165,7 +159,6 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	if err := json.Unmarshal(raw, &input); err != nil {
 		return ask, false
 	}
-	// A supplied close (even "" or null) must be done or release; only a missing key keeps the default.
 	var supplied struct {
 		Close json.RawMessage `json:"close"`
 	}
@@ -175,7 +168,7 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 	for _, value := range []*string{&ask.Question, &ask.Topic, &ask.Step, &ask.PickReason, &ask.NoPickReason, &ask.WaitsOnThis} {
 		*value = clean(*value)
 	}
-	ask.Reason, ask.Detail, ask.How = cleanLines(ask.Reason), cleanLines(ask.Detail), cleanLines(ask.How) // a card keeps their lines and lists
+	ask.Reason, ask.Detail, ask.How = cleanLines(ask.Reason), cleanLines(ask.Detail), cleanLines(ask.How)
 	for i := range ask.MustDecide {
 		ask.MustDecide[i] = clean(ask.MustDecide[i])
 	}
@@ -190,8 +183,8 @@ func decodeLaneRecordAsk(raw json.RawMessage) (LaneRecordAsk, bool) {
 		}
 	}
 	ask.Diagram = parseAskDiagram(input.Diagram, len(ask.Choices))
-	ask.Media = parseMedia(input.Media, len(ask.Choices)) // a malformed item drops that item, never the ask
-	ask.Pictures = nil                                    // a lane record has no picture directory
+	ask.Media = parseMedia(input.Media, len(ask.Choices))
+	ask.Pictures = nil
 	return ask, validLaneRecordAsk(ask)
 }
 

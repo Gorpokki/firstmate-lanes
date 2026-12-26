@@ -9,9 +9,6 @@ import (
 	"strings"
 )
 
-// mountPlaybackRoutes serves the playback page and its recordings (docs/playback-recordings.md). Without --recordings the
-// checked-in synthetic samples (web/recordings) are served by the site file server; with it, the files of that directory
-// replace them, and recordings/index.json lists its *.json files.
 func mountPlaybackRoutes(mux *http.ServeMux, config runtimeConfig) {
 	mux.HandleFunc("GET /playback", indexPage)
 	if config.Recordings == "" {
@@ -55,7 +52,6 @@ func mountPlaybackRoutes(mux *http.ServeMux, config runtimeConfig) {
 	})
 }
 
-// isRecordingFile: a recording is <name>.json, or graphs/<name>.json for its graph; no dot-prefixed names.
 func isRecordingFile(name string) bool {
 	dir, base := path.Split(name)
 	return (dir == "" || dir == "graphs/") && strings.HasSuffix(base, ".json") && !strings.HasPrefix(base, ".")

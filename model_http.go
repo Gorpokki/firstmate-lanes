@@ -74,7 +74,6 @@ func modelBuiltIn(key string) (ModelAsset, bool) {
 	return ModelAsset{}, false
 }
 
-// modelLoadLocal admits a converted model; a non-zero status means the request failed.
 func modelLoadLocal(config runtimeConfig, key string) (ModelAsset, int, string) {
 	localKey, local := strings.CutPrefix(key, "local/")
 	if !local || localKey == "" {

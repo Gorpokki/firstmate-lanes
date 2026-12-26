@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-// mediaTestRecord is a lane record whose ask and report show files of the lane's media folder.
 const mediaTestRecord = `{"name":"Route plan","state":"needs you","now":"Waiting on the route.","start":"ASKED","history":[],
  "asks":[{"form":"choice","key":"route-1","question":"Which route?","reason":"The trip waits on it.","effort":"read","asked":"ASKED",
   "choices":[{"label":"North","effect":"Shorter."},{"label":"South","effect":"Sheltered."}],"explainer":"route-report",
@@ -104,13 +103,13 @@ func TestLaneMediaServesOnlyNamedFiles(t *testing.T) {
 	}
 	for path, want := range map[string]int{
 		"/lane-media/route/shots/north.png":    http.StatusOK,
-		"/lane-media/route/shots/report.png":   http.StatusOK, // named as ./shots/report.png, which the record cleans
+		"/lane-media/route/shots/report.png":   http.StatusOK,
 		"/lane-media/route/clip.webm":          http.StatusOK,
 		"/lane-media/route/mock/index.html":    http.StatusOK,
 		"/lane-media/mate%2Froute/clip.webm":   http.StatusOK,
-		"/lane-media/route/shots/unnamed.png":  http.StatusNotFound,          // in the folder, but no record names it
-		"/lane-media/route/shots/link.png":     http.StatusNotFound,          // named, but its link leaves the folder
-		"/lane-media/route/../outside.png":     http.StatusTemporaryRedirect, // the router cleans it to a path outside the route
+		"/lane-media/route/shots/unnamed.png":  http.StatusNotFound,
+		"/lane-media/route/shots/link.png":     http.StatusNotFound,
+		"/lane-media/route/../outside.png":     http.StatusTemporaryRedirect,
 		"/lane-media/route/%2E%2E/outside.png": http.StatusNotFound,
 		"/lane-media/other/clip.webm":          http.StatusNotFound,
 	} {
@@ -163,7 +162,7 @@ func TestReportReadPersistsUntilRewritten(t *testing.T) {
 		t.Fatalf("mark read: %d", code)
 	}
 	read := func() bool {
-		fleet, err := readFleet(reader(), home, nil) // a new reader: the receipt is on disk
+		fleet, err := readFleet(reader(), home, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -183,7 +182,6 @@ func TestReportReadPersistsUntilRewritten(t *testing.T) {
 	}
 }
 
-// localRequest is a request to the board on this machine, which the host guard lets in.
 func localRequest(method, target string, body io.Reader) *http.Request {
 	request := httptest.NewRequest(method, target, body)
 	request.Host = "127.0.0.1"

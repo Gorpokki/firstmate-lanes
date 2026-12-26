@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// AskDiagram is an ask's optional drawing (ADR 0007): boxes and arrows the card draws itself.
 type AskDiagram struct {
 	Kind        string           `json:"kind"`
 	Title       string           `json:"title,omitempty"`
@@ -17,18 +16,15 @@ type AskDiagram struct {
 }
 
 type AskDiagramNode struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Note  string `json:"note,omitempty"`
-	Role  string `json:"role,omitempty"`
-	Group string `json:"group,omitempty"`
-	// the rows of a table box: a table's columns, or a class's members
+	ID     string            `json:"id"`
+	Label  string            `json:"label"`
+	Note   string            `json:"note,omitempty"`
+	Role   string            `json:"role,omitempty"`
+	Group  string            `json:"group,omitempty"`
 	Fields []AskDiagramField `json:"fields,omitempty"`
-	// a timeline event's time: RFC 3339, or a date as YYYY-MM-DD
-	At string `json:"at,omitempty"`
-	// a waterfall span, in milliseconds from the start of the trace
-	Start float64 `json:"start,omitempty"`
-	End   float64 `json:"end,omitempty"`
+	At     string            `json:"at,omitempty"`
+	Start  float64           `json:"start,omitempty"`
+	End    float64           `json:"end,omitempty"`
 }
 
 type AskDiagramField struct {
@@ -56,8 +52,7 @@ var (
 	askDiagramIDRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 	askDiagramNodeRole = map[string]bool{"": true, "start": true, "step": true, "check": true, "risk": true, "end": true, "outside": true}
 	askDiagramLinkRole = map[string]bool{"": true, "main": true, "branch": true, "error": true, "back": true}
-	// each kind the card draws, with the node roles it adds to the shared ones
-	askDiagramKinds = map[string]map[string]bool{
+	askDiagramKinds    = map[string]map[string]bool{
 		"flow":         {},
 		"sequence":     {},
 		"architecture": {"store": true},
@@ -69,9 +64,7 @@ var (
 		"timeline":     {},
 		"waterfall":    {},
 	}
-	// kinds whose boxes are placed by time, so a drawing needs no links
-	askDiagramTimed = map[string]bool{"timeline": true, "waterfall": true}
-	// the link roles a kind adds: how many rows each end joins, or how two types relate
+	askDiagramTimed     = map[string]bool{"timeline": true, "waterfall": true}
 	askDiagramKindLinks = map[string]map[string]bool{
 		"erd":   {"one-one": true, "one-many": true, "many-many": true},
 		"class": {"inherits": true, "realizes": true, "composes": true, "uses": true},
@@ -79,7 +72,6 @@ var (
 	askDiagramKeys = map[string]bool{"": true, "pk": true, "fk": true, "uk": true, "pk fk": true}
 )
 
-// parseAskDiagram returns nil for an absent or malformed drawing, so the ask renders as it does without one.
 func parseAskDiagram(raw json.RawMessage, choices int) *AskDiagram {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil
@@ -117,7 +109,6 @@ func validAskDiagram(d AskDiagram, choices int) bool {
 	return ids != nil && validAskDiagramLinks(d.Links, ids, askDiagramKindLinks[d.Kind]) && validAskDiagramPaths(d.ChoicePaths, ids) && validAskDiagramShape(d)
 }
 
-// validAskDiagramShape checks what one kind needs beyond boxes and links.
 func validAskDiagramShape(d AskDiagram) bool {
 	switch d.Kind {
 	case "tree":
@@ -134,13 +125,11 @@ func validAskDiagramShape(d AskDiagram) bool {
 				return false
 			}
 		}
-		// a link nests a span under its parent span
 		return askDiagramIsForest(d)
 	}
 	return true
 }
 
-// askDiagramTime reads a timeline event's time: RFC 3339, or a bare date.
 func askDiagramTime(at string) (time.Time, bool) {
 	for _, layout := range []string{time.RFC3339, time.DateOnly} {
 		if t, err := time.Parse(layout, at); err == nil {
@@ -150,8 +139,6 @@ func askDiagramTime(at string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// askDiagramIsForest: no box has two parents, and no box is its own ancestor. With one link fewer than boxes,
-// a forest is a single tree.
 func askDiagramIsForest(d AskDiagram) bool {
 	parent := map[string]string{}
 	for _, l := range d.Links {

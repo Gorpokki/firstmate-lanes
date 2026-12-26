@@ -1,11 +1,5 @@
 package main
 
-// External asks: questions that another tool keeps, mirrored onto the board through a directory.
-// The other tool writes one ask record per question in <dir>/asks/<key>.json. The board shows each
-// record whose <dir>/answers/<key>.json does not exist, and writes that answer file when the
-// question is answered here. Either side can write the answer file, so an answer from either side
-// closes the question on both.
-
 import (
 	"encoding/json"
 	"errors"
@@ -19,13 +13,11 @@ import (
 	"time"
 )
 
-// AskPicture is one picture an external ask shows. URL is the board's own route to the file.
 type AskPicture struct {
 	URL     string `json:"url"`
 	Caption string `json:"caption,omitempty"`
 }
 
-// externalAskFile is the part of an ask record that a lane record ask does not have.
 type externalAskFile struct {
 	Lane     string `json:"lane"`
 	Pictures []struct {
@@ -34,7 +26,6 @@ type externalAskFile struct {
 	} `json:"pictures"`
 }
 
-// ExternalAnswer is the answer file the board writes.
 type ExternalAnswer struct {
 	Key        string    `json:"key"`
 	Kind       string    `json:"kind"`
@@ -51,7 +42,6 @@ var (
 	laneSlugRe   = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-// readExternalAsk reads one open ask record and the files of its pictures, relative to dir.
 func readExternalAsk(dir, key string) (LaneRecordAsk, string, []string, error) {
 	data, err := os.ReadFile(filepath.Join(dir, "asks", key+".json"))
 	if err != nil {
@@ -82,9 +72,6 @@ func externalAnswered(dir, key string) bool {
 	return err == nil
 }
 
-// LoadExternalAsks reads every open ask in dir into one lane per lane ID. Lane names that give the same
-// ID share one lane, titled by the first name read. A record that cannot be read is left out; when its
-// lane name can be read it is counted on that lane. An empty dir reads none.
 func LoadExternalAsks(dir string) ([]Lane, error) {
 	if dir == "" {
 		return nil, nil
@@ -141,7 +128,6 @@ func externalLane(dir, name string) *Lane {
 	return &Lane{ID: externalLaneID(name), Kind: "external", Home: "external", External: dir, Logged: true, Record: &LaneRecord{Name: name, State: "needs you", Now: "Questions from an outside ask feed."}}
 }
 
-// writeExternalAnswer writes the answer file once. A second answer to the same key is refused.
 func writeExternalAnswer(dir string, answer ExternalAnswer) error {
 	answers := filepath.Join(dir, "answers")
 	if err := os.MkdirAll(answers, 0700); err != nil {
@@ -163,11 +149,9 @@ func writeExternalAnswer(dir string, answer ExternalAnswer) error {
 	if err = temporary.Close(); err != nil {
 		return err
 	}
-	// A link, unlike a rename, fails when the answer file already exists.
 	return os.Link(temporary.Name(), filepath.Join(answers, answer.Key+".json"))
 }
 
-// externalPictureHandler serves one picture of an open external ask, from inside the feed directory only.
 func externalPictureHandler(dir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.Query().Get("key")

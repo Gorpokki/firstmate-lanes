@@ -1,9 +1,5 @@
 package main
 
-// Read-only reader for one Firstmate home. It only stats, globs and reads
-// files under <home>/state and <home>/data; it never writes, steers, or runs
-// fleet scripts.
-
 import (
 	"bufio"
 	"net/url"
@@ -17,22 +13,18 @@ import (
 	"time"
 )
 
-// Event is one status-log line: `verb [key=..] [at=<epoch>]: text`.
-// Lines that do not start a new event are folded into the previous one.
 type Event struct {
 	Verb string
-	Key  string // "default" when the line has no [key=] tag, as Firstmate folds it
+	Key  string
 	At   time.Time
 	Text string
 }
 
-// Decision is an open needs-decision or blocked line, or a backlog captain hold.
 type Decision struct {
 	Key, Verb, Text string
 	At              time.Time
 }
 
-// Lane is one supervised unit of work: a task or a second mate.
 type Lane struct {
 	ID, Kind, Title    string
 	Home, SecondMate   string
@@ -40,17 +32,17 @@ type Lane struct {
 	Record             *LaneRecord
 	InvalidAsks        int
 	HadRecordAsks      bool
-	State              string // needs-decision, blocked, working, paused, done, failed, unknown
+	State              string
 	UpdatedAt          time.Time
 	Events             []Event
 	Decisions          []Decision
-	Hold               string // backlog hold note, if any
+	Hold               string
 	CurrentCaptainHold bool
-	Bead, PR           string // the task meta's bead= and the pr= that Firstmate's PR-ready record stored
-	MergeRecorded      bool   // the merge poll recorded this task's own PR merged (state/<id>.pr-poll-merge-notified)
-	Logged             bool   // the lane has its own status log; a record alone is not a live lane
-	External           string // the external ask directory this lane's asks come from; answers are written there
-	MediaDir           string // the folder whose files the lane record may show: <home>/data/<lane id>
+	Bead, PR           string
+	MergeRecorded      bool
+	Logged             bool
+	External           string
+	MediaDir           string
 }
 
 func (l Lane) Latest() (Event, bool) {
@@ -67,9 +59,6 @@ func parseLine(s string) (Event, bool) {
 	}
 	e := Event{Verb: verb, Key: "default"}
 	rest, keyed := s[len(verb):], false
-	// Bare name=value tokens before, between or after the bracket tags
-	// (`blocked corr=X [at=N]: text`) are metadata too: drop them so the line
-	// reads as its tags alone. A head of tokens with no tag stays prose.
 	if m := tokenHeadRe.FindStringSubmatch(rest); m != nil && strings.Contains(m[1], "[") {
 		rest = strings.Join(bracketRe.FindAllString(m[1], -1), "") + rest[len(m[1]):]
 	}
@@ -93,17 +82,16 @@ func parseLine(s string) (Event, bool) {
 	}
 	tags()
 	switch {
-	case strings.HasPrefix(rest, ":") && !strings.HasPrefix(rest, "://"): // a wrapped URL is not a verb
+	case strings.HasPrefix(rest, ":") && !strings.HasPrefix(rest, "://"):
 		rest = rest[1:]
-		tags() // Firstmate also reads a [key=] at the head of the note
+		tags()
 	case !keyed:
-		return Event{}, false // prose such as "working on it" continues the previous event
+		return Event{}, false
 	}
 	e.Text = strings.TrimSpace(rest)
 	return e, true
 }
 
-// clean blanks control characters so a log line cannot drive the terminal.
 func clean(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || 0x7f <= r && r < 0xa0 {
@@ -113,8 +101,6 @@ func clean(s string) string {
 	}, s)
 }
 
-// cleanLines is clean for text a card shows on several lines: it keeps each line break.
-// The terminal folds these fields to one line before it draws them.
 func cleanLines(s string) string {
 	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
 	for i := range lines {
@@ -123,7 +109,6 @@ func cleanLines(s string) string {
 	return strings.Join(lines, "\n")
 }
 
-// ParseLog splits a status log into events.
 func ParseLog(text string) []Event {
 	var events []Event
 	for _, line := range strings.Split(text, "\n") {
@@ -137,10 +122,6 @@ func ParseLog(text string) []Event {
 	return events
 }
 
-// OpenDecisions folds the whole log the way Firstmate's decision fold does:
-// needs-decision and blocked open a key, resolved and captain-held close it, and
-// a done or failed line closes everything for a task (ship or scout), never for
-// a second mate.
 func OpenDecisions(events []Event, kind string) []Decision {
 	var open []Decision
 	drop := func(key string) {
@@ -154,10 +135,10 @@ func OpenDecisions(events []Event, kind string) []Decision {
 	}
 	for _, e := range events {
 		if !slugRe.MatchString(e.Key) && e.Verb != "done" && e.Verb != "failed" {
-			continue // a malformed key is not a transition
+			continue
 		}
 		if strings.HasPrefix(e.Key, "pending-reply-") && !(strings.HasPrefix(e.Text, "pending-reply-") && strings.Contains(e.Text, ":")) {
-			continue // a reserved key moves only by a note in its own vocabulary
+			continue
 		}
 		switch e.Verb {
 		case "needs-decision", "blocked":
@@ -174,8 +155,6 @@ func OpenDecisions(events []Event, kind string) []Decision {
 	return open
 }
 
-// deliveryMarker reports a pending-reply- key: Firstmate's reserved parent-delivery marker. It is
-// delivery bookkeeping, not a decision for anyone, so lane state and decision counts leave it out.
 func deliveryMarker(d Decision) bool {
 	return strings.HasPrefix(d.Key, "pending-reply-")
 }
@@ -200,7 +179,6 @@ func laneState(events []Event, open []Decision) string {
 	return "unknown"
 }
 
-// latestStateEvent is the last line that sets a lane's state: the line laneState reports.
 func latestStateEvent(events []Event) (Event, bool) {
 	for i := len(events) - 1; i >= 0; i-- {
 		switch events[i].Verb {
@@ -215,19 +193,18 @@ var stateRank = map[string]int{"needs-decision": 0, "blocked": 1, "working": 2, 
 
 type entry struct {
 	Section, Title, Kind, Hold, HoldKind string
-	Since                                time.Time // the backlog line's (since YYYY-MM-DD); zero when absent
+	Since                                time.Time
 }
 
 var (
-	backlogRe = regexp.MustCompile(`^- \[[ xX]\] (\S+) - (.*)$`)
-	tagRe     = regexp.MustCompile(`\(([a-z-]+): ([^)]*)\)`)
-	titleEnd  = regexp.MustCompile(` \([a-z-]+: | blocked-by: `)
-	sinceRe   = regexp.MustCompile(`\(since (\d{4}-\d{2}-\d{2})\)`)
-	mateRe    = regexp.MustCompile(`^- (\S+) - (.*)$`)
-	verbRe    = regexp.MustCompile(`^[a-z][a-z0-9-]*`)
-	slugRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-	bracketRe = regexp.MustCompile(`\[[^\]]*\]`)
-	// tokenHeadRe: bracket tags and bare tokens in any order up to the colon; parseLine requires one tag.
+	backlogRe   = regexp.MustCompile(`^- \[[ xX]\] (\S+) - (.*)$`)
+	tagRe       = regexp.MustCompile(`\(([a-z-]+): ([^)]*)\)`)
+	titleEnd    = regexp.MustCompile(` \([a-z-]+: | blocked-by: `)
+	sinceRe     = regexp.MustCompile(`\(since (\d{4}-\d{2}-\d{2})\)`)
+	mateRe      = regexp.MustCompile(`^- (\S+) - (.*)$`)
+	verbRe      = regexp.MustCompile(`^[a-z][a-z0-9-]*`)
+	slugRe      = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	bracketRe   = regexp.MustCompile(`\[[^\]]*\]`)
 	tokenHeadRe = regexp.MustCompile(`^((?: *\[[^\]]*\]| +[A-Za-z][\w.-]*=[^\s\[\]]+)+ *):(?: |$)`)
 )
 
@@ -246,7 +223,6 @@ func lines(path string) []string {
 	return out
 }
 
-// ReadBacklog reads data/backlog.md entries: `- [ ] id - title (kind: k) (hold: h) (hold-kind: captain)`.
 func ReadBacklog(path string) map[string]entry {
 	out, section := map[string]entry{}, ""
 	for _, line := range lines(path) {
@@ -279,7 +255,6 @@ func ReadBacklog(path string) map[string]entry {
 	return out
 }
 
-// ReadSecondmates reads data/secondmates.md entries: `- id - description (home: path; ...)`.
 func ReadSecondmates(path string) map[string]entry {
 	out := map[string]entry{}
 	for _, line := range lines(path) {
@@ -322,21 +297,20 @@ type cachedLog struct {
 	events []Event
 }
 
-// Reader keeps parsed status logs and re-reads a log only when its size or mtime changes.
 type Reader struct {
 	mu          sync.Mutex
 	cache       map[string]cachedLog
 	accepted    map[string]time.Time
 	receiptPath string
-	reads       map[string]time.Time // read receipts of lane reports
+	reads       map[string]time.Time
 	readPath    string
-	pacePath    string // the seen-ask log behind the pace line; empty keeps it in memory
+	pacePath    string
 	paceMu      sync.Mutex
 	seen        map[string]seenAsk
 	paceDirty   bool
 	DropIn      string
-	External    string // the external ask directory; empty reads none
-	Beads       string // the read-only Beads ledger command; empty reads none
+	External    string
+	Beads       string
 	ledgerMu    sync.Mutex
 	ledgerAt    time.Time
 	ledgerHomes map[string]string
@@ -362,8 +336,6 @@ func (r *Reader) events(path string) ([]Event, time.Time) {
 	return c.events, c.mod
 }
 
-// Load returns every lane of one home: status logs, in-flight backlog entries
-// and registered second mates, sorted by who needs attention first.
 func (r *Reader) Load(home string) ([]Lane, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -434,8 +406,6 @@ func (r *Reader) lane(home, id string, b, mate entry) Lane {
 	return l
 }
 
-// mergeRecorded reports whether the merge poll's marker names pr as merged. The marker is
-// version, provider, host, path, number; a marker for another PR does not match.
 func mergeRecorded(marker, pr string) bool {
 	data, err := os.ReadFile(marker)
 	if err != nil {

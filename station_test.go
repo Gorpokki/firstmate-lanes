@@ -171,7 +171,6 @@ func TestStationFleetOrdersNeedsYouByOldestAskThenStates(t *testing.T) {
 	for i, row := range rows {
 		got[i] = row.ID
 	}
-	// A lane with no known wait (a returned ask with no time) follows every lane whose wait is known.
 	if want := []string{"needs-old", "needs-mixed", "needs-new", "quiet", "undated", "waiting", "working", "done", "holding"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
@@ -434,8 +433,6 @@ func TestExpiredAsksRemainVisibleOnlyForCurrentCaptainHolds(t *testing.T) {
 	}
 }
 
-// A pending-reply delivery marker is bookkeeping: alone it neither needs you nor counts as a
-// decision, and it does not hide a real decision or a real block on the same lane.
 func TestDeliveryMarkerIsNotADecision(t *testing.T) {
 	now := time.Now()
 	cases := []struct {

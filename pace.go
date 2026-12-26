@@ -9,15 +9,12 @@ import (
 	"time"
 )
 
-// Pace is the board's pace line: the asks asked in the last seven days, the asks that left the board in
-// them, and when the oldest open ask was asked. It counts every open ask, also the ones hidden for age.
 type Pace struct {
 	New         int        `json:"new"`
 	Closed      int        `json:"closed"`
-	OldestAsked *time.Time `json:"oldestAsked,omitempty"` // absent when no ask is open
+	OldestAsked *time.Time `json:"oldestAsked,omitempty"`
 }
 
-// seenAsk is one ask the board has seen open; Closed is the first reading it was gone from.
 type seenAsk struct {
 	Asked  time.Time  `json:"asked"`
 	Closed *time.Time `json:"closed,omitempty"`
@@ -25,7 +22,6 @@ type seenAsk struct {
 
 const paceWeek = 7 * 24 * time.Hour
 
-// openAsks keys every open ask by its lane, key and asked time: an ask asked again is a new ask.
 func openAsks(lanes []Lane) map[string]time.Time {
 	open := map[string]time.Time{}
 	for _, l := range lanes {
@@ -41,14 +37,11 @@ func openAsks(lanes []Lane) map[string]time.Time {
 	return open
 }
 
-// notePace folds one reading into the seen log and counts the pace at time at.
-// ponytail: an ask is closed at the first reading it is gone from, so an ask closed while no board
-// reads counts at the next reading; record a close time in the lane record if that ever matters.
 func notePace(seen map[string]seenAsk, open map[string]time.Time, at time.Time) (Pace, bool) {
 	changed := false
 	for id, asked := range open {
 		if s, ok := seen[id]; !ok || s.Closed != nil {
-			seen[id] = seenAsk{Asked: asked} // first seen, or open again after a reading that missed it
+			seen[id] = seenAsk{Asked: asked}
 			changed = true
 		}
 	}
@@ -79,7 +72,6 @@ func notePace(seen map[string]seenAsk, open map[string]time.Time, at time.Time) 
 	return p, changed
 }
 
-// loadSeenAsks reads the seen log at path; a missing log is empty and a damaged one restarts the count rather than stopping the board.
 func loadSeenAsks(path string) (map[string]seenAsk, error) {
 	seen := map[string]seenAsk{}
 	if path == "" {
@@ -98,9 +90,6 @@ func loadSeenAsks(path string) (map[string]seenAsk, error) {
 	return seen, nil
 }
 
-// pace counts the pace line for one reading and keeps the seen log in the dashboard's state folder.
-// A log that cannot be read leaves this reading counted from memory and is read again next time; a log that
-// cannot be written is written again on the next reading.
 func (r *Reader) pace(lanes []Lane, at time.Time) (Pace, error) {
 	r.paceMu.Lock()
 	defer r.paceMu.Unlock()

@@ -1,9 +1,5 @@
 package main
 
-// Card media and lane reports (ADR 0009). A lane record names files by paths relative to the lane's
-// media folder, <home>/data/<lane id>/. The board serves a file only from inside that folder, only while
-// the record still names it, and only when its type is a picture, a video or a page.
-
 import (
 	"encoding/json"
 	"errors"
@@ -17,17 +13,15 @@ import (
 	"time"
 )
 
-// AskMedia is one picture, video or page that an ask or a report shows.
 type AskMedia struct {
 	File    string `json:"file"`
 	Caption string `json:"caption,omitempty"`
-	Choice  *int   `json:"choice,omitempty"` // the choice this picture shows; absent for the whole ask
-	Side    string `json:"side,omitempty"`   // "before" or "after": the two halves of one comparison
-	Kind    string `json:"kind,omitempty"`   // picture, video or page, from the file's type
-	URL     string `json:"url,omitempty"`    // the board's route to the file; set when the lane has a media folder
+	Choice  *int   `json:"choice,omitempty"`
+	Side    string `json:"side,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	URL     string `json:"url,omitempty"`
 }
 
-// LaneReport is one finished-work report or explainer on a lane's reports shelf.
 type LaneReport struct {
 	Key     string      `json:"key"`
 	Title   string      `json:"title"`
@@ -35,7 +29,7 @@ type LaneReport struct {
 	At      time.Time   `json:"at"`
 	Media   []AskMedia  `json:"media,omitempty"`
 	Diagram *AskDiagram `json:"diagram,omitempty"`
-	Read    bool        `json:"read"` // set by the board: the user marked this version of the report read
+	Read    bool        `json:"read"`
 }
 
 const (
@@ -48,7 +42,6 @@ var (
 	mediaTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8"}
 )
 
-// parseMedia reads a media list. A malformed item is dropped and the rest are kept; the list never drops its ask.
 func parseMedia(raw json.RawMessage, choices int) []AskMedia {
 	var items []json.RawMessage
 	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
@@ -63,7 +56,6 @@ func parseMedia(raw json.RawMessage, choices int) []AskMedia {
 	return out
 }
 
-// parseMediaItem reads one media item; ok is false for a malformed item.
 func parseMediaItem(raw json.RawMessage, choices int) (item AskMedia, ok bool) {
 	if json.Unmarshal(raw, &item) != nil {
 		return item, false
@@ -78,7 +70,6 @@ func parseMediaItem(raw json.RawMessage, choices int) (item AskMedia, ok bool) {
 	return item, !badChoice && !badSide
 }
 
-// parseReports reads a record's reports. A malformed report, or one past the limit, is left out.
 func parseReports(raws []json.RawMessage) []LaneReport {
 	var out []LaneReport
 	for _, raw := range raws {
@@ -101,7 +92,6 @@ func parseReports(raws []json.RawMessage) []LaneReport {
 	return out
 }
 
-// mediaURLs gives each item its route on the board; a lane with no media folder shows none.
 func mediaURLs(items []AskMedia, lane string, folder bool) []AskMedia {
 	if !folder || len(items) == 0 {
 		return nil
@@ -117,7 +107,6 @@ func mediaURLs(items []AskMedia, lane string, folder bool) []AskMedia {
 	return out
 }
 
-// shelfReports is the lane's reports shelf, each report with the routes of its media.
 func shelfReports(l Lane) []LaneReport {
 	var out []LaneReport
 	for _, report := range l.Record.Reports {
@@ -127,7 +116,6 @@ func shelfReports(l Lane) []LaneReport {
 	return out
 }
 
-// names reports whether the lane's record still shows file.
 func (l Lane) names(file string) bool {
 	if l.Record == nil {
 		return false
@@ -139,8 +127,6 @@ func (l Lane) names(file string) bool {
 		slices.ContainsFunc(l.Record.Reports, func(r LaneReport) bool { return shows(r.Media) })
 }
 
-// mediaCSP keeps a served file from reaching anything: a picture or video runs nothing, and a page runs only
-// its own inline script, in a sandbox, with no network, no form and no other origin.
 func mediaCSP(kind string) string {
 	if kind == "page" {
 		return "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src data:; connect-src 'none'; form-action 'none'; frame-ancestors 'self'"
@@ -148,7 +134,6 @@ func mediaCSP(kind string) string {
 	return "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 }
 
-// laneMediaHandler serves one file that a lane record names, from inside that lane's media folder only.
 func laneMediaHandler(reader *Reader, home string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		path, err := laneMediaPath(reader, home, r.PathValue("lane"), r.PathValue("file"))
@@ -172,7 +157,7 @@ func laneMediaHandler(reader *Reader, home string) http.HandlerFunc {
 		w.Header().Set("Content-Security-Policy", mediaCSP(mediaKinds[ext]))
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
-		http.ServeContent(w, r, "", info.ModTime(), file) // ServeContent, not ServeFile: a page named index.html is not redirected
+		http.ServeContent(w, r, "", info.ModTime(), file)
 	}
 }
 
@@ -192,8 +177,6 @@ func laneMediaPath(reader *Reader, home, laneID, file string) (string, error) {
 	return containedFile(root, filepath.Join(root, filepath.FromSlash(file)))
 }
 
-// markReports sets each report's read flag from the board's read receipts. A report the crew rewrites
-// with a new time comes back unread.
 func (r *Reader) markReports(lanes []Lane) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -209,7 +192,6 @@ func (r *Reader) markReports(lanes []Lane) {
 	}
 }
 
-// markReportRead keeps the read receipt for one report that the lane still shows.
 func (r *Reader) markReportRead(home, laneID, key string, at time.Time) error {
 	lanes, err := r.LoadFleet(home)
 	if err != nil {

@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// externalTestFeed builds an empty home, a feed directory beside it and one open ask per key.
 func externalTestFeed(t *testing.T, asked time.Time, records map[string]string) (home, feed string) {
 	t.Helper()
 	root := t.TempDir()
@@ -39,7 +38,7 @@ const externalTestChoice = `{"lane":"Route planning","form":"choice","key":"rout
  "pictures":[{"file":"pictures/route.svg","caption":"South route"}]}`
 
 func TestExternalAsksShowAnswerAndClose(t *testing.T) {
-	asked := time.Now().UTC().Add(-30 * 24 * time.Hour).Truncate(time.Second) // older than the board's 7 days, still shown
+	asked := time.Now().UTC().Add(-30 * 24 * time.Hour).Truncate(time.Second)
 	home, feed := externalTestFeed(t, asked, map[string]string{
 		"route-1":  externalTestChoice,
 		"route-2":  strings.Replace(strings.Replace(externalTestChoice, "route-1", "route-2", 1), `"pictures":[{"file":"pictures/route.svg"`, `"pictures":[{"file":"../outside.svg"`, 1),
@@ -55,7 +54,6 @@ func TestExternalAsksShowAnswerAndClose(t *testing.T) {
 	if lane.Name != "Route planning" || len(lane.Asks) != 2 || lane.State != "needs you" || fleet.HiddenAsks != 0 {
 		t.Fatalf("external lane: %#v hidden=%d", lane, fleet.HiddenAsks)
 	}
-	// "misnamed" carries key route-1 in a file of another name: it is counted, not shown.
 	if len(other.Asks) != 0 || other.InvalidAsks != 1 {
 		t.Fatalf("mismatched key shown: %#v", other)
 	}
@@ -65,7 +63,6 @@ func TestExternalAsksShowAnswerAndClose(t *testing.T) {
 	}
 	externalTestPictures(t, feed, ask.Pictures[0].URL)
 	externalTestAnswer(t, reader, home, feed, SittingAnswer{Lane: lane.ID, Key: "route-1", Kind: "choice", Choice: 1, Asked: asked})
-	// An answer file from the other side closes route-2 the same way.
 	if err = os.WriteFile(filepath.Join(feed, "answers", "route-2.json"), []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -14,7 +14,6 @@ import (
 	"time"
 )
 
-// The polled reading carries each lane's line count and no status log; the log is read one bounded page at a time.
 func TestHistoryIsReadAPageAtATime(t *testing.T) {
 	home := t.TempDir()
 	if err := os.Mkdir(filepath.Join(home, "state"), 0700); err != nil {
@@ -72,7 +71,6 @@ func TestHistoryIsReadAPageAtATime(t *testing.T) {
 	}
 }
 
-// The Shipping now set: one ship per live second mate, keyed by its exact Beads home label, and one per main-home task.
 func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	root := t.TempDir()
 	main := filepath.Join(root, "main")
@@ -98,11 +96,11 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	}
 	put("main", "data/secondmates.md", mates)
 	for _, row := range []struct{ home, id, meta, log string }{
-		{"main", "wing", "kind=secondmate\n", line("waiting", "Crew at work", 0)}, // a live mate says waiting while its crew works
+		{"main", "wing", "kind=secondmate\n", line("waiting", "Crew at work", 0)},
 		{"wing", "cargo", "kind=ship\nbead=sample-1\n", line("working", "Ship cargo", 0)},
 		{"main", "dock", "kind=secondmate\n", line("blocked", "No test host", 0)},
 		{"main", "quay", "kind=secondmate\n", line("waiting", "Review wait", 0)},
-		{"quay", "fix", "kind=scout\nbead=sample-2\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", 0)}, // no kind=ship needed
+		{"quay", "fix", "kind=scout\nbead=sample-2\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", 0)},
 		{"main", "idle", "kind=secondmate\n", line("waiting", "Nothing ready", 0)},
 		{"main", "gone", "kind=secondmate\n", line("working", "Old work", 3*time.Hour)},
 		{"main", "cargo", "bead=sample-3\n", line("working", "Ship cargo", 0)},
@@ -114,15 +112,14 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 		{"main", "blocked", "kind=ship\nbead=sample-5\n", line("blocked", "No test host", 0)},
 		{"main", "ready", "kind=ship\nbead=sample-6\npr=" + pr + "\n", line("done", "PR "+pr+" checks green", time.Minute) + line("paused", "review wait on "+pr, 0)},
 		{"main", "asking", "kind=ship\nbead=sample-7\n", line("needs-decision", "Pick a route", 0)},
-		{"main", "linkonly", "kind=ship\nbead=sample-8\n", line("done", "PR "+pr+" checks green", 0)}, // a PR link is not Firstmate's PR-ready record
+		{"main", "linkonly", "kind=ship\nbead=sample-8\n", line("done", "PR "+pr+" checks green", 0)},
 		{"main", "quiet", "kind=ship\nbead=sample-9\n", line("working", "Ship cargo", 3*time.Hour)},
 		{"main", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)},
-		{"wing", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)}, // one bead on two lanes
+		{"wing", "twin", "kind=ship\nbead=sample-10\n", line("working", "Ship cargo", 0)},
 	} {
 		put(row.home, "state/"+row.id+".status", row.log)
 		put(row.home, "state/"+row.id+".meta", row.meta)
 	}
-	// The ledger: several items under one exact home label, an item with two home labels, a label no lane has, and an open item.
 	ledger := `[{"id":"s-1","status":"in_progress","labels":["home:wing"]},{"id":"s-2","status":"blocked","labels":["home:wing","ready"]},
 {"id":"s-3","status":"in_progress","labels":["home:wing"]},{"id":"s-4","status":"in_progress","labels":["home:idle","home:dock"]},
 {"id":"s-5","status":"in_progress","labels":["home:nowhere"]},{"id":"s-6","status":"open","labels":["home:idle"]},{"id":"s-7","status":"in_progress","labels":["home:wings"]}]`
@@ -193,12 +190,10 @@ func TestFleetJSONAdmitsEachLiveLaneOnceFromBeadsAndFleet(t *testing.T) {
 	shipTransitions(t, put, line, read)
 }
 
-// A parent-delivery marker is a reserved pending-reply key whose note says delivery is unknown.
 func markerLine(id, task string, at time.Time) string {
 	return fmt.Sprintf("blocked [key=pending-reply-%s] [at=%d]: pending-reply-delivery-unknown: task=%s\n", id, at.Unix(), task)
 }
 
-// One task moves through every live state; only its own home's records change it.
 func shipTransitions(t *testing.T, put func(home, file, contents string), line func(verb, text string, age time.Duration) string, read func() (map[string]string, []string, string)) {
 	t.Helper()
 	const pr = "https://example.test/sample/repo/pull/7"
@@ -220,7 +215,6 @@ func shipTransitions(t *testing.T, put func(home, file, contents string), line f
 			t.Fatalf("after %q: cargo %q, want %q (ships %v)", step.log, ships["cargo"], step.want, ships)
 		}
 	}
-	// The merge poll writes this marker next to the task meta once the PR has merged.
 	put("main", "state/cargo.status", line("done", "PR "+pr+" checks green", 0))
 	put("main", "state/cargo.meta", "bead=sample-3\npr="+pr+"\n")
 	put("quay", "state/fix.status", line("done", "PR "+pr+" checks green", 0))
@@ -238,12 +232,10 @@ func shipTransitions(t *testing.T, put func(home, file, contents string), line f
 	}
 }
 
-// The merge poll's marker: version, provider, host, path, number.
 func mergeMarker(number string) string {
 	return "fm-pr-poll-merge-notified-v1\ngithub\nexample.test\nsample/repo\n" + number + "\n"
 }
 
-// A failed ledger read is a source error; the fleet's own evidence still ships.
 func shipLedgerErrors(t *testing.T, put func(home, file, contents string), read func() (map[string]string, []string, string), reader *Reader) {
 	t.Helper()
 	put("bin", "ledger.json", "not json")
