@@ -11,7 +11,7 @@ test('a berth name breaks only between words and ends at a whole word',()=>{
 test('only a working lane is a hull in work, the one the drones build',()=>{
  const as=(state:string,sourceState=state)=>yardOf({state,sourceState} as Lane);
  expect(['needs you','waiting','working','done','holding'].map(s=>as(s))).toEqual(['lit','lit','hull','launched','scaffold']);
- expect(as('holding','working')).toBe('scaffold'); // gone quiet: no drones
+ expect(as('holding','working')).toBe('scaffold');
  expect(as('needs you','blocked')).toBe('stalled');
 });
 

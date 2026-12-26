@@ -31,60 +31,59 @@ test('a bad recording is refused with a message that names the problem',()=>{
  expect(()=>rec({lane:{name:'x'},runs:[{...run,outcome:'done'}]})).toThrow('outcome');
  expect(()=>rec({lane:{name:'x'},runs:[{...run,elapsed_s:3}]})).toThrow('elapsed_s');
  expect(()=>rec({lane:{name:'x'},runs:[{...run,events:[{t:5,step:'a',result:'pass'},{t:4,step:'b',result:'pass'}]}]})).toThrow('time order');
- const ok=rec({lane:{name:'x'},runs:[run]}).runs[0]!; // optional fields take defaults
+ const ok=rec({lane:{name:'x'},runs:[run]}).runs[0]!;
  expect(ok).toMatchObject({run_id:'run-1',scripted:false,rounds:1,kickbacks:0,t_first:5});
 });
 
 test('speed schedule: reviewer and critic waits of 5 s or more play at 6x, everything else at 2.5x',()=>{
  const run=rec(repaired).runs[1]!,P=piecesOf(run,C);
  const fast=P.filter(p=>p.wait);
- expect(fast.map(p=>p.wait)).toEqual(['review','critic','review','critic']); // every wait here is 8 s or longer
+ expect(fast.map(p=>p.wait)).toEqual(['review','critic','review','critic']);
  for(const p of P){
   expect(p.speed).toBe(p.wait?6:2.5);
-  expect(p.v1-p.v0).toBeCloseTo((p.t1-p.t0)/p.speed,9); // video time = run time / speed
+  expect(p.v1-p.v0).toBeCloseTo((p.t1-p.t0)/p.speed,9);
  }
  expect(P[0]!.t0).toBe(run.t_first);expect(P[P.length-1]!.t1).toBe(run.elapsed_s);
- for(let i=1;i<P.length;i++){expect(P[i]!.t0).toBeCloseTo(P[i-1]!.t1,9);expect(P[i]!.v0).toBeCloseTo(P[i-1]!.v1,9);} // pieces tile the run
- // the first wait is the long reviewer wait before the kick-back: 22 s of run time play in 22/6 video seconds
+ for(let i=1;i<P.length;i++){expect(P[i]!.t0).toBeCloseTo(P[i-1]!.t1,9);expect(P[i]!.v0).toBeCloseTo(P[i-1]!.v1,9);}
  expect(fast[0]!.t1-fast[0]!.t0).toBe(22);expect(fast[0]!.v1-fast[0]!.v0).toBeCloseTo(22/6,9);
 });
 
 test('settings change the schedule: a higher threshold, the wait switch off, or a speed that is not faster than normal give no fast pieces',()=>{
  const run=rec(repaired).runs[1]!,n=(c:unknown)=>piecesOf(run,mergeConfig(c)).filter(p=>p.wait).length;
  expect(n({})).toBe(4);
- expect(n({waitSpeedUp:{minSeconds:10}})).toBe(2); // both 8 s critic waits now stay normal
+ expect(n({waitSpeedUp:{minSeconds:10}})).toBe(2);
  expect(n({waitSpeedUp:{on:false}})).toBe(0);
  expect(n({waitSpeedUp:{speed:2}})).toBe(0);
  expect(n({waitSpeedUp:{steps:['critic']}})).toBe(2);
  const all=piecesOf(run,mergeConfig({waitSpeedUp:{on:false},normalSpeed:5}));
  expect(all.every(p=>p.speed===5)).toBe(true);
- expect(mergeConfig({normalSpeed:'fast',repairMark:{style:'zigzag'}})).toEqual(DEFAULTS); // wrong types keep the default
+ expect(mergeConfig({normalSpeed:'fast',repairMark:{style:'zigzag'}})).toEqual(DEFAULTS);
 });
 
 test('the pill shows only inside a fast piece, and never outside the run body',()=>{
  const tl=buildTimeline(rec(repaired),C),s=tl.segs[1]!,w=s.pieces.find(p=>p.wait)!;
  expect(fastAt(s,s.vb0+w.v0+.01)?.wait).toBe('review');
  expect(fastAt(s,s.vb0+w.v1+.01)).not.toBe(w);
- expect(fastAt(s,s.v0)).toBeNull(); // before the body
- expect(fastAt(s,s.vb1+1)).toBeNull(); // after it
+ expect(fastAt(s,s.v0)).toBeNull();
+ expect(fastAt(s,s.vb1+1)).toBeNull();
  const off=buildTimeline(rec(repaired),mergeConfig({waitSpeedUp:{on:false}}));
  expect(off.segs[1]!.pieces.some(p=>p.wait)).toBe(false);
- expect(off.total).toBeGreaterThan(tl.total); // without the speed-up the same lane takes longer
+ expect(off.total).toBeGreaterThan(tl.total);
 });
 
 test('repair mark: one per kick-back from the kick-back on; a repaired run keeps it when green, a clean run has none, a failed run loses it when it breaks',()=>{
  const tl=buildTimeline(rec(repaired),C),s=tl.segs[1]!,kick=vOf(s,s.run.events.find(e=>e.kickback)!.t);
  expect(marksOf(s,kick-.1,C).n).toBe(0);
  expect(marksOf(s,kick+.1,C).n).toBe(1);
- expect(marksOf(s,s.vb1+1,C).n).toBe(1); // the repaired end keeps the mark
+ expect(marksOf(s,s.vb1+1,C).n).toBe(1);
  expect(marksOf(s,s.vb1+1,mergeConfig({repairedEndMark:{on:false}})).n).toBe(0);
  expect(marksOf(s,kick+.1,mergeConfig({repairMark:{on:false}})).n).toBe(0);
  const c=buildTimeline(rec(clean),C).segs[0]!;
  expect(marksOf(c,c.vb1+1,C).n).toBe(0);
  const f=buildTimeline(rec(failed),C).segs[0]!,k2=vOf(f,f.run.events.filter(e=>e.kickback)[1]!.t);
  expect(marksOf(f,k2+.1,C).n).toBe(2);
- expect(marksOf(f,f.vFail+.1,C).n).toBe(0); // broken: no mark
- expect(marksOf(f,k2+.1,C,true).n).toBe(0); // a failed run's tile carries none
+ expect(marksOf(f,f.vFail+.1,C).n).toBe(0);
+ expect(marksOf(f,k2+.1,C,true).n).toBe(0);
 });
 
 test('the timeline plays runs in turn; the hull ends whole on a pass and at half on a failed end',()=>{
@@ -93,7 +92,7 @@ test('the timeline plays runs in turn; the hull ends whole on a pass and at half
  for(let i=1;i<tl.segs.length;i++)expect(tl.segs[i]!.v0).toBe(tl.segs[i-1]!.v1);
  expect(tl.total).toBe(tl.segs[2]!.v1);
  expect(progAt(tl,tl.segs[1]!,tl.segs[1]!.vb1+1)).toBeCloseTo(1,2);
- expect(progAt(tl,tl.segs[2]!,tl.segs[2]!.v1-1)).toBeLessThanOrEqual(.5); // never past half, as the viewer's failed ships
+ expect(progAt(tl,tl.segs[2]!,tl.segs[2]!.v1-1)).toBeLessThanOrEqual(.5);
 });
 
 test('a settings change keeps the run and the run time under the playhead',()=>{

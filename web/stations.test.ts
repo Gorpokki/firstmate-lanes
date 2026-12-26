@@ -61,7 +61,6 @@ test('the summary brightens only the need-you numbers and names what changed',()
 });
 
 test('the working count is the carousel\'s working ships, whatever each lane reports',()=>{
- // A second mate can hold while its crews ship, and a crew lane can report working while it ships through its mate.
  const ship=(id:string,state:string,shipState:string)=>({...lane(id,state,'',''),shipping:true,shipState});
  const mixed={...fleet,changedLanes:[],hiddenAsks:0,hiddenDecisions:0,stationLanes:[ship('mate','holding','working'),ship('ready','done','pr ready'),ship('stuck','holding','blocked'),ship('task','working','working'),lane('crew','working','mate',''),lane('idle','holding','','')]};
  const carousel=shippingLanes(mixed).filter(l=>l.shipState==='working').length;
@@ -87,7 +86,6 @@ test('only a lane whose state changed since the reading before lights',()=>{
 });
 
 test('a lane without a status time says its time is unknown',()=>{
- // The server sends Go's zero time.Time for a lane with no status file or record.
  const quiet={...lane('quiet','holding','',''),updatedAt:'0001-01-01T00:00:00Z'};
  expect(laneWords(quiet)).toBe('last word time unknown');
  expect(laneWords({...quiet,updatedAt:'2026-01-10T11:00:00Z'},Date.parse(fleet.updatedAt))).toBe('last word 1 hour ago');
@@ -258,7 +256,7 @@ test('the blurb counts asks and decisions in plain words, and hides when nothing
 test('the blurb goes to the Ask station with only asks open, and to the open-issues view with any decision',()=>{
  expect(blurbTarget(openLane(2,[]))).toBe('ask');
  expect(blurbTarget(openLane(2,[dec('d','2026-01-10T11:00:00Z')]))).toBe('issues');
- expect(blurbTarget(openLane(0,[],4))).toBe('issues'); // counted decisions with no text still open the view
+ expect(blurbTarget(openLane(0,[],4))).toBe('issues');
 });
 
 test('open decisions list oldest first, an undated one last',()=>{

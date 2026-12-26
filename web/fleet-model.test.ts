@@ -11,7 +11,7 @@ test('Fleet groups lanes in play by state and counts the holding row as parked a
  expect(board.hold.map(l=>l.id)).toEqual(['b','p','q']);
  expect([board.parked,board.quiet]).toEqual([2,1]);
  const present=board.shares.map(share=>share.state);
- expect(clickShown(['working'],'working',present)).toEqual(['working']); // the yard filter never hides every state the fleet has
+ expect(clickShown(['working'],'working',present)).toEqual(['working']);
  expect(clickShown(['working'],'done',present)).toEqual(['working','done']);
 });
 
@@ -79,7 +79,7 @@ test('done lanes older than the cutoff fold out of their group; recent and undat
  expect(d.lanes.map(l=>l.id).sort()).toEqual(['edge','new','undated']);
  expect(d.old.map(l=>l.id).sort()).toEqual(['old','older']);
  expect(board.old).toHaveLength(2);
- expect(board.rows).toHaveLength(6); // the shipyard and its share still count every lane
+ expect(board.rows).toHaveLength(6);
  expect(board.groups.find(g=>g.state==='working')!.old).toEqual([]);
  expect(isOldDone({...lane('h','holding'),updatedAt:ago(90)},NOW)).toBe(false);
 });

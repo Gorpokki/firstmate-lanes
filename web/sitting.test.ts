@@ -104,7 +104,6 @@ test('a sitting shows four asks unless the reader picks another number, one for 
  setSittingSize({lane:6});setSittingSize({mixed:2});setSittingSize({lane:99});
  stop();
  Object.defineProperty(globalThis,'localStorage',{value:storage,configurable:true});
- // a number outside the picker falls back to four
  expect(seen).toEqual([6,6,4]);
  expect(JSON.parse(saved['lanes.sitting-size'])).toEqual({lane:4,mixed:2});
  setSittingSize({lane:6});

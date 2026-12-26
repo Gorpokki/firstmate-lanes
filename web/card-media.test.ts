@@ -20,8 +20,8 @@ test('a card shows pictures, a before and after pair, a video and a page, and ea
  expect(html).toContain('aria-label="Before and after"');
  expect(html).toContain('<video src="/lane-media/x/clip.webm" controls=""');
  expect(html).toContain('href="/lane-media/x/mock.html" target="_blank"');
- expect(html).not.toContain('north.png'); // shown beside its choice only
- expect(html).not.toContain('no-url.png'); // a lane with no media folder shows none
+ expect(html).not.toContain('north.png');
+ expect(html).not.toContain('no-url.png');
  expect(renderToStaticMarkup(createElement(ChoicePicture,{items,choice:0}))).toContain('src="/lane-media/x/north.png"');
  expect(renderToStaticMarkup(createElement(ChoicePicture,{items,choice:1}))).toBe('');
 });

@@ -1,11 +1,3 @@
-// Measures the /simulation page against the idle and hidden budgets in
-// web/perf/budget.json, in a real headless Chromium against the real server.
-// Then checks that at phone width the Ask station's ship covers no text or control, and that a home with a long
-// history keeps the polled reading and the Lane station small.
-//
-//   node web/perf/simulation-budget.mjs --binary ./fmlanes [--report out.json]
-//
-// Needs Playwright with a Chromium build on NODE_PATH.
 import {spawn} from 'node:child_process';
 import {cpSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -28,9 +20,6 @@ const reportPath=option('--report');
 const freePort=()=>new Promise((ok,fail)=>{const server=createServer();server.unref();server.on('error',fail);server.listen(0,'127.0.0.1',()=>{const {port}=server.address();server.close(()=>ok(port));});});
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 
-// A copy of the sample home and its registered sample-mate, side by side, whose working lane is stamped now: lanes
-// older than two hours are not working, so the committed fixture would show no hull in work and no drones. Extra lanes
-// are copies of that working lane, so the yard and its bar carry about 100 real lanes.
 function fixtureHome(extraLanes){
  const dir=mkdtempSync(join(tmpdir(),'fmlanes-home-')),home=join(dir,'sample-home');
  cpSync(join(root,'testdata/sample-home'),home,{recursive:true});
@@ -42,8 +31,6 @@ function fixtureHome(extraLanes){
  return {dir,home};
 }
 
-// A home with a long history: one lane of 5,000 status lines, 30,000 lines in the fleet. The long lane's last line is
-// stamped now, so the lane is in work.
 function longHistoryHome(){
  const dir=mkdtempSync(join(tmpdir(),'fmlanes-long-')),home=join(dir,'long-home'),now=Math.floor(Date.now()/1000);
  mkdirSync(join(home,'state'),{recursive:true});
@@ -68,14 +55,11 @@ async function startServer(fixture=fixtureHome(0)){
  stop();throw Error('server did not start');
 }
 
-// Lets the check hide and show the page as a background tab would.
 function visibilityControl(){
  let hidden=false;
  Object.defineProperty(Document.prototype,'visibilityState',{configurable:true,get:()=>hidden?'hidden':'visible'});
  Object.defineProperty(Document.prototype,'hidden',{configurable:true,get:()=>hidden});
  window.__setHidden=value=>{hidden=value;document.dispatchEvent(new Event('visibilitychange'));};
- // Counts ship frames: every paint of a holo canvas or the shipyard canvas starts with one fill of its whole background.
- // The shipyard counts apart, so a side-panel ship never inflates the yard's count.
  window.__frames=0;window.__yardFrames=0;
  const fill=CanvasRenderingContext2D.prototype.fillRect;
  CanvasRenderingContext2D.prototype.fillRect=function(x,y,width,height){if(x===0&&y===0&&width>20){if(this.canvas.matches('canvas[aria-label^="Rendered ship"]'))window.__frames++;else if(this.canvas.matches('canvas[aria-label^="Shipyard:"]'))window.__yardFrames++;}return fill.call(this,x,y,width,height);};
@@ -83,7 +67,6 @@ function visibilityControl(){
 
 async function measure(page,cdp,requests,ms,act,during){
  const metric=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
- // The status line and breakup readout together change on every simulation step.
  const label=()=>page.evaluate(()=>[...document.querySelectorAll('section[aria-label="Lane simulation"] p, section[aria-label="Lane simulation"] [aria-live]')].map(e=>e.textContent).join(' | '));
  if(act)await act();
  const before={frames:await page.evaluate(()=>window.__frames),yardFrames:await page.evaluate(()=>window.__yardFrames),requests:requests.length,label:await label(),metrics:await metric()};
@@ -99,8 +82,6 @@ async function measure(page,cdp,requests,ms,act,during){
  };
 }
 
-// A lane whose four quick asks, first in the sitting, cover both ask forms, each with a one-line and a four-line question
-// and a long reason.
 function writePhoneAsks(home){
  const asked=new Date().toISOString(),reason='The retry change waits on this answer. The crew tried each route on a copy of the night run, and each one breaks a different job, so this reason is long on purpose.';
  const long=topic=>`Should the retry ${topic} for every client, including the two old clients that still send their requests by hand at night?`;
@@ -111,7 +92,6 @@ function writePhoneAsks(home){
  writeFileSync(join(home,'state/phone-ask.lane.json'),JSON.stringify({name:'Retry route',state:'needs you',now:'Waiting for the route',start:asked,asks}));
  return asks.length;
 }
-// In the page: the ship's box, the question's lines, and every text or control of the card that the ship covers.
 function measureAskCard(card){
  const ship=card.querySelector('.shipbox canvas.ship').getBoundingClientRect(),q=card.querySelector('.q'),qBox=q.getBoundingClientRect();
  const crosses=r=>r.left<ship.right&&ship.left<r.right&&r.top<ship.bottom&&ship.top<r.bottom;
@@ -119,7 +99,6 @@ function measureAskCard(card){
  const box=r=>({left:Math.round(r.left),top:Math.round(r.top),width:Math.round(r.width),height:Math.round(r.height)});
  return {question:q.textContent.slice(0,40),questionLines:Math.round(qBox.height/parseFloat(getComputedStyle(q).lineHeight)),ship:box(ship),questionBox:box(qBox),covered,shipOnFirstScreen:ship.width>0&&ship.height>0&&ship.top>=0&&ship.bottom<=innerHeight};
 }
-// The Ask station on a touch phone: measures each card of the sitting, then taps skip to reach the next one.
 async function phoneAskCards(browser,base,count){
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  try{
@@ -131,7 +110,6 @@ async function phoneAskCards(browser,base,count){
    await page.locator('.ask .sit .of').filter({hasText:`${i} of ${count}`}).waitFor();
    const card=page.locator('section.ask section.card');
    await card.locator('canvas.ship').waitFor();
-   // the first screen of this card, once its entrance animation has ended
    await card.evaluate(el=>{scrollTo(0,0);return Promise.all(el.getAnimations().map(animation=>animation.finished));});
    cards.push(await card.evaluate(measureAskCard));
    await card.getByRole('button',{name:/^skip/}).tap();
@@ -140,8 +118,6 @@ async function phoneAskCards(browser,base,count){
  }finally{await context.close();}
 }
 
-// The Lane station of the longest lane, on the long-history home: the reading it polls, the log it draws and its
-// long tasks in steady state, with the ship stopped.
 async function longHistory(browser){
  const server=await startServer(longHistoryHome()),page=await browser.newPage({viewport:{width:1440,height:900}});
  try{
@@ -151,18 +127,14 @@ async function longHistory(browser){
   const readings=[];page.on('response',async response=>{if(new URL(response.url()).pathname==='/fleet.json')readings.push((await response.body().catch(()=>'')).length);});
   await page.goto(`${server.base}/`);
   await page.waitForFunction(()=>!document.querySelector('main[role="status"]'));
-  // the key handler attaches just after the frame shows, so the key is pressed until Find lane opens
   const find=page.getByLabel('Lane name');
   for(let i=0;i<40&&!(await find.count());i++){await page.keyboard.press('/');await sleep(100);}
   await find.fill('long-run');
   await page.keyboard.press('Enter');
-  await page.locator('.lane details.fold > summary').filter({hasText:'status log'}).click(); // the log is folded until opened
+  await page.locator('.lane details.fold > summary').filter({hasText:'status log'}).click();
   await page.locator('.log ol li').first().waitFor();
   const log=()=>page.evaluate(()=>({label:document.querySelector('.log .nowlab').textContent,lines:document.querySelectorAll('.log ol li').length,strip:document.querySelectorAll('.log .logstrip i').length,newest:document.querySelector('.log ol li .tx').textContent.slice(0,20)}));
   const newest=await log();
- // Stop the ship and advance a minute to include the next fleet reading without a minute of wall time.
- // Three windows, one reading each: a slow reading is slow every time, while a busy runner can stretch one task past
- // 50 ms once, so the check reads the median window.
   await stopSpin(page);
   await sleep(1000);
   const longTasks=[];
@@ -188,7 +160,6 @@ async function longHistory(browser){
  }finally{await page.close();server.stop();}
 }
 
-// the ship's controls are folded under "ship view"; open every fold, then stop the spin
 const stopSpin=async page=>{await page.evaluate(()=>document.querySelectorAll('details.shiptools').forEach(d=>{d.open=true;}));await page.getByRole('button',{name:'Stop ship spin'}).click();};
 const results=[],check=(name,ok,detail)=>{results.push({name,ok,detail});console.log(`${ok?'pass':'FAIL'}  ${name}  ${JSON.stringify(detail)}`);};
 
@@ -206,8 +177,6 @@ async function openShipyard(page,base){
 
 const fitAll=page=>page.getByRole('group',{name:'Yard zoom'}).getByRole('button',{name:'fit all'}).click();
 
-// The shipyard ends inside the frame and the station does not scroll at 1440 x 900 and 1280 x 720, with the sample's lanes
-// and with about 100 lanes, after fit all at each size.
 async function checkShipyardFit(browser,extraLanes){
  const server=await startServer(fixtureHome(extraLanes)),page=await browser.newPage({viewport:{width:1440,height:900}});
  try{
@@ -292,8 +261,6 @@ try{
  const fleetReads=requests.filter(path=>path==='/fleet.json').length;
  check('simulation never reads the fleet',fleetReads<=limits.simulationFleetRequests,{fleetReads});
 
- // The Fleet shipyard: the default state first (Motion on, two drones, the side ship spinning), then with the side ship
- // stopped so each yard window measures the yard alone: a drag, the drones, Motion off, then hidden.
  const combinedRates=m=>({panelFramesPerSecond:+(m.frames*1000/m.ms).toFixed(1),yardFramesPerSecond:+(m.yardFrames*1000/m.ms).toFixed(1),scriptMsPerSecond:Math.round(m.scriptMs*1000/m.ms)});
  await openShipyard(page,server.base);
  await sleep(500);
@@ -332,7 +299,6 @@ try{
  check('hidden shipyard draws no frames',yardHidden.yardFrames<=limits.hiddenFrames,{frames:yardHidden.yardFrames});
  check('hidden board makes no requests',yardHidden.requests.length<=limits.hiddenRequests,{requests:yardHidden.requests});
  check('hidden shipyard stays within the script budget',yardHidden.scriptMs<=limits.hiddenScriptMs,{scriptMs:yardHidden.scriptMs,max:limits.hiddenScriptMs});
- // The heat grid with Motion on: a working tile's drone flies by transform, so it lays out nothing.
  const grid=await measure(page,cdp,requests,windowMs,async()=>{
   await page.evaluate(()=>window.__setHidden(false));
   await page.getByRole('group',{name:'Fleet display'}).getByRole('button',{name:'Heat grid',exact:true}).click();

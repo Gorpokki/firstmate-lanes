@@ -32,7 +32,7 @@ test('Glance deals quick cards only and fills at 4 points; Sitting keeps every w
  expect(energyCounts(f,{room:'glance'})).toEqual({low:1,ok:1,high:0});
  const deck=askDecks(f,'ok',{room:'sitting'})[0],answers=Object.fromEntries(deck.cards.map(c=>[c.id,{} as never]));
  expect([ROOM.glance.points,ROOM.sitting.points]).toEqual([4,8]);
- expect(sittingFull(deck,answers,{},undefined,ROOM.glance.points)).toBe(false); // 3 points
+ expect(sittingFull(deck,answers,{},undefined,ROOM.glance.points)).toBe(false);
  expect(sittingFull(deck,answers,{},undefined,3)).toBe(true);
 });
 

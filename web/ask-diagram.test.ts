@@ -19,17 +19,14 @@ const retries:Diagram={kind:'flow',nodes:[{id:'a',label:'Start'},{id:'b',label:'
 const outerLane:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n0',to:'n1'},{from:'n0',to:'n2',label:'when approved'},{from:'n3',to:'n5'},{from:'n4',to:'n5',label:'hold'},{from:'n1',to:'n2',label:'fallback'},{from:'n1',to:'n3'}]};
 const skips:Diagram={kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'},{id:'d',label:'D'}],links:[{from:'a',to:'b'},{from:'b',to:'c'},{from:'c',to:'d'},{from:'a',to:'d',label:'shortcut'},{from:'b',to:'d',label:'mid skip'}]};
 const twoBacks:Diagram={kind:'flow',nodes:[{id:'n0',label:'Start'},{id:'n1',label:'Review'},{id:'n2',label:'Ship'},{id:'n3',label:'Revise'},{id:'n4',label:'Hold'},{id:'n5',label:'Done'}],links:[{from:'n2',to:'n2'},{from:'n1',to:'n1'},{from:'n1',to:'n3',label:'skip'},{from:'n4',to:'n2',label:'loops back on failure'},{from:'n2',to:'n4',label:'retry'},{from:'n2',to:'n0'},{from:'n3',to:'n5'},{from:'n5',to:'n1',label:'give up and restart'}]};
-// the new kinds, synthetic: a three-group system, a pipeline with stores, and states with a retry
 const system:Diagram={kind:'architecture',title:'Example shop',nodes:[{id:'user',label:'Shopper',role:'outside'},{id:'web',label:'Web app',group:'Front end'},{id:'api',label:'Orders API',group:'Back end'},{id:'pay',label:'Payments',group:'Back end'},{id:'db',label:'Orders store',role:'store',group:'Data'}],links:[{from:'user',to:'web',label:'browses'},{from:'web',to:'api',role:'main'},{from:'api',to:'pay',label:'charges'},{from:'api',to:'db',role:'main'},{from:'pay',to:'web',label:'receipt',role:'back'}],choice_paths:[['user','web','api','db']]};
 const pipeline:Diagram={kind:'dataflow',nodes:[{id:'events',label:'Click events',role:'start'},{id:'clean',label:'Clean and join'},{id:'lake',label:'Raw store',role:'store'},{id:'report',label:'Weekly report',role:'end'}],links:[{from:'events',to:'clean',label:'json'},{from:'events',to:'lake',label:'raw copy'},{from:'clean',to:'report',label:'rows'}]};
 const states:Diagram={kind:'lifecycle',nodes:[{id:'new',label:'Queued',role:'start'},{id:'run',label:'Running'},{id:'hold',label:'Waiting for review',role:'wait'},{id:'done',label:'Shipped',role:'end'},{id:'fail',label:'Failed',role:'risk'}],links:[{from:'new',to:'run',label:'picked up'},{from:'run',to:'hold',label:'tests pass'},{from:'run',to:'fail',label:'error',role:'error'},{from:'hold',to:'done',label:'approved'},{from:'fail',to:'new',label:'retry',role:'back'}]};
 const graphKinds=[system,pipeline,states];
-// table and tree kinds, synthetic: four tables, four classes, a seven-box tree
 const tables:Diagram={kind:'erd',title:'Example orders',nodes:[{id:'customer',label:'customers',fields:[{name:'id',type:'int',key:'pk'},{name:'email',type:'text',key:'uk'},{name:'name',type:'text'}]},{id:'order',label:'orders',fields:[{name:'id',type:'int',key:'pk'},{name:'customer_id',type:'int',key:'fk'},{name:'placed_at',type:'timestamp'}]},{id:'line',label:'order_lines',fields:[{name:'order_id',type:'int',key:'pk fk'},{name:'item_id',type:'int',key:'pk fk'},{name:'count',type:'int'}]},{id:'item',label:'items',fields:[{name:'id',type:'int',key:'pk'},{name:'title',type:'text'}]}],links:[{from:'customer',to:'order',label:'places',role:'one-many'},{from:'order',to:'line',role:'one-many'},{from:'item',to:'line',role:'one-many'},{from:'customer',to:'item',label:'saves',role:'many-many'}],choice_paths:[['customer','order','line']]};
 const classes:Diagram={kind:'class',nodes:[{id:'pay',label:'Payment',role:'interface',fields:[{name:'charge(amount)',type:'Receipt'}]},{id:'card',label:'CardPayment',fields:[{name:'number',type:'string'},{name:'charge(amount)',type:'Receipt'}]},{id:'base',label:'BasePayment',role:'abstract',fields:[{name:'log(entry)'}]},{id:'receipt',label:'Receipt',fields:[{name:'total',type:'number'}]}],links:[{from:'card',to:'pay',role:'realizes'},{from:'card',to:'base',role:'inherits'},{from:'card',to:'receipt',label:'returns',role:'uses'},{from:'receipt',to:'base',role:'composes'}]};
 const parts:Diagram={kind:'tree',title:'Example repository',nodes:[{id:'root',label:'repository',role:'start'},{id:'web',label:'web'},{id:'go',label:'server'},{id:'docs',label:'docs'},{id:'ui',label:'cards'},{id:'draw',label:'drawing'},{id:'adr',label:'decisions'}],links:[{from:'root',to:'web'},{from:'root',to:'go'},{from:'root',to:'docs'},{from:'web',to:'ui'},{from:'web',to:'draw',label:'layout'},{from:'docs',to:'adr'}]};
 const boxKinds=[tables,classes,parts];
-// time kinds, synthetic: release events in two groups, and the spans of one request
 const events:Diagram={kind:'timeline',title:'Example release',nodes:[{id:'cut',label:'Branch cut',at:'2026-03-02',group:'release'},{id:'build',label:'Build passes',at:'2026-03-02T15:30:00Z',group:'release'},{id:'bug',label:'Bug found',at:'2026-03-04T09:00:00Z',group:'support',role:'risk'},{id:'fix',label:'Fix merged',at:'2026-03-05T11:00:00Z',group:'release'},{id:'ship',label:'Shipped',at:'2026-03-09',group:'release',role:'end'}],links:[{from:'bug',to:'fix',label:'fixed by'}],choice_paths:[['bug','fix','ship']]};
 const spans:Diagram={kind:'waterfall',title:'Example request',nodes:[{id:'req',label:'GET /orders',start:0,end:240},{id:'auth',label:'check token',start:4,end:22},{id:'db',label:'query orders',start:25,end:180},{id:'rows',label:'read rows',start:30,end:150},{id:'render',label:'render page',start:182,end:236}],links:[{from:'req',to:'auth'},{from:'req',to:'db'},{from:'db',to:'rows'},{from:'req',to:'render'}]};
 const timeKinds=[events,spans];
@@ -45,7 +42,6 @@ test('a flow lays out by longest path; a back link does not push its target, and
   for(const n of layout.nodes){expect(n.x).toBeGreaterThanOrEqual(0);expect(n.y).toBeGreaterThanOrEqual(0);expect(n.x+n.w).toBeLessThanOrEqual(layout.width);expect(n.y+n.h).toBeLessThanOrEqual(layout.height);}
   expect(layout.links.every(l=>l.d.startsWith('M'))).toBe(true);
  }
- // an unmarked cycle is broken too, so layering ends
  const cycle=layoutDiagram({kind:'flow',nodes:[{id:'a',label:'A'},{id:'b',label:'B'}],links:[{from:'a',to:'b'},{from:'b',to:'a'}]},false);
  expect(cycle.nodes.map(n=>n.step)).toEqual([0,1]);
 });
@@ -65,14 +61,11 @@ test('a self-loop and a back link are drawn inside the drawing, so no part is cl
 });
 
 test('a back link in a vertical flow goes round every box, so its label is never drawn over a box',()=>{
- // two boxes side by side in the middle layer: the return arrow from the last box to the first must clear both
  const layout=layoutDiagram(wide,true),link=layout.links[4],half=link.label!.length*6.5/2;
- // the label's box (about 12px high above its baseline) overlaps no node box
  for(const n of layout.nodes){const overlaps=link.lx+half>n.x&&link.lx-half<n.x+n.w&&link.ly>n.y&&link.ly-12<n.y+n.h;expect(overlaps).toBe(false);}
  expect(link.lx+half).toBeLessThanOrEqual(layout.width);
 });
 
-// the drawn curve, sampled: M and L points, and C curves at 40 steps each
 function sampled(path:string):[number,number][]{
  const out:[number,number][]=[];let cur:[number,number]=[0,0];
  for(const seg of path.match(/[MLC][^MLC]*/g)!){
@@ -125,8 +118,6 @@ test('every label sits nearer its own arrow than any other arrow, in either orie
  }
 });
 
-// 400 random flows from a fixed seed: any number of boxes, links in any direction (back links and self-loops too),
-// and most links labelled. A label nearer another arrow than its own reads as that arrow's label: none may be.
 test('in 400 random flows no label sits nearer another arrow than its own, on a phone or a wide screen',()=>{
  const words=['retry','on error','when approved','give up','fallback','skip','loops back on failure','hold','next','checks'];
  for(const vertical of [true,false]){
@@ -149,13 +140,11 @@ test('in 400 random flows no label sits nearer another arrow than its own, on a 
 });
 
 test('every arrow attaches at its own point and no two arrows lie on top of each other',()=>{
- // a tree's children share their parent's trunk on purpose, so the tree is left out here
  for(const diagram of [flow,shortcut,looped,wide,fan,retries,skips,...graphKinds,tables,classes]){
   for(const vertical of [false,true]){
    const paths=layoutDiagram(diagram,vertical).links.map(link=>sampled(link.d));
    const ends=paths.flatMap(p=>[p[0],p[p.length-1]]);
    for(let i=0;i<ends.length;i++)for(let j=i+1;j<ends.length;j++)expect(Math.hypot(ends[i][0]-ends[j][0],ends[i][1]-ends[j][1])).toBeGreaterThan(1);
-   // a crossing touches one or two sample points; running along another arrow touches a stretch of them
    paths.forEach((p,i)=>paths.slice(i+1).forEach(q=>expect(p.filter(([x,y])=>q.some(([s,t])=>Math.abs(x-s)<0.5&&Math.abs(y-t)<0.5)).length).toBeLessThanOrEqual(2)));
   }
  }
@@ -207,7 +196,7 @@ test('the card drawing renders its boxes, arrows, legend and controls, and marks
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow,choice:0}));
  for(const text of ['Two routes','Request','Fast path','no cache','on error','main path','loops back','aria-pressed','step','save svg'])expect(html).toContain(text);
  expect(html).toContain('marked');
- expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(6); // the safe box, the three arrows and the two labels that are not on the path
+ expect(html.match(/class="[^"]*dg-dim/g)?.length).toBe(6);
  expect(renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}))).not.toMatch(/class="[^"]*dg-dim/);
  expect(html).not.toMatch(/<(script|foreignObject)\b/);
 });
@@ -238,8 +227,6 @@ test('an architecture puts each group in its own frame, and the frames never ove
  for(const vertical of [false,true]){
   const layout=layoutDiagram(system,vertical),at=(id:string)=>layout.nodes.find(n=>n.id===id)!;
   expect(layout.frames.map(f=>f.label)).toEqual(['Front end','Back end','Data']);
-  // groups take layers in the order they first appear, and a group's own links set its inner order;
-  // the shopper has no group and no frame
   expect(['user','web','api','pay','db'].map(id=>at(id).step)).toEqual([0,1,2,3,4]);
   for(const f of layout.frames){
    expect(f.x>=0&&f.y>=0&&f.x+f.w<=layout.width&&f.y+f.h<=layout.height).toBe(true);
@@ -266,7 +253,6 @@ test('a data flow runs every arrow while live; a lifecycle rings its end state; 
  expect(data).toContain('data store');
  expect(data).toMatch(/<path d="M[^"]*A75 7 0 0 1/);
  const life=renderToStaticMarkup(createElement(AskDiagram,{diagram:states}));
- // the end box has its own outline plus an inner ring
  expect(life.match(/<rect[^>]*fill="none"[^>]*stroke-width="1"/g)?.length).toBe(1);
  expect(life).toContain('waiting');
  const arch=renderToStaticMarkup(createElement(AskDiagram,{diagram:system,choice:0}));
@@ -284,20 +270,16 @@ test('a picture the browser cannot load reports the failure to the card instead 
 
 test('the video plays the card motion: each step fades in, a running path moves only during its runs, and the cycle ends when the last part rests',()=>{
  expect(motionAt(0,0,false)).toEqual({opacity:0,rise:MOTION.rise,dash:null});
- // step 2 waits two gaps, then fades in over one fade; ease-out is past halfway at the midpoint
  expect(motionAt(2*MOTION.gap,2,false).opacity).toBe(0);
  expect(motionAt(2*MOTION.gap+MOTION.fade/2,2,false).opacity).toBeGreaterThan(.5);
  const shown=motionAt(2*MOTION.gap+MOTION.fade,2,true);
  expect(shown.opacity).toBeCloseTo(1);expect(shown.rise).toBeCloseTo(0);expect(shown.dash).toBeCloseTo(0);
- // half a run in, the dashes have moved half the way; after the last run the path is solid again
  expect(motionAt(MOTION.fade+MOTION.run/2,0,true).dash).toBeCloseTo(-MOTION.dash/2);
  expect(motionAt(motionEnd(0,true),0,true).dash).toBeNull();
  expect(motionAt(MOTION.fade+MOTION.run/2,0,false).dash).toBeNull();
- // the card's CSS timing before the video: .55 s gap, .45 s fade, 1.1 s run three times
  expect([MOTION.gap,MOTION.fade,MOTION.run,MOTION.runs]).toEqual([.55,.45,1.1,3]);
  expect(motionEnd(3,false)).toBeCloseTo(2.1);
  expect(motionEnd(3,true)).toBeCloseTo(5.4);
- // without a browser that records and encodes, the card offers only the formats every browser saves
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:flow}));
  for(const text of ['save svg','save png','save jpeg'])expect(html).toContain(text);
  for(const text of ['save webp','save webm'])expect(html).not.toContain(text);
@@ -308,14 +290,12 @@ test('a table kind draws each table on a grid with a row per field; every box st
   const layout=layoutDiagram(diagram,vertical);
   for(const n of layout.nodes){expect(n.x>=0&&n.y>=0&&n.x+n.w<=layout.width&&n.y+n.h<=layout.height).toBe(true);expect(n.h).toBeGreaterThanOrEqual(28+Math.max(1,n.fields?.length??0)*18);}
   layout.nodes.forEach((a,i)=>layout.nodes.slice(i+1).forEach(b=>expect(a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h).toBe(false)));
-  // a phone puts the tables in one column, so each stays readable
   if(vertical)expect(new Set(layout.nodes.map(n=>n.x)).size).toBe(1);
  }
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:tables}));
  for(const text of ['customer_id','timestamp','>PK<','>FK<','>UK<','>PK FK<','one to many','many to many','url(#dg-many)','url(#dg-one)'])expect(html).toContain(text);
  const cls=renderToStaticMarkup(createElement(AskDiagram,{diagram:classes}));
  for(const text of ['«interface»','font-style="italic"','url(#dg-tri)','url(#dg-diamond)','url(#dg-open)','realizes','is made of'])expect(cls).toContain(text);
- // a plain link between tables has no head
  const plain=renderToStaticMarkup(createElement(AskDiagram,{diagram:{...tables,links:[{from:'customer',to:'order'}]}}));
  expect(plain).not.toContain('marker-end');
 });
@@ -326,7 +306,6 @@ test('a tree puts the root on top and each parent over the middle of its childre
  const kids=(id:string)=>parts.links.filter(l=>l.from===id).map(l=>at(wide,l.to));
  for(const id of ['root','web','docs']){const c=kids(id),centre=(c[0].x+c[c.length-1].x)/2;expect(at(wide,id).x).toBeCloseTo(centre);expect(c.every(k=>k.y>at(wide,id).y)).toBe(true);}
  const outline=layoutDiagram(parts,true);
- // depth first, one row each, indented by depth
  expect([...outline.nodes].sort((a,b)=>a.y-b.y).map(n=>n.id)).toEqual(['root','web','ui','draw','go','docs','adr']);
  expect(at(outline,'ui').x).toBeGreaterThan(at(outline,'web').x);
  expect(at(outline,'web').x).toBeGreaterThan(at(outline,'root').x);
@@ -340,7 +319,6 @@ test('a table that points at itself keeps its loop inside the drawing, in either
 });
 
 test('an arrow from a table below into a table in its own column never climbs above that table',()=>{
- // base sits in the top row, b in the row below it: the arrow must not rise past base's top edge
  const inherits:Diagram={kind:'class',nodes:[{id:'base',label:'Base'},{id:'a',label:'A'},{id:'b',label:'B'},{id:'c',label:'C'}],links:[{from:'a',to:'base',role:'inherits'},{from:'b',to:'base',role:'inherits'},{from:'c',to:'base',role:'inherits'}]};
  for(const vertical of [false,true]){
   const layout=layoutDiagram(inherits,vertical),base=layout.nodes.find(n=>n.id==='base')!,b=layout.links.find(l=>l.from==='b')!;
@@ -351,13 +329,11 @@ test('an arrow from a table below into a table in its own column never climbs ab
 test('a timeline runs its events on a clock, in time order, with a band per group; a phone runs it top down',()=>{
  const wide=layoutDiagram(events,false),at=(l:typeof wide,id:string)=>l.nodes.find(n=>n.id===id)!;
  const order=['cut','build','bug','fix','ship'];
- // later events sit further along, and each box shows its exact time in UTC
  for(const l of [wide,layoutDiagram(events,true)]){const along=order.map(id=>l===wide?at(l,id).x:at(l,id).y);expect([...along].sort((a,b)=>a-b)).toEqual(along);expect(order.map(id=>at(l,id).step)).toEqual([0,1,2,3,4]);}
  expect(at(wide,'cut').note).toBe('2026-03-02');
  expect(at(wide,'build').note).toBe('2026-03-02 15:30');
  expect(wide.frames.map(f=>f.label)).toEqual(['release','support']);
  expect(at(wide,'bug').y).toBeGreaterThan(at(wide,'fix').y);
- // the gap between events follows the clock: four days from the fix to shipping is wider than one day before it
  expect(at(wide,'ship').x-at(wide,'fix').x).toBeGreaterThan(at(wide,'fix').x-at(wide,'bug').x);
  expect(wide.axis!.ticks.length).toBeGreaterThan(1);
  expect(wide.axis!.ticks.every(t=>new Date(t.label).toISOString().slice(0,10)===t.label)).toBe(true);
@@ -365,7 +341,6 @@ test('a timeline runs its events on a clock, in time order, with a band per grou
  expect(phone.frames).toEqual([]);
  expect(at(phone,'bug').note).toBe('2026-03-04 09:00 · support');
  expect(new Set(phone.nodes.map(n=>n.x)).size).toBe(1);
- // a timeline needs no links
  expect(layoutDiagram({...events,links:[]},false).nodes.length).toBe(5);
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:events}));
  for(const text of ['dg-axis','2026-03-04','Bug found'])expect(html).toContain(text);
@@ -374,11 +349,9 @@ test('a timeline runs its events on a clock, in time order, with a band per grou
 test('a waterfall nests each span under its parent and draws its bar on a shared scale',()=>{
  for(const vertical of [false,true]){
   const l=layoutDiagram(spans,vertical),at=(id:string)=>l.nodes.find(n=>n.id===id)!;
-  // depth first, one row each, each child indented under its parent
   expect([...l.nodes].sort((a,b)=>a.y-b.y).map(n=>n.id)).toEqual(['req','auth','db','rows','render']);
   expect(at('rows').labelX!).toBeGreaterThan(at('db').labelX!);
   expect(at('db').labelX!).toBeGreaterThan(at('req').labelX!);
-  // the bars share one scale: a child's bar sits inside its parent's
   for(const [p,c] of [['req','db'],['db','rows'],['req','render']]){expect(at(c).x).toBeGreaterThanOrEqual(at(p).x);expect(at(c).x+at(c).w).toBeLessThanOrEqual(at(p).x+at(p).w+0.001);}
   expect((at('db').w)/(at('req').w)).toBeCloseTo(155/240);
   expect(at('db').note).toBe('155 ms');
@@ -388,18 +361,15 @@ test('a waterfall nests each span under its parent and draws its bar on a shared
  expect(layoutDiagram({...spans,nodes:spans.nodes.map(n=>({...n,end:(n.end??0)*100}))},false).nodes.find(n=>n.id==='req')!.note).toBe('24 s');
  const html=renderToStaticMarkup(createElement(AskDiagram,{diagram:spans}));
  for(const text of ['query orders','155 ms','dg-axis'])expect(html).toContain(text);
- // a nesting line has no head
  expect(html).not.toContain('marker-end');
 });
 
 test('a timeline axis labels a sub-day span with its date and time, so repeated ticks stay distinct',()=>{
  const day:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-03-02'},{id:'b',label:'Next day',at:'2026-03-03'}],links:[]};
- // a one-day span runs on six-hour steps, in UTC
  expect(layoutDiagram(day,false).axis!.ticks.map(t=>t.label)).toEqual(['Mar 2 00:00','Mar 2 06:00','Mar 2 12:00','Mar 2 18:00','Mar 3 00:00']);
 });
 
 test('a timeline axis over several years labels each tick with its full date, on an even step',()=>{
- // 2020-01-01 to 2030-01-01 is 3653 days: a 365-day step gives 10 ticks (too many), a 730-day step gives 5
  const decade:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2020-01-01'},{id:'b',label:'End',at:'2030-01-01'}],links:[]};
  const labels=layoutDiagram(decade,false).axis!.ticks.map(t=>t.label);
  expect(labels.length).toBeGreaterThan(1);
@@ -459,7 +429,6 @@ test('a sub-hour timeline with even gaps keeps every box under its own tick, not
 });
 
 test('a timeline spanning three years names the year on every tick, on an even step',()=>{
- // 2026-01-01 to 2028-12-01 is 1065 days: a 91-day step gives 12 ticks (too many), a 182-day step gives 6
  const span:Diagram={kind:'timeline',nodes:[{id:'a',label:'Start',at:'2026-01-01'},{id:'b',label:'End',at:'2028-12-01'}],links:[]};
  const labels=layoutDiagram(span,false).axis!.ticks.map(t=>t.label);
  expect(labels.length).toBeGreaterThan(1);
@@ -467,7 +436,6 @@ test('a timeline spanning three years names the year on every tick, on an even s
  for(let i=1;i<labels.length;i++)expect(Date.parse(labels[i])-Date.parse(labels[i-1])).toBe(182*24*60*60*1000);
 });
 
-// A browser's clock, animation frames (none run while the page is hidden) and a MediaRecorder that pauses.
 function videoStage({refuse=false}:{refuse?:boolean}={}){
  const listeners=new Set<()=>void>(),frames:(()=>void)[]=[],recorders:FakeRecorder[]=[],drawn:{id:number;recording:boolean}[]=[];
  let images=0;
@@ -513,7 +481,6 @@ test('a WebM saved while the tab is hidden pauses with the page: the hidden time
   saveWebm(emptyCopy(),100,50,'diagram.webm',ok=>saved.push(ok));
   stage.advance(200);stage.setHidden(true);stage.advance(5000);stage.setHidden(false);stage.advance(1000);
   expect(saved).toEqual([true]);
-  // with no moving parts the cycle is the 0.5 s rest, so about 500 ms is recorded, to within one frame
   const rec=stage.recorders[0];
   expect(rec.recorded).toBeGreaterThanOrEqual(500);
   expect(rec.recorded).toBeLessThan(517);
