@@ -53,7 +53,6 @@ func homeSources(home string) ([]homeSource, error) {
 	return out, nil
 }
 
-// LoadFleet reads main and registered homes, plus optional local lane drop-ins.
 func (r *Reader) LoadFleet(home string) ([]Lane, error) {
 	if err := r.loadReceipts(); err != nil {
 		return nil, err

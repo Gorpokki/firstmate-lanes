@@ -106,8 +106,6 @@ const CARDS_TITLE =
 const Key = ({ k }: { k: string }) => <kbd className="k">{k}</kbd>;
 const phone = () => matchMedia("(max-width: 760px)").matches;
 
-// Motion: the flashes of a lane that changed and the shipyard's drones; a ship's spin has its own switch. motionOn is the
-// switch; motion is what moves, off too when the system asks for reduced motion.
 function useMotion() {
 	const [motionOn, setMotionOn] = useState(true),
 		flipMotion = useCallback(() => setMotionOn((on) => !on), []),
@@ -443,7 +441,6 @@ function ChangedBox({
 		</div>
 	);
 }
-// How many asks a sitting shows, for one lane and for mixed lanes: a row of number buttons each, as a box-size picker.
 const SIZE_ROWS: [keyof SittingSize, string][] = [
 	["lane", "One lane"],
 	["mixed", "Mixed lanes"],
@@ -576,7 +573,6 @@ function Pops(
 		);
 	return null;
 }
-// The board's keys: z shows or hides it on Ask, / Find lane, c changed lanes, ? keys, esc closes a box. A field keeps its keys.
 function useFrameKeys(
 	station: Station,
 	flipBoard: () => void,
@@ -610,7 +606,6 @@ function useFrameKeys(
 		return () => window.removeEventListener("keydown", key);
 	}, [station, flipMotion]);
 }
-// A lane that changed state since the reading before lights its strip mark and the summary once; the class drops at the next reading.
 function useFlash(fleet: Fleet | null) {
 	const seen = useRef<Record<string, string> | null>(null),
 		[flash, setFlash] = useState<string[]>([]);
@@ -624,7 +619,6 @@ function useFlash(fleet: Fleet | null) {
 	}, [fleet]);
 	return flash;
 }
-// The board around every station: top bar, station rail, the fleet strip and the phone's station bar.
 function Frame(p: FrameProps) {
 	const [board, setBoard] = useState(false),
 		[pop, setPop] = useState<Pop>(null);
@@ -633,7 +627,7 @@ function Frame(p: FrameProps) {
 	const flipBoard = () => setBoard((shown) => !shown);
 	const close = () => setPop(null);
 	useFrameKeys(p.station, flipBoard, toggle, close, p.flipMotion);
-	const flash = p.motion ? p.flash : []; // Motion off: no mark or summary lights
+	const flash = p.motion ? p.flash : [];
 	const focus = p.station === "ask" && !board,
 		quiet = p.station === "ask" || p.station === "list";
 	const openFleet = () => p.go("fleet");
@@ -714,7 +708,6 @@ function Frame(p: FrameProps) {
 		</div>
 	);
 }
-// The fleet reading: now, then every minute while the page is shown; off on the simulation. Reads are GET only.
 function useFleet(off: boolean, take: (fleet: Fleet) => void) {
 	const [error, setError] = useState(""),
 		[, setFailedReads] = useState(0);
@@ -732,7 +725,6 @@ function useFleet(off: boolean, take: (fleet: Fleet) => void) {
 		} catch (e) {
 			if (signal?.aborted) return;
 			setError(String(e));
-			// A failed read still re-renders, so the reading's age keeps moving.
 			setFailedReads((n) => n + 1);
 		}
 	};
@@ -749,7 +741,6 @@ function useFleet(off: boolean, take: (fleet: Fleet) => void) {
 	}, [off, hidden]);
 	return { error, setError, readFleet };
 }
-// One batch of answers to the answer intake: the Ask station's sitting or one Ask deck.
 async function postAnswers(answers: SittingAnswer[]) {
 	const response = await fetch("/answers", {
 		method: "POST",
@@ -763,7 +754,6 @@ async function postAnswers(answers: SittingAnswer[]) {
 	const results: DeliveryResult[] = await response.json();
 	return results;
 }
-// /ask-cards: the open asks as decks to work, on the same fleet reading as the board.
 function AskCardsPage() {
 	const [fleet, setFleet] = useState<Fleet | null>(null);
 	const { error, readFleet } = useFleet(false, setFleet);
@@ -793,7 +783,6 @@ function App() {
 	const { motionOn, flipMotion, motion } = useMotion();
 	const flash = useFlash(fleet);
 	const simulation = location.pathname === "/simulation";
-	// The Lane station's esc goes back to the station that opened it.
 	const go = (next: Station) => {
 		if (next === "lane" && station !== "lane") setBack(station);
 		setStation(next);
@@ -841,7 +830,7 @@ function App() {
 				station === "fleet" &&
 				fleetDisplay === "shipping"
 			)
-				return; // the carousel opens its own selection
+				return;
 			const keys: Record<string, Station> = {
 				a: "ask",
 				l: "list",
@@ -876,13 +865,11 @@ function App() {
 	};
 	const ship = lane ? assignedShip(lane.id, meshes) : undefined;
 	const askIds = askScopeIds(checked, askLane);
-	// One batch of answers from the Ask station's sitting, through the answer command.
 	const sendAnswers = async (answers: SittingAnswer[]) => {
 		const results = await postAnswers(answers);
 		void readFleet();
 		return results;
 	};
-	// The user's own words to one lane's crew, from the Lane station's message box.
 	const sendMessage = async (laneId: string, text: string) => {
 		const response = await fetch("/lane-message", {
 			method: "POST",

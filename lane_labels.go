@@ -2,8 +2,6 @@ package main
 
 import "strings"
 
-// laneLabels gives each lane its shown name, made unique like the web board:
-// lanes whose names match (ignoring case, spaces, hyphens and underscores) add their id, and a second mate's own lane adds its tag.
 func laneLabels(lanes []StationLane) map[string]string {
 	count := map[string]int{}
 	for _, l := range lanes {
