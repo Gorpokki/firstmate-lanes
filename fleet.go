@@ -6,7 +6,6 @@ import (
 	"time"
 )
 
-// Fleet is the single reading consumed by web, terminal and JSON output.
 type Fleet struct {
 	UpdatedAt       time.Time     `json:"updatedAt"`
 	Stations        []StationLane `json:"stationLanes"`
@@ -14,8 +13,8 @@ type Fleet struct {
 	HiddenDecisions int           `json:"hiddenDecisions"`
 	AutonomyShare   float64       `json:"autonomyShare"`
 	ChangedLanes    []string      `json:"changedLanes"`
-	LastLookAt      *time.Time    `json:"lastLookAt,omitempty"` // when the last look was saved; absent when none exists
-	BeadsError      string        `json:"beadsError,omitempty"` // the Beads ledger read failed; fleet evidence still counts
+	LastLookAt      *time.Time    `json:"lastLookAt,omitempty"`
+	BeadsError      string        `json:"beadsError,omitempty"`
 	PaceError       string        `json:"paceError,omitempty"`
 	Pace            Pace          `json:"pace"`
 }
@@ -37,8 +36,6 @@ func tail[T any](s []T, n int) []T {
 }
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// hiddenWords says what the board hides for age, by kind, leaving out a zero part. The web header
-// words the same sentence in web/stations.ts.
 func hiddenWords(asks, decisions int) string {
 	var parts []string
 	if asks > 0 {

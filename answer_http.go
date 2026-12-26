@@ -45,7 +45,6 @@ func answerHandler(service *AnswerService) http.Handler {
 	})
 }
 
-// laneMessageHandler takes the user's message to one lane's crew; like an answer, it needs an explicit confirmation.
 func laneMessageHandler(service *AnswerService) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Fleet-Action") != "confirm" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {

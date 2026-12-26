@@ -23,8 +23,6 @@ function linksOf(lane:Lane,item:SittingItem):[string,Link][]{
  const all:[string,Link][]=[...(lane.ticket?[['ticket',lane.ticket] as [string,Link]]:[]),...(item.ask.tickets||[]).map(link=>['ticket',link] as [string,Link]),...(item.ask.pull_requests||[]).map(link=>['pull request',link] as [string,Link]),...(item.ask.grill_pages||[]).map(link=>['grill page',link] as [string,Link])];
  return all.filter(([,link],i)=>all.findIndex(([,other])=>other.url===link.url)===i);
 }
-// The lane's ticket, pull requests and grill pages, and what waits on the answer: not part of the decision, so out of sight
-// until the pointer rests on the widget or it has focus. A click or a tap holds it open.
 function Links({links,waits}:{links:[string,Link][];waits?:string}){
  const [open,setOpen]=useState(false);
  return <span className={`linkw${open?' open':''}`}>
@@ -32,14 +30,12 @@ function Links({links,waits}:{links:[string,Link][];waits?:string}){
   <span className="linkpop">{links.map(([kind,link])=><a key={link.url} href={link.url} target="_blank" rel="noreferrer"><small>{kind}</small>{link.title} ▸</a>)}{waits&&<span><small>waits on your answer</small>{waits}</span>}</span>
  </span>;
 }
-// The ask's lane beside it: the same holo as the Lane station, and nothing else.
 function ShipBox({lane,meshes}:{lane:Lane;meshes?:ShipMesh[]}){
  const ship=assignedShip(lane.id,meshes),source=lane.sourceState?.toLowerCase()||'';
  return <div className="shipbox">
   <Holo mesh={ship?.mesh} state={lane.state} name={ship?.name||'No admitted ship'} options={{blocks:/blocked|block/.test(source),fragments:/failed|failure|error/.test(source)?1:0}}/>
  </div>;
 }
-// What is not needed to answer, folded under the ask: the lane's state and asks, the crew's last word, the crew text and the links.
 function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolean;links:[string,Link][];waits?:string;onOpenLane?:(id:string)=>void;flipRaw:()=>void}){
  const updated=minutesSince(lane.updatedAt||'');
  return <details className="ctx"><summary>{lane.now?`crew's last word${Number.isFinite(updated)?` · ${ageWords(updated)} ago`:''}`:'lane details'}</summary>
@@ -51,7 +47,6 @@ function Context({lane,raw,links,waits,onOpenLane,flipRaw}:{lane:Lane;raw:boolea
  </details>;
 }
 type CardProps={item:SittingItem;lane:Lane;lead:boolean;chosen?:number;given?:SittingAnswer;raw:boolean;hinted:boolean;meshes?:ShipMesh[];ownRef:React.RefObject<HTMLInputElement|null>;noteRef:React.RefObject<HTMLInputElement|null>;onOpenLane?:(id:string)=>void;choose:(i:number)=>void;note:(text:string)=>void;own:(text:string)=>void;done:()=>void;cannot:(reason:string)=>void;skip:()=>void;defer:()=>void;grill:()=>void;flipRaw:()=>void};
-// A to-do: a step only the user can do. Done, Can't do it (with one short reason) and Skip go back to the crew like a choice.
 export function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:()=>void;cannot:(reason:string)=>void;skip:()=>void}){
  const [why,setWhy]=useState(given?.kind==='cannot');
  return <div className="stepask">
@@ -65,7 +60,6 @@ export function StepActions({given,done,cannot,skip}:{given?:SittingAnswer;done:
   </form>}
  </div>;
 }
-// One ask: its lane, how long it has waited, the question, why it matters, the choices. A choice is kept here; the sitting sends them.
 function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOpenLane,choose,note,own,done,cannot,skip,defer,grill,flipRaw}:CardProps){
  const {ask}=item,stepAsk=ask.form==='step',choices=ask.choices||[],rec=crewPick(item)?ask.pick:choices.length?0:undefined,minutes=minutesSince(ask.asked),links=linksOf(lane,item);
  const [hover,setHover]=useState<number|null>(null);
@@ -108,11 +102,9 @@ function Card({item,lane,lead,chosen,given,raw,hinted,meshes,ownRef,noteRef,onOp
   <ShipBox lane={lane} meshes={meshes}/>
  </section>;
 }
-// The sitting's answers in plain words, under the card: the lane, its question, what was answered.
 function AnswerList({rows,sent}:{rows:[SittingItem,SittingAnswer][];sent:boolean}){
  return <div className="answers" aria-label="Answers in this sitting"><span className="lab">{sent?'Sent':'Your answers in this sitting'}</span><ol>{rows.map(([item,answer])=><li key={item.ref} className={`a-${answer.kind}`}><b>{item.lane.name}</b><span className="aq">{askQuestion(item)}</span><span className="aa">{answer.kind==='own'&&<i>your words: </i>}{answerWords(item,answer)}</span></li>)}</ol></div>;
 }
-// The sitting as a list: every card, what was answered, and which ones carry a drawing. A row opens its card.
 function SittingList({sit,answers,shown,open}:{sit:SittingItem[];answers:Answers;shown?:SittingItem;open:(ref:string)=>void}){
  return <section className="card calm slist" aria-label="Cards in this sitting"><div className="cbar"/><div className="cmain">
   <div className="ctop"><span className="who">This sitting · {sit.filter(item=>answers[item.ref]).length} of {sit.length} answered</span></div>
@@ -144,15 +136,12 @@ export function AskStation({fleet,active,selectedLaneIds,hiddenSelected,meshes,o
  const choose=(i:number)=>{if(shown&&i<(shown.ask.choices?.length??0))save(shown,answerFor(shown,'choice',i,noteRef.current?.value));};
  const changeNote=(item:SittingItem,text:string)=>{if(locked)return;setAnswers(old=>old[item.ref]?.kind==='choice'?{...old,[item.ref]:answerFor(item,'choice',old[item.ref].choice,text)}:old);};
  const defer=()=>{if(!shown||locked)return;const ref=shown.ref;setDeferred(old=>[...old,ref]);setAnswers(old=>undoAnswer(old,ref));setTrail(old=>[...old.filter(entry=>entry!==ref),ref]);setRaw(false);setView(null);};
- // back and next only look: they move between the sitting's cards and change no answer
  const goTo=(ref:string)=>{setView(ref);setList(false);setRaw(false);};
- // next past the last card leaves the look-back and returns to the first open card, or to the send card when all are answered
  const move=(step:-1|1)=>{const next=neighbour(sit,shown,step);if(next)goTo(next.ref);else if(step>0&&view){setView(null);setList(false);}},back=()=>move(-1),forward=()=>{if(shown)move(1);};
  const undo=()=>{const ref=trail.at(-1);if(!ref||locked)return;setTrail(old=>old.slice(0,-1));setAnswers(old=>undoAnswer(old,ref));setDeferred(old=>old.filter(entry=>entry!==ref));};
  const keepPicks=()=>{if(locked||!keep.length)return;setAnswers(old=>({...old,...Object.fromEntries(keep.map(item=>[item.ref,answerFor(item,'choice',item.ask.pick)]))}));setTrail(old=>[...old.filter(ref=>!keep.some(item=>item.ref===ref)),...keep.map(item=>item.ref)]);setPaste(true);};
  const confirm=async()=>{if(!onConfirm||locked||!ready||!n)return;setSending(true);setError('');try{const results=await onConfirm(reviewed);setDelivery(results);setSent(old=>new Set([...old,...acceptedAsks(results,reviewed)]));}catch(e){setError(e instanceof Error?e.message:'Could not send answers.');}finally{setSending(false);}};
  const rootRef=useRef<HTMLElement>(null);
- // phone: the sitting bar and the bottom navigation change height (wrapped rows, the strip, the safe area), so the bar's place and the card's bottom padding follow what is measured
  useEffect(()=>{const root=rootRef.current,bar=root?.querySelector('.sitrow'),nav=document.querySelector('nav.tabs');if(!root||!bar||typeof ResizeObserver==='undefined')return;
   const size=()=>{root.style.setProperty('--sit-h',`${Math.ceil(bar.getBoundingClientRect().height)}px`);if(nav)root.style.setProperty('--nav-h',`${Math.ceil(nav.getBoundingClientRect().height)}px`);};
   const watch=new ResizeObserver(size);watch.observe(bar);if(nav)watch.observe(nav);size();return()=>{watch.disconnect();root.style.removeProperty('--sit-h');root.style.removeProperty('--nav-h');};},[active,!!shown,list]);

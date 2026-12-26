@@ -195,7 +195,6 @@ func cliPrintOnce(m *model, home string, reader *Reader, look *lastLook, asJSON 
 	return nil
 }
 
-// version is set at release build time: -ldflags "-X main.version=<VERSION>".
 var version = "dev"
 
 func main() {
@@ -286,7 +285,6 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 			http.Error(w, fmt.Sprintf("cannot read fleet: %v", err), http.StatusServiceUnavailable)
 			return
 		}
-		// The page polls this reading; each lane's status log stays out and is read a page at a time below.
 		for i := range fleet.Stations {
 			fleet.Stations[i].History = nil
 		}
@@ -303,7 +301,7 @@ func boardHandler(home string, config runtimeConfig, reader *Reader, look *lastL
 			http.Error(w, "no such lane", http.StatusNotFound)
 			return
 		}
-		before, _ := strconv.Atoi(r.URL.Query().Get("before")) // not a number: the newest page
+		before, _ := strconv.Atoi(r.URL.Query().Get("before"))
 		writeJSON(w, historyPage(fleet.Stations[i].History, before))
 	})
 	mux.HandleFunc("POST /last-look", func(w http.ResponseWriter, r *http.Request) {
