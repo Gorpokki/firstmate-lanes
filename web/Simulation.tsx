@@ -9,8 +9,6 @@ import type {TriangleMesh} from './holo-renderer';
 type SimulationMesh={id:string;name:string;mesh:TriangleMesh};
 type SimulationProps={meshes:SimulationMesh[]};
 type Step={label:string;state:string;sourceState?:string;progress?:number;note:string};
-// One ship run through each state a lane can have, so the holo view can be reviewed state by state. It ends in the
-// failure: stress, the rupture, and debris that drifts out of the field; then the page rests.
 const STEPS:Step[]=[
  {label:'Queued',state:'working',progress:.12,note:'scaffold: the wire frame, nothing built'},
  {label:'Working',state:'working',note:'the hull grows from the stern'},
@@ -29,7 +27,6 @@ function useSelectedMesh(meshes:SimulationMesh[]){
  useEffect(()=>{if(!meshes.some(mesh=>mesh.id===meshId))setMeshId(meshes[0]?.id??'');},[meshes,meshId]);
  return [selected,setMeshId] as const;
 }
-// the states advance one step each simulationStepMs while shown and running; the failure is the last step
 function useSimulationClock(running:boolean,done:boolean,setStep:React.Dispatch<React.SetStateAction<number>>){
  const hidden=usePageHidden();
  useEffect(()=>{if(!simulationTicks({hidden,running,settled:done}))return;const timer=window.setInterval(()=>setStep(n=>Math.min(LAST,n+1)),budget.simulationStepMs);return()=>window.clearInterval(timer);},[hidden,running,done]);
@@ -47,7 +44,7 @@ export function Simulation({meshes}:SimulationProps){
  const [selected,setMeshId]=useSelectedMesh(meshes);
  const failing=step===LAST,current=STEPS[step]!;
  useSimulationClock(running,failing,setStep);
- useEffect(()=>{setPhase(null);setBlast(failing?performance.now():null);},[failing,selected?.id]); // the failure blows the ship up; every other state builds it again
+ useEffect(()=>{setPhase(null);setBlast(failing?performance.now():null);},[failing,selected?.id]);
  const blowUp=()=>{setStep(LAST);setRunning(true);setPhase(null);setBlast(performance.now());};
  useEffect(()=>{const key=(event:KeyboardEvent)=>{if(event.key==='x'&&!event.metaKey&&!event.ctrlKey&&!event.altKey&&!(event.target as HTMLElement).closest('input,select,textarea'))blowUp();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  const choose=(index:number)=>{if(index===LAST)blowUp();else{setStep(index);setRunning(false);}};

@@ -9,7 +9,6 @@ import type {TriangleMesh} from './holo-renderer';
 import type {DeliveryResult} from './sitting';
 
 type LaneProps={lane:Lane;mesh?:TriangleMesh;shipName?:string;onBack?:()=>void;onAskLane?:(id:string)=>void;onMessage?:(lane:string,text:string)=>Promise<DeliveryResult>};
-// The box for the user's own words to this lane's crew, outside its asks: one send makes one new instruction for the crew.
 export const MESSAGE_LIMIT=4000;
 type Sent={at:number;text:string;result?:DeliveryResult;error?:string};
 function LaneMessage({lane,onMessage}:{lane:Lane;onMessage:(lane:string,text:string)=>Promise<DeliveryResult>}){
@@ -24,19 +23,14 @@ function LaneMessage({lane,onMessage}:{lane:Lane;onMessage:(lane:string,text:str
  </form>;
 }
 const duration=(ms:number)=>ms<60000?`${Math.floor(ms/1000)}s`:ms<3600000?`${Math.floor(ms/60000)}m`:`${Math.floor(ms/3600000)}h`;
-// one formatter for every log line: building one per line made each poll's render a long task
 const stamp=new Intl.DateTimeFormat([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const when=(at:string)=>{const t=Date.parse(at);return t>0?stamp.format(t):'time unknown';};
 
-// a status line's verb in its state colour; a plain note stays neutral
 const VERB_STATE:Record<string,string>={'needs-decision':'needs you',blocked:'needs you',failed:'needs you','captain-held':'needs you','captain-hold':'needs you',working:'working',paused:'holding',done:'done',resolved:'done',published:'done',ready:'waiting'};
 const logColor=(verb:string)=>stateColors[verb]??stateColors[VERB_STATE[verb]??'']??'#8F8477';
-// The server gives no more lines than this in one page; "newer" steps by it.
 const LOG_PAGE=100;
-// The lane's status log, folded under the crew's last word, one page at a time: one bar per line in a strip (oldest at the left), then the
-// lines, newest first. The newest page follows the lane; an older page stays as it was read.
 function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
- const [request,setRequest]=useState({before:0}); // the page ends before request.before; 0 is the newest page, which the lane's recent activity already read
+ const [request,setRequest]=useState({before:0});
  const [older,setOlder]=useState<LogPage>();
  const [failed,setFailed]=useState(false);
  const {before}=request,count=lane.historyLines??0;
@@ -46,7 +40,7 @@ function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
   fetch(`/lane-history.json?lane=${encodeURIComponent(lane.id)}&before=${before}`,{cache:'no-store',signal:controller.signal})
    .then(response=>response.ok?response.json():Promise.reject(Error(response.statusText)))
    .then(data=>{setOlder(data);setFailed(false);})
-   .catch(()=>{if(!controller.signal.aborted)setFailed(true);}); // a failed read keeps the page already shown; the frame reports a board that cannot be read
+   .catch(()=>{if(!controller.signal.aborted)setFailed(true);});
   return ()=>controller.abort();
  },[lane.id,request]);
  useEffect(()=>{if(failed)setRequest(old=>({before:old.before}));},[lane]);
@@ -65,8 +59,6 @@ function LaneLog({lane,newest}:{lane:Lane;newest:LogPage|null}){
   <ol>{rows.toReversed().map((item,i)=><li key={i} tabIndex={0}><span className="at" title={item.at}>{when(item.at)}</span><b style={{color:logColor(item.state)}}>{item.state}</b><span className="tx">{item.text} <small>· {duration(item.lasted)}</small></span></li>)}</ol>
  </div>;
 }
-// The lane's reports shelf: finished-work reports and explainers, each kept here until it is marked read. The mark goes to
-// the board's own state, so every screen that reads the board sees it.
 function ReportsShelf({lane}:{lane:Lane}){
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set()),[error,setError]=useState('');
  const unread=reportShelf(lane,marked);
@@ -87,10 +79,8 @@ function ReportsShelf({lane}:{lane:Lane}){
   </article>)}
  </details>;
 }
-/** One lane: its ship, large and alone on the left; beside it the lane's recent activity and one blurb for what is open, then its last word and status log, folded. Asks are answered on the Ask station only. */
 export function LaneStation({lane,mesh,shipName,onBack,onAskLane,onMessage}:LaneProps){
  const [issues,setIssues]=useState(false),[logOpen,setLogOpen]=useState(false),{recent,failed}=useRecent(lane);
- // esc goes back only when no box of the board is open (the board closes its own); from the open-issues view it first goes back to the lane
  useEffect(()=>{
   const key=(event:KeyboardEvent)=>{
    if(event.key!=='Escape'||event.metaKey||event.ctrlKey||event.altKey||(event.target instanceof HTMLElement&&event.target.closest('input,textarea,select'))||document.querySelector('.frame .pop'))return;

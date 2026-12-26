@@ -2,27 +2,19 @@ import React,{useMemo,useRef,useState} from 'react';
 import {choiceMarks,layoutDiagram,legendOf,motionAt,motionEnd,MOTION,wrap,type Axis,type Diagram,type DiagramKind,type PlacedNode} from './ask-diagram';
 import {usePageHidden} from './page-visibility';
 
-// The card's drawing: boxes and arrows from the ask's own diagram field (ADR 0007).
-// Live plays the steps in once and runs the main path three times, then rests: CSS only, no frame loop,
-// so an idle card does no work, and a hidden page pauses it. Still shows every step at once, or one step at a time.
-// The WebM save draws that same motion frame by frame from MOTION, only while it records.
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 760px)').matches;
-// Colours are attributes, not classes, so a saved SVG keeps them.
 const fills:Record<string,[string,string]>={start:['#2A2236','#B58FB8'],step:['#1A1520','#8F8477'],check:['#1F2A22','#9CCB8F'],risk:['#33191B','#E5484D'],end:['#2A2230','#FFCC99'],outside:['#141118','#6B6170'],store:['#16202A','#7FA7C9'],wait:['#2A2418','#D9B26A']};
 const strokes:Record<string,string>={main:'#FFCC99',branch:'#B58FB8',error:'#E5484D',back:'#8F8477'};
 const fillOf=(role?:string)=>fills[role||'step']||fills.step;
 const strokeOf=(role?:string)=>strokes[role||'']||'#A89C8E';
 const kindNames:Record<DiagramKind,string>={flow:'Flow',sequence:'Sequence',architecture:'Architecture',dataflow:'Data flow',lifecycle:'Lifecycle',erd:'Tables',class:'Classes',tree:'Tree',timeline:'Timeline',waterfall:'Waterfall'};
-// What each end of a link shows. Flows point at their target; tables and classes mark how the two ends relate,
-// and a plain link between them, or between a parent and its child in a tree, has no head.
 type Ends={start?:string;end?:string;dashed?:boolean};
 const linkEnds:Record<string,Ends>={'one-one':{start:'one',end:'one'},'one-many':{start:'one',end:'many'},'many-many':{start:'many',end:'many'},
  inherits:{end:'tri'},realizes:{end:'tri',dashed:true},composes:{start:'diamond'},uses:{end:'open',dashed:true},branch:{end:'arrow',dashed:true},back:{end:'arrow',dashed:true}};
 const tableKind=(kind:DiagramKind)=>kind==='erd'||kind==='class';
 const endsOf=(kind:DiagramKind,role?:string):Ends=>linkEnds[role||'']??(tableKind(kind)||kind==='tree'||kind==='waterfall'?{}:{end:'arrow'});
 const markerUrl=(name?:string)=>name?`url(#dg-${name})`:undefined;
-// one marker per head; "auto-start-reverse" turns a start head round, so every head is drawn pointing at its box
 const MARKERS=<defs>
  <marker id="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C6B8A8"/></marker>
  <marker id="dg-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10" fill="none" stroke="#C6B8A8" strokeWidth="1.4"/></marker>
@@ -32,7 +24,6 @@ const MARKERS=<defs>
  <marker id="dg-many" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0 5L10 0M0 5L10 5M0 5L10 10" stroke="#C6B8A8" strokeWidth="1.3" fill="none"/></marker>
 </defs>;
 
-// a saved image keeps the card's dark ground, so its light text stays readable
 const GROUND='#0E0B12';
 
 function exported(svg:SVGSVGElement,width:number,height:number):SVGSVGElement{
@@ -47,16 +38,12 @@ function download(blob:Blob,name:string){const url=URL.createObjectURL(blob),a=d
 const svgImage=(xml:string,loaded:(img:HTMLImageElement)=>void,onFail:()=>void)=>{
  const img=new Image();img.onload=()=>loaded(img);img.onerror=onFail;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
 };
-// A picture at twice the drawing's size: the SVG is drawn into a canvas, so no extra library is needed.
-// PNG, JPEG and WebP differ only in the type the canvas encodes; a browser that cannot encode the type
-// hands back a PNG, which counts as a failure rather than a file with the wrong ending.
 export function saveImage(xml:string,width:number,height:number,name:string,type:string,onFail:()=>void){
  svgImage(xml,img=>{const c=document.createElement('canvas');c.width=width*2;c.height=height*2;const g=c.getContext('2d');if(!g)return onFail();g.scale(2,2);g.drawImage(img,0,0,width,height);c.toBlob(b=>b?.type===type?download(b,name):onFail(),type);},onFail);
 }
 const encodes=(type:string)=>typeof document!=='undefined'&&document.createElement('canvas').toDataURL(type).startsWith(`data:${type}`);
 const records=()=>typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported('video/webm')&&typeof HTMLCanvasElement!=='undefined'&&'captureStream' in HTMLCanvasElement.prototype;
 
-// Set every part of a saved copy to where the live card has it at time t (the numbers come from MOTION).
 function poseAt(svg:SVGSVGElement,t:number){
  for(const g of svg.querySelectorAll<SVGGElement>('.dg-s')){
   const runs=g.classList.contains('dg-flow'),m=motionAt(t,Number(g.style.getPropertyValue('--s'))||0,runs);
@@ -67,14 +54,11 @@ function poseAt(svg:SVGSVGElement,t:number){
    else{path.setAttribute('stroke-dasharray','7 5');path.setAttribute('stroke-dashoffset',String(m.dash));}}
  }
 }
-// WebM of one full cycle of the live motion. Every frame is drawn first from the saved copy, then the
-// frames are played onto a canvas at their real times while the browser's own MediaRecorder records it.
 const FPS=30;
 type Format='svg'|'png'|'jpeg'|'webp'|'webm';
 const saveTitles:Record<Format,string>={svg:'Save the drawing as an SVG file',png:'Save the drawing as a PNG picture',jpeg:'Save the drawing as a JPEG picture',webp:'Save the drawing as a WebP picture',webm:'Save one full run of the live drawing as a WebM video'};
 export function saveWebm(copy:SVGSVGElement,width:number,height:number,name:string,done:(ok:boolean)=>void){
  const parts=[...copy.querySelectorAll<SVGGElement>('.dg-s')];
- // a short rest at the end, so the last frame is not cut
  const end=Math.max(0,...parts.map(g=>motionEnd(Number(g.style.getPropertyValue('--s'))||0,g.classList.contains('dg-flow'))))+.5;
  const scale=Math.min(2,1920/width),c=document.createElement('canvas');c.width=Math.round(width*scale);c.height=Math.round(height*scale);
  const g=c.getContext('2d'),frames:HTMLImageElement[]=[],count=Math.ceil(end*FPS),xml=new XMLSerializer();
@@ -83,7 +67,6 @@ export function saveWebm(copy:SVGSVGElement,width:number,height:number,name:stri
  const play=()=>{
   const chunks:Blob[]=[],rec=new MediaRecorder(c.captureStream(FPS),{mimeType:'video/webm'});
   let t0=0,hiddenAt=0;
-  // a hidden page stops the frame loop, so the recording pauses with it and the clock skips the hidden time
   const visibility=()=>{if(document.hidden){hiddenAt=performance.now();rec.pause();}else{t0+=performance.now()-hiddenAt;rec.resume();}};
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});if(blob.size)download(blob,name);done(blob.size>0);};
@@ -95,8 +78,6 @@ export function saveWebm(copy:SVGSVGElement,width:number,height:number,name:stri
  next();
 }
 
-// A table box: the name in the header (an interface named as one above it), then one row per field,
-// its key on the left and its type on the right.
 function TableText({n}:{n:PlacedNode}){
  const head=n.role==='interface'?12:0;
  return <>
@@ -113,7 +94,6 @@ function TableText({n}:{n:PlacedNode}){
 
 const fit=(s:string,max:number)=>s.length>max?s.slice(0,max-1)+'…':s;
 
-// A time scale: a mark across the line at each tick, with its label above a level line or left of an upright one.
 function AxisLine({axis}:{axis:Axis}){
  const level=axis.y1===axis.y2;
  return <g className="dg-axis">
@@ -125,7 +105,6 @@ function AxisLine({axis}:{axis:Axis}){
  </g>;
 }
 
-// A waterfall row: the label left of its bar, cut to fit before the bar, and the span's length after the bar.
 function RowText({n}:{n:PlacedNode}){
  const left=n.labelX??0;
  return <>
@@ -134,7 +113,6 @@ function RowText({n}:{n:PlacedNode}){
  </>;
 }
 
-// A box's outline: a data store is a drum, a state is rounded, and a lifecycle's end state has a second ring.
 function Shape({n,kind,marked}:{n:PlacedNode;kind:DiagramKind;marked:boolean}){
  const [bg,edge]=fillOf(n.role),stroke=marked?'#FFE6CC':edge,width=marked?2.4:1.4;
  if(n.role==='store'){const e=7,{x,y,w,h}=n;
@@ -163,7 +141,6 @@ export function AskDiagram({diagram,choice}:{diagram:Diagram;choice?:number|null
   const xml=new XMLSerializer().serializeToString(copy);
   if(format==='svg')download(new Blob([xml],{type:'image/svg+xml'}),name);else saveImage(xml,layout.width,layout.height,name,`image/${format}`,fail);};
  const formats:Format[]=['svg','png','jpeg',...(webp?['webp' as const]:[]),...(video?['webm' as const]:[])];
- // in a data flow every arrow carries data, so every arrow runs while live
  const runs=(role:string|undefined,i:number)=>diagram.kind==='dataflow'||role==='main'||!!marks?.links.has(i);
  return <figure className={`dg${wide?' wide':''}${live?' live':''}${hidden?' paused':''}${marks?' marked':''}`} aria-label={`Diagram: ${label}`}>
   <style>{CSS}</style>

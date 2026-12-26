@@ -9,11 +9,9 @@ import {usePageHidden} from './page-visibility';
 import type {Blast} from './scenes';
 import {fieldKey,spaceToggles} from './Holo';
 
-// the board serves /playback; the static demo page says so with a meta tag
 const staticDemo=()=>!!document.querySelector('meta[name="fmlanes-page"][content="playback"]');
 export const onPlaybackPage=()=>location.pathname==='/playback'||staticDemo();
 
-// ---- words ----
 const fmt=(t:number)=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 const STEP:Record<string,string>={author:'coder writes',scope_check:'scope check',checks:'checks',style:'style',round_gate:'round gate',kickback_gate:'kick-back to coder',review:'reviewer',critic:'critic',systemic_gate:'systemic gate',acceptance_gate:'acceptance gate',repair_gate:'repair gate'};
 const RUNNING:Record<string,string>={author:'coder writing…',review:'reviewer reading…',critic:'critic judging…',kickback_gate:'sending it back to the coder…'};
@@ -21,8 +19,7 @@ const step=(s:string)=>STEP[s]??s;
 const chip=(e:Event)=>e.kickback?['kick-back','bad']:GOOD.has(e.result)?[e.result==='repair-ok'?'turn ok':e.result,'ok']:['findings','fail','repair'].includes(e.result)?[e.result,'bad']:[e.result,'warn'];
 const COLOR={blue:'#6FA3FF',green:'#3DBE5A',red:'#E5484D'};
 
-// ---- the settings panel: every field of Config ----
-const slug=(label:string)=>label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); // stable field name from its label
+const slug=(label:string)=>label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function Num({label,value,min,step:st,onChange}:{label:string;value:number;min:number;step:number;onChange:(n:number)=>void}){
  const [text,setText]=useState(String(value));
  useEffect(()=>{if(Number(text)!==value)setText(String(value));},[value]);
@@ -55,7 +52,6 @@ export function Settings({cfg,set}:{cfg:Config;set:(c:Config)=>void}){
  </details>;
 }
 
-// ---- the page ----
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 export function Playback(){
  const [data,setData]=useState<{loaded:Loaded[];errors:string[]}|null>(null),[failed,setFailed]=useState(''),[pick,setPick]=useState(0);
@@ -69,7 +65,7 @@ export function Playback(){
   if(tl&&cur){const at=placeAfterChange(tl,buildTimeline(cur.rec,next),vRef.current);vRef.current=at;setV(at);}
   setCfg(next);
  };
- useEffect(()=>{seek(0);setPlaying(!reducedMotion());},[pick,data]); // a new lane starts from its beginning
+ useEffect(()=>{seek(0);setPlaying(!reducedMotion());},[pick,data]);
  useEffect(()=>{
   if(!playing||hidden||!total)return;
   let last=0,raf=0;
@@ -92,7 +88,6 @@ export function Playback(){
  const toggle=()=>{if(vRef.current>=total)seek(0);setPlaying(p=>!p);};
  const restart=()=>{seek(0);setPlaying(true);};
  const s=tl?segAt(tl,v):null;
- // the big ship
  useEffect(()=>{
   if(!tl||!s||!cv.current)return;
   ship.current??=makeShip(cv.current,900,420,8);
